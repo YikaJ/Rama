@@ -1,0 +1,20 @@
+{
+  "diameterMetres": 10000,
+  "parameters": {
+    "sectors": 48,
+    "spokes": 6,
+    "height": 1,
+    "portLength": 1,
+    "bays": 5,
+    "tilt": 14,
+    "dish": 26
+  },
+  "placements": [
+    { "model": "hub" },
+    { "model": "ring" },
+    { "model": "dock", "azimuth": 0, "anchor": "rim", "count": 96 },
+    { "model": "solar", "azimuth": 0, "anchor": "lower" },
+    { "model": "solar", "azimuth": 180, "anchor": "lower" },
+    { "model": "antenna", "anchor": "upper" }
+  ]
+}

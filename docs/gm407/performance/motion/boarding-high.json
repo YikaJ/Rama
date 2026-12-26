@@ -1,0 +1,370 @@
+{
+  "quality": "high",
+  "profile": {
+    "name": "高",
+    "pixels": 1840000,
+    "dpr": 1.45,
+    "shadow": 2048,
+    "reflection": 704,
+    "occlusion": 10,
+    "blur": 6
+  },
+  "viewport": [
+    1280,
+    720
+  ],
+  "dpr": 2,
+  "resolution": [
+    1809,
+    1017
+  ],
+  "finished": true,
+  "gpuTimer": true,
+  "resources": {
+    "detail": "可行走舱室",
+    "bytes": 25454012,
+    "readyMs": 453.5999999642372,
+    "loads": 4,
+    "evictions": 0,
+    "stopped": false,
+    "motion": {
+      "doors": {
+        "active": 0,
+        "peak": 1,
+        "visits": 613,
+        "last": 0,
+        "ids": []
+      },
+      "cases": {
+        "active": 0,
+        "peak": 0,
+        "visits": 0,
+        "last": 0,
+        "ids": []
+      },
+      "registered": 6,
+      "target": null,
+      "active": 0,
+      "peak": 1,
+      "scale": 1,
+      "query": {
+        "candidates": 0,
+        "nearby": 0,
+        "slots": 0,
+        "overflow": 0,
+        "peakNear": 2,
+        "peakLocal": 3,
+        "peakOverflow": 0
+      },
+      "frames": 5230,
+      "order": [
+        {
+          "conditional": false,
+          "id": "input",
+          "label": "输入",
+          "after": [],
+          "changedBy": [],
+          "priority": 0,
+          "clock": "real",
+          "runs": 5230
+        },
+        {
+          "conditional": true,
+          "id": "doors",
+          "label": "舱门行程",
+          "after": [
+            "input"
+          ],
+          "changedBy": [],
+          "priority": 30,
+          "clock": "real",
+          "runs": 614
+        },
+        {
+          "conditional": false,
+          "id": "passage",
+          "label": "门板与通行",
+          "after": [],
+          "changedBy": [
+            "doors"
+          ],
+          "priority": 30,
+          "clock": "real",
+          "runs": 614
+        },
+        {
+          "conditional": true,
+          "id": "cases",
+          "label": "箱盖与净空",
+          "after": [
+            "input"
+          ],
+          "changedBy": [],
+          "priority": 20,
+          "clock": "real",
+          "runs": 0
+        },
+        {
+          "conditional": false,
+          "id": "movement",
+          "label": "人物位移",
+          "after": [
+            "passage"
+          ],
+          "changedBy": [],
+          "priority": 20,
+          "clock": "simulation",
+          "runs": 5230
+        },
+        {
+          "conditional": false,
+          "id": "skeleton",
+          "label": "骨骼与落脚",
+          "after": [
+            "movement"
+          ],
+          "changedBy": [],
+          "priority": 15,
+          "clock": "simulation",
+          "runs": 5230
+        },
+        {
+          "conditional": false,
+          "id": "camera",
+          "label": "跟随镜头",
+          "after": [
+            "movement",
+            "cases"
+          ],
+          "changedBy": [],
+          "priority": 10,
+          "clock": "real",
+          "runs": 5230
+        },
+        {
+          "conditional": false,
+          "id": "lights",
+          "label": "舱内照明",
+          "after": [
+            "movement"
+          ],
+          "changedBy": [],
+          "priority": 0,
+          "clock": "real",
+          "runs": 5230
+        },
+        {
+          "conditional": false,
+          "id": "visibility",
+          "label": "可见区域",
+          "after": [
+            "camera"
+          ],
+          "changedBy": [],
+          "priority": 0,
+          "clock": "real",
+          "runs": 5230
+        },
+        {
+          "conditional": false,
+          "id": "interaction",
+          "label": "目标与提示",
+          "after": [
+            "visibility",
+            "skeleton"
+          ],
+          "changedBy": [],
+          "priority": 0,
+          "clock": "real",
+          "runs": 5230
+        }
+      ],
+      "source": "benchmark",
+      "clear": {
+        "outer": true,
+        "inner": true,
+        "cockpit": true
+      }
+    }
+  },
+  "slowest": [
+    {
+      "area": "驾驶舱舷梯",
+      "atSeconds": 20.28969999998808,
+      "intervalMs": 9.699999988079071,
+      "submitMs": 1.199999988079071
+    },
+    {
+      "area": "货舱",
+      "atSeconds": 25.01369999998808,
+      "intervalMs": 9.5,
+      "submitMs": 0.699999988079071
+    },
+    {
+      "area": "登船梯",
+      "atSeconds": 4.797099999964237,
+      "intervalMs": 9.400000035762787,
+      "submitMs": 1.100000023841858
+    },
+    {
+      "area": "登船梯",
+      "atSeconds": 5.572099999964237,
+      "intervalMs": 9.400000035762787,
+      "submitMs": 1.100000023841858
+    },
+    {
+      "area": "登船梯",
+      "atSeconds": 5.697099999964237,
+      "intervalMs": 9.400000035762787,
+      "submitMs": 1.2000000476837158
+    },
+    {
+      "area": "登船梯",
+      "atSeconds": 6.2553999999761585,
+      "intervalMs": 9.400000035762787,
+      "submitMs": 1.100000023841858
+    },
+    {
+      "area": "登船梯",
+      "atSeconds": 6.780399999976158,
+      "intervalMs": 9.400000035762787,
+      "submitMs": 1.199999988079071
+    },
+    {
+      "area": "登船梯",
+      "atSeconds": 7.355399999976158,
+      "intervalMs": 9.400000035762787,
+      "submitMs": 1
+    }
+  ],
+  "route": "boarding",
+  "internalResolution": [
+    1809,
+    1017
+  ],
+  "adaptive": true,
+  "scale": 1,
+  "minScale": 1,
+  "scaleChanges": 0,
+  "overall": {
+    "fps": 120.0056926955439,
+    "p50": 8.300000011920929,
+    "p95": 9.199999988079071,
+    "p99": 9.300000011920929,
+    "max": 9.699999988079071,
+    "slow": 0,
+    "frames": 5229,
+    "cpuP95": 1.399999976158142,
+    "gpuP95": 6.800625,
+    "gpuSamples": 872,
+    "calls": 370,
+    "triangles": 500346,
+    "geometries": 373,
+    "textures": 88,
+    "seconds": 43.56459999996424
+  },
+  "byAction": {
+    "07 号泊位": {
+      "fps": 120.13824126941967,
+      "p50": 8.300000011920929,
+      "p95": 9.199999988079071,
+      "p99": 9.300000011920929,
+      "max": 9.399999976158142,
+      "slow": 0,
+      "frames": 220,
+      "cpuP95": 1.300000011920929,
+      "gpuP95": 6.595041,
+      "gpuSamples": 37,
+      "calls": 370,
+      "triangles": 500346,
+      "geometries": 373,
+      "textures": 88,
+      "seconds": 1.8228999999165536
+    },
+    "登船梯": {
+      "fps": 119.99908789242934,
+      "p50": 8.300000011920929,
+      "p95": 9.199999988079071,
+      "p99": 9.399999976158142,
+      "max": 9.400000035762787,
+      "slow": 0,
+      "frames": 2105,
+      "cpuP95": 1.399999976158142,
+      "gpuP95": 6.527041,
+      "gpuSamples": 351,
+      "calls": 351,
+      "triangles": 497448,
+      "geometries": 373,
+      "textures": 88,
+      "seconds": 17.541800000071525
+    },
+    "登艇门厅": {
+      "fps": 119.99939317648413,
+      "p50": 8.300000011920929,
+      "p95": 9.199999988079071,
+      "p99": 9.399999976158142,
+      "max": 9.400000035762787,
+      "slow": 0,
+      "frames": 791,
+      "cpuP95": 1.399999976158142,
+      "gpuP95": 7.021999,
+      "gpuSamples": 132,
+      "calls": 283,
+      "triangles": 420114,
+      "geometries": 373,
+      "textures": 88,
+      "seconds": 6.591699999988079
+    },
+    "驾驶舱舷梯": {
+      "fps": 120.0092314795804,
+      "p50": 8.300000011920929,
+      "p95": 9.100000023841858,
+      "p99": 9.300000011920929,
+      "max": 9.699999988079071,
+      "slow": 0,
+      "frames": 728,
+      "cpuP95": 1.4000000357627869,
+      "gpuP95": 6.7775,
+      "gpuSamples": 122,
+      "calls": 244,
+      "triangles": 405238,
+      "geometries": 373,
+      "textures": 88,
+      "seconds": 6.066199999988079
+    },
+    "驾驶舱": {
+      "fps": 119.94583091368749,
+      "p50": 8.300000011920929,
+      "p95": 9.300000011920929,
+      "p99": 9.300000011920929,
+      "max": 9.400000035762787,
+      "slow": 0,
+      "frames": 124,
+      "cpuP95": 1.399999976158142,
+      "gpuP95": 7.095666,
+      "gpuSamples": 20,
+      "calls": 160,
+      "triangles": 347320,
+      "geometries": 373,
+      "textures": 88,
+      "seconds": 1.033800000011921
+    },
+    "货舱": {
+      "fps": 120.0015226205659,
+      "p50": 8.300000011920929,
+      "p95": 9.199999988079071,
+      "p99": 9.300000011920929,
+      "max": 9.5,
+      "slow": 0,
+      "frames": 1261,
+      "cpuP95": 1.100000023841858,
+      "gpuP95": 7.011041,
+      "gpuSamples": 210,
+      "calls": 225,
+      "triangles": 327016,
+      "geometries": 373,
+      "textures": 88,
+      "seconds": 10.50819999998808
+    }
+  }
+}

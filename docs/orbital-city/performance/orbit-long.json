@@ -1,0 +1,133 @@
+{
+  "quality": "high",
+  "profile": {
+    "name": "高",
+    "pixels": 1840000,
+    "dpr": 1.45,
+    "shadow": 2048,
+    "reflection": 704,
+    "occlusion": 10,
+    "blur": 6
+  },
+  "viewport": [
+    1600,
+    900
+  ],
+  "dpr": 1.2000000476837158,
+  "resolution": [
+    1809,
+    1017
+  ],
+  "finished": false,
+  "gpuTimer": true,
+  "resources": {
+    "detail": "近轨",
+    "bytes": 0,
+    "readyMs": 0,
+    "loads": 0,
+    "evictions": 0,
+    "stopped": false
+  },
+  "slowest": [
+    {
+      "area": "近轨",
+      "atSeconds": 34.360099999964234,
+      "intervalMs": 17,
+      "submitMs": 16.80000001192093
+    },
+    {
+      "area": "近轨",
+      "atSeconds": 33.84439999997616,
+      "intervalMs": 16.30000001192093,
+      "submitMs": 15.100000023841858
+    },
+    {
+      "area": "近轨",
+      "atSeconds": 25.86839999997616,
+      "intervalMs": 15.100000023841858,
+      "submitMs": 1.300000011920929
+    },
+    {
+      "area": "近轨",
+      "atSeconds": 8.202599999964237,
+      "intervalMs": 14.5,
+      "submitMs": 1.199999988079071
+    },
+    {
+      "area": "近轨",
+      "atSeconds": 30.085599999964238,
+      "intervalMs": 14.400000035762787,
+      "submitMs": 0.800000011920929
+    },
+    {
+      "area": "近轨",
+      "atSeconds": 60.79339999997616,
+      "intervalMs": 14.399999976158142,
+      "submitMs": 0.699999988079071
+    },
+    {
+      "area": "近轨",
+      "atSeconds": 10.635799999952317,
+      "intervalMs": 14.300000011920929,
+      "submitMs": 0.7000000476837158
+    },
+    {
+      "area": "近轨",
+      "atSeconds": 0.22719999998807908,
+      "intervalMs": 14.199999988079071,
+      "submitMs": 0.800000011920929
+    }
+  ],
+  "station": true,
+  "current": {
+    "triangles": 365205,
+    "calls": 42
+  },
+  "route": "boarding",
+  "internalResolution": [
+    1809,
+    1017
+  ],
+  "adaptive": true,
+  "scale": 1,
+  "minScale": 1,
+  "scaleChanges": 0,
+  "overall": {
+    "fps": 119.98213592801659,
+    "p50": 8.300000011920929,
+    "p95": 9.399999976158142,
+    "p99": 11.199999988079071,
+    "max": 17,
+    "slow": 0,
+    "overBudget": 1,
+    "frames": 8195,
+    "cpuP95": 1.300000011920929,
+    "gpuP95": 3.689375,
+    "gpuSamples": 1366,
+    "calls": 103,
+    "triangles": 542568,
+    "geometries": 170,
+    "textures": 34,
+    "seconds": 68.2935
+  },
+  "byAction": {
+    "近轨": {
+      "fps": 119.98213592801659,
+      "p50": 8.300000011920929,
+      "p95": 9.399999976158142,
+      "p99": 11.199999988079071,
+      "max": 17,
+      "slow": 0,
+      "overBudget": 1,
+      "frames": 8195,
+      "cpuP95": 1.300000011920929,
+      "gpuP95": 3.689375,
+      "gpuSamples": 1366,
+      "calls": 103,
+      "triangles": 542568,
+      "geometries": 170,
+      "textures": 34,
+      "seconds": 68.2935
+    }
+  }
+}

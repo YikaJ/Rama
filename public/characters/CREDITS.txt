@@ -1,0 +1,15 @@
+Mannequin and locomotion animations by Quaternius
+Universal Animation Library, Standard edition
+https://quaternius.com/packs/universalanimationlibrary.html
+CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Source file UAL1_Standard.glb (Unreal-Godot, in-place)
+https://github.com/WaviestSun/atelier-packs/releases/download/characters-1/UAL1_Standard.glb
+Original SHA-256 69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997
+
+Project adaptation
+Preserves both skinned primitives and the 65-bone armature.
+Retains Idle_Loop, Walk_Loop and Sprint_Loop.
+Unused UV sets, redundant bind-pose tracks and other clips removed.
+Material factors adjusted for the untextured white mannequin.

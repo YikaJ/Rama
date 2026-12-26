@@ -1,0 +1,133 @@
+{
+  "quality": "high",
+  "profile": {
+    "name": "高",
+    "pixels": 1840000,
+    "dpr": 1.45,
+    "shadow": 2048,
+    "reflection": 704,
+    "occlusion": 10,
+    "blur": 6
+  },
+  "viewport": [
+    1600,
+    900
+  ],
+  "dpr": 1.2000000476837158,
+  "resolution": [
+    1809,
+    1017
+  ],
+  "finished": false,
+  "gpuTimer": true,
+  "resources": {
+    "detail": "转接舱",
+    "bytes": 0,
+    "readyMs": 0,
+    "loads": 0,
+    "evictions": 0,
+    "stopped": false
+  },
+  "slowest": [
+    {
+      "area": "转接舱",
+      "atSeconds": 0.16660000002384187,
+      "intervalMs": 12.399999976158142,
+      "submitMs": 0.6000000238418579
+    },
+    {
+      "area": "转接舱",
+      "atSeconds": 0.184,
+      "intervalMs": 12.200000047683716,
+      "submitMs": 0.7000000476837158
+    },
+    {
+      "area": "转接舱",
+      "atSeconds": 0.209,
+      "intervalMs": 9.5,
+      "submitMs": 0.5
+    },
+    {
+      "area": "转接舱",
+      "atSeconds": 3.5663000000119207,
+      "intervalMs": 9.400000035762787,
+      "submitMs": 0.699999988079071
+    },
+    {
+      "area": "转接舱",
+      "atSeconds": 3.9413000000119207,
+      "intervalMs": 9.400000035762787,
+      "submitMs": 0.5
+    },
+    {
+      "area": "转接舱",
+      "atSeconds": 4.166300000011921,
+      "intervalMs": 9.400000035762787,
+      "submitMs": 0.6000000238418579
+    },
+    {
+      "area": "转接舱",
+      "atSeconds": 4.366300000011921,
+      "intervalMs": 9.400000035762787,
+      "submitMs": 0.6000000238418579
+    },
+    {
+      "area": "转接舱",
+      "atSeconds": 5.033,
+      "intervalMs": 9.400000035762787,
+      "submitMs": 0.7000000476837158
+    }
+  ],
+  "station": true,
+  "current": {
+    "triangles": 69744,
+    "calls": 34
+  },
+  "route": "boarding",
+  "internalResolution": [
+    1809,
+    1017
+  ],
+  "adaptive": true,
+  "scale": 1,
+  "minScale": 1,
+  "scaleChanges": 0,
+  "overall": {
+    "fps": 120.00215250420786,
+    "p50": 8.300000011920929,
+    "p95": 9.299999952316284,
+    "p99": 9.400000035762787,
+    "max": 12.399999976158142,
+    "slow": 0,
+    "overBudget": 0,
+    "frames": 670,
+    "cpuP95": 0.800000011920929,
+    "gpuP95": 3.877458,
+    "gpuSamples": 112,
+    "calls": 37,
+    "triangles": 74368,
+    "geometries": 121,
+    "textures": 22,
+    "seconds": 5.574900000035763
+  },
+  "byAction": {
+    "转接舱": {
+      "fps": 120.00215250420786,
+      "p50": 8.300000011920929,
+      "p95": 9.299999952316284,
+      "p99": 9.400000035762787,
+      "max": 12.399999976158142,
+      "slow": 0,
+      "overBudget": 0,
+      "frames": 670,
+      "cpuP95": 0.800000011920929,
+      "gpuP95": 3.877458,
+      "gpuSamples": 112,
+      "calls": 37,
+      "triangles": 74368,
+      "geometries": 121,
+      "textures": 22,
+      "seconds": 5.574900000035763
+    }
+  }
+}

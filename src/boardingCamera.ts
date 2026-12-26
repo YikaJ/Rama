@@ -1,0 +1,228 @@
+import { MathUtils, PerspectiveCamera, Vector3 } from 'three'
+import {
+  clearAt as ferryClear,
+  deck,
+  floorAt as ferryFloor,
+  type Clearances,
+} from './models/ferry/layout'
+
+export type CameraSpace = {
+  floorAt: typeof ferryFloor
+  clearAt: typeof ferryClear
+}
+
+const { clamp, damp, lerp, smoothstep } = MathUtils
+export const radians = (angle: number) =>
+  Math.atan2(Math.sin(angle), Math.cos(angle))
+
+// Keep the camera independent of the skeleton and individual stair treads.
+// Predict the arc before a doorway instead of snapping from shoulder to centre.
+export function followCamera(camera: PerspectiveCamera, space?: CameraSpace) {
+  const clearAt = space?.clearAt ?? ferryClear
+  const floorAt = space?.floorAt ?? ferryFloor
+  let shoulder = 0.48,
+    yaw = 0,
+    omega = 0,
+    angle = 0,
+    range = 0,
+    nearMix = 0,
+    slope = 0
+  const focus = new Vector3(),
+    last = new Vector3(),
+    goal = new Vector3(),
+    travel = new Vector3()
+  function reset(start: number, tilt = 0) {
+    yaw = start
+    omega = slope = 0
+    angle = tilt
+    nearMix = 0
+    range = 2.25
+    shoulder = 0.48
+  }
+  function frame(
+    p: Vector3,
+    gates: Clearances,
+    aim: number,
+    tilt: number,
+    close: boolean,
+    dt: number,
+  ) {
+    let error = radians(aim - yaw)
+    // Route half-turns through the opening on the right, away from the
+    // closed port bulkhead. Either direction is equivalent at exactly pi.
+    if (
+      !space &&
+      Math.abs(error) > 2.68 &&
+      Math.abs(p.z - deck.z) < 1.16 &&
+      Math.abs(Math.cos(aim)) > 0.9
+    )
+      error = Math.abs(error) * (Math.cos(aim) < 0 ? 1 : -1)
+    const maxRate = 3.42 - 2.38 * smoothstep(range, 1.32, 2.29)
+    const rate = clamp(error * 6, -maxRate, maxRate)
+    omega = damp(omega, rate, 14, dt)
+    if (Math.abs(error) < 0.0005) omega = 0
+    yaw += Math.sign(omega) * Math.min(Math.abs(omega * dt), Math.abs(error))
+    const s = Math.sin(yaw),
+      c = Math.cos(yaw)
+    const front = space ? 0 : smoothstep(-p.z, 9.45, 12.52)
+    const inside = 1 - smoothstep(p.x, 2.84, 5.17)
+    const lobby = space
+      ? 0
+      : inside * (1 - smoothstep(Math.abs(p.z - deck.z), 0.55, 2.55))
+    const lintel = space
+      ? 0
+      : smoothstep(-p.z, 10.32, 11.34) * (1 - smoothstep(-p.z, 12.03, 13.21))
+    nearMix = damp(nearMix, close ? 1 : 0, 12, dt)
+    const boom = 2.79 - 0.86 * front - 0.51 * lobby - 0.795 * lintel
+    const length = lerp(boom, Math.min(1.53, boom * 0.74), nearMix)
+    const turn = smoothstep(Math.abs(omega), 0.18, 2.52)
+    shoulder = damp(
+      shoulder,
+      (0.48 - 0.185 * front - 0.12 * lobby) * (1 - 0.61 * turn),
+      5,
+      dt,
+    )
+    // A continuous grade and damped pitch ignore all tread-to-tread motion.
+    const at = (d: number) => floorAt(p.x + s * d, p.z + c * d)
+    slope = damp(
+      slope,
+      clamp((at(-0.94) - at(0.94)) / 1.88, -0.56, 0.56),
+      5,
+      dt,
+    )
+    angle = damp(angle, tilt, 13, dt)
+    const pitch = angle + 0.128 - 0.44 * slope
+    const h = 1.226 + 0.14 * front + 0.136 * nearMix
+    const dy = Math.sin(pitch)
+    const dx = s + (c * shoulder) / length,
+      dz = c - (s * shoulder) / length
+
+    // Probe a tapered volume, including a soft margin *before* a corner.
+    // The margin influences only the lens. It never changes player collision.
+    let limit = length,
+      hard = length
+    for (let i = 1; i <= 40; i++) {
+      const d = (i * length) / 40
+
+      const x = p.x + dx * d,
+        z = p.z + dz * d,
+        y = p.y + h + d * dy
+      if (!clearAt(x, z, 0.085, gates, y)) {
+        let safe = d - length / 40,
+          unsafe = d
+        for (let j = 0; j < 6; j++) {
+          const mid = (safe + unsafe) * 0.5
+          if (
+            clearAt(
+              p.x + dx * mid,
+              p.z + dz * mid,
+              0.085,
+              gates,
+              p.y + h + mid * dy,
+            )
+          )
+            safe = mid
+          else unsafe = mid
+        }
+        hard = Math.max(0, safe)
+        limit = Math.min(limit, hard)
+        break
+      }
+      if (d > 0.57 && d < limit && !clearAt(x, z, 0.42, gates, y)) {
+        let lo = 0.085,
+          hi = 0.42
+        for (let j = 0; j < 6; j++) {
+          const m = (lo + hi) * 0.5
+          if (clearAt(x, z, m, gates, y)) lo = m
+          else hi = m
+        }
+        limit = Math.min(limit, d + (lo - 0.085) * 4.2)
+      }
+    }
+    // A parallel wall can suddenly become a corner between frames. Predict
+    // where the same boom would meet it during a strafe or drag so that
+    // the camera decelerates *before* losing line of sight.
+    const vx = dt ? clamp((p.x - last.x) / dt, -3.7, 3.7) : 0
+    const vz = dt ? clamp((p.z - last.z) / dt, -3.7, 3.7) : 0
+    last.copy(p)
+    if (Math.abs(omega) > 0.14 || Math.abs(vx * c - vz * s) > 0.15) {
+      for (let i = 1; i <= 5; i++) {
+        const ahead = i * 0.089
+        const px = p.x + vx * ahead,
+          pz = p.z + vz * ahead
+        if (!clearAt(px, pz, 0.27, gates)) break
+        const ang =
+          yaw +
+          Math.sign(omega) * Math.min(Math.abs(error), Math.abs(omega) * ahead)
+        const sx = Math.sin(ang),
+          cz = Math.cos(ang)
+        const nx = sx + (cz * shoulder) / length,
+          nz = cz - (sx * shoulder) / length
+        const startY = floorAt(px, pz) + h
+        for (let d = 0.16; d < limit; d += 0.092) {
+          if (
+            !clearAt(px + nx * d, pz + nz * d, 0.15, gates, startY + d * dy)
+          ) {
+            limit = Math.min(limit, d + Math.max(0, ahead - 0.135) * 2.8)
+            break
+          }
+        }
+      }
+    }
+    const arc =
+      1 -
+      smoothstep(Math.max(Math.abs(error), Math.abs(omega) * 0.29), 0.04, 0.83)
+    const target = Math.min(limit, lerp(0.98, length, arc))
+    const desired = damp(range, target, target < range ? 10 : 4.6, dt)
+    range = Math.min(hard, range + clamp(desired - range, -dt * 3.78, dt * 3.2))
+    const span = range
+    const y = p.y + h + dy * span
+    goal.set(p.x + dx * span, y, p.z + dz * span)
+    // A sudden strafe at a crate can shorten the ray faster than the
+    // camera can travel. Let the camera lag behind the shoulder while its
+    // sightline stays clear. Never interpolate through solid geometry.
+    travel.subVectors(goal, camera.position)
+    const step = dt * 5.95
+    if (dt > 0 && travel.lengthSq() > step * step) {
+      travel.setLength(step)
+      const start = camera.position
+      const clearSight = (x: number, z: number) => {
+        for (let i = 1; i <= 20; i++) {
+          const a = i / 20
+          if (
+            !clearAt(
+              lerp(p.x, x, a),
+              lerp(p.z, z, a),
+              0.048,
+              gates,
+              lerp(p.y + 1.41, start.y + travel.y, a),
+            )
+          )
+            return false
+        }
+        return true
+      }
+      const x = start.x + travel.x,
+        z = start.z + travel.z
+      if (clearSight(x, z)) goal.set(x, start.y + travel.y, z)
+      else if (clearSight(start.x, z)) goal.set(start.x, start.y + travel.y, z)
+      else if (clearSight(x, start.z)) goal.set(x, start.y + travel.y, start.z)
+    }
+    camera.position.copy(goal)
+    const lookPitch = pitch
+    focus.set(-s, -Math.tan(lookPitch), -c).add(camera.position)
+    camera.lookAt(focus)
+    // Tight corners can bring the lens close. Preserve the over-shoulder
+    // silhouette and never hand control to a first-person camera.
+    return (
+      0.35 +
+      0.65 *
+        smoothstep(
+          Math.hypot(p.x - camera.position.x, p.z - camera.position.z),
+          0.25,
+          0.74,
+        )
+    )
+  }
+  return { frame, reset, heading: () => yaw }
+}

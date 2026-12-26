@@ -1,0 +1,211 @@
+{
+  "quality": "high",
+  "profile": {
+    "name": "高",
+    "pixels": 1840000,
+    "dpr": 1.45,
+    "shadow": 2048,
+    "reflection": 704,
+    "occlusion": 10,
+    "blur": 6
+  },
+  "viewport": [
+    1280,
+    720
+  ],
+  "dpr": 2,
+  "resolution": [
+    1809,
+    1017
+  ],
+  "finished": true,
+  "gpuTimer": true,
+  "resources": {
+    "detail": "可行走舱室",
+    "bytes": 23741648,
+    "readyMs": 531.6000000238419,
+    "loads": 4,
+    "evictions": 0,
+    "stopped": false
+  },
+  "slowest": [
+    {
+      "area": "聚焦移动",
+      "atSeconds": 0,
+      "intervalMs": 12.199999988079071,
+      "submitMs": 10.800000011920929
+    },
+    {
+      "area": "开箱 B3",
+      "atSeconds": 12.719,
+      "intervalMs": 9.600000023841858,
+      "submitMs": 0.5
+    },
+    {
+      "area": "合箱复压",
+      "atSeconds": 19.602300000011923,
+      "intervalMs": 9.5,
+      "submitMs": 0.800000011920929
+    },
+    {
+      "area": "三箱全开",
+      "atSeconds": 18.244,
+      "intervalMs": 9.400000035762787,
+      "submitMs": 0.699999988079071
+    },
+    {
+      "area": "三箱全开",
+      "atSeconds": 18.91069999998808,
+      "intervalMs": 9.400000035762787,
+      "submitMs": 0.800000011920929
+    },
+    {
+      "area": "合箱复压",
+      "atSeconds": 21.744,
+      "intervalMs": 9.400000035762787,
+      "submitMs": 0.5
+    },
+    {
+      "area": "开箱 B1",
+      "atSeconds": 2.3316000000238417,
+      "intervalMs": 9.399999976158142,
+      "submitMs": 0.5
+    },
+    {
+      "area": "开箱 B3",
+      "atSeconds": 13.20230000001192,
+      "intervalMs": 9.399999976158142,
+      "submitMs": 0.5
+    }
+  ],
+  "route": "cargo",
+  "internalResolution": [
+    1809,
+    1017
+  ],
+  "adaptive": true,
+  "scale": 1,
+  "minScale": 1,
+  "scaleChanges": 0,
+  "overall": {
+    "fps": 120.02652519893898,
+    "p50": 8.300000011920929,
+    "p95": 9.199999988079071,
+    "p99": 9.300000011920929,
+    "max": 12.199999988079071,
+    "slow": 0,
+    "frames": 2716,
+    "cpuP95": 0.800000011920929,
+    "gpuP95": 5.672041,
+    "gpuSamples": 453,
+    "calls": 402,
+    "triangles": 628434,
+    "geometries": 337,
+    "textures": 88,
+    "seconds": 22.62
+  },
+  "byAction": {
+    "聚焦移动": {
+      "fps": 120.13520920786216,
+      "p50": 8.300000011920929,
+      "p95": 9.100000023841858,
+      "p99": 9.300000011920929,
+      "max": 12.199999988079071,
+      "slow": 0,
+      "frames": 526,
+      "cpuP95": 1,
+      "gpuP95": 5.903874,
+      "gpuSamples": 88,
+      "calls": 402,
+      "triangles": 628434,
+      "geometries": 337,
+      "textures": 88,
+      "seconds": 4.378400000035763
+    },
+    "开箱 B1": {
+      "fps": 120.00292690135394,
+      "p50": 8.300000011920929,
+      "p95": 9,
+      "p99": 9.300000011920929,
+      "max": 9.399999976158142,
+      "slow": 0,
+      "frames": 492,
+      "cpuP95": 0.699999988079071,
+      "gpuP95": 5.646125,
+      "gpuSamples": 82,
+      "calls": 90,
+      "triangles": 71014,
+      "geometries": 336,
+      "textures": 88,
+      "seconds": 4.0998999999761585
+    },
+    "开箱 A2": {
+      "fps": 120.00000000000001,
+      "p50": 8.300000011920929,
+      "p95": 9.199999988079071,
+      "p99": 9.300000011920929,
+      "max": 9.300000011920929,
+      "slow": 0,
+      "frames": 492,
+      "cpuP95": 0.699999988079071,
+      "gpuP95": 5.783083,
+      "gpuSamples": 82,
+      "calls": 73,
+      "triangles": 80746,
+      "geometries": 337,
+      "textures": 88,
+      "seconds": 4.1
+    },
+    "开箱 B3": {
+      "fps": 120.00000000000001,
+      "p50": 8.300000011920929,
+      "p95": 9.299999952316284,
+      "p99": 9.300000011920929,
+      "max": 9.600000023841858,
+      "slow": 0,
+      "frames": 492,
+      "cpuP95": 0.6000000238418579,
+      "gpuP95": 5.438708,
+      "gpuSamples": 82,
+      "calls": 65,
+      "triangles": 77494,
+      "geometries": 337,
+      "textures": 88,
+      "seconds": 4.1
+    },
+    "三箱全开": {
+      "fps": 120,
+      "p50": 8.300000011920929,
+      "p95": 9.299999952316284,
+      "p99": 9.300000011920929,
+      "max": 9.400000035762787,
+      "slow": 0,
+      "frames": 333,
+      "cpuP95": 0.800000011920929,
+      "gpuP95": 5.66475,
+      "gpuSamples": 56,
+      "calls": 137,
+      "triangles": 181852,
+      "geometries": 337,
+      "textures": 88,
+      "seconds": 2.775
+    },
+    "合箱复压": {
+      "fps": 119.99873685585325,
+      "p50": 8.300000011920929,
+      "p95": 9.299999952316284,
+      "p99": 9.399999976158142,
+      "max": 9.5,
+      "slow": 0,
+      "frames": 381,
+      "cpuP95": 0.7000000476837158,
+      "gpuP95": 4.900958,
+      "gpuSamples": 63,
+      "calls": 138,
+      "triangles": 181900,
+      "geometries": 337,
+      "textures": 88,
+      "seconds": 3.166699999988079
+    }
+  }
+}

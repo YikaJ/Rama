@@ -1,0 +1,623 @@
+/* Shared on-foot HUD for story locations. Camera shots temporarily take
+   control without creating a second set of movement or interaction hints. */
+.hudSymbols,
+.hudIcon,
+.walkHints {
+  display: none;
+}
+#walkTools {
+  display: contents;
+}
+#walking:not(.aboard) #leave kbd {
+  font: inherit;
+}
+#walking.aboard {
+  --edge-x: clamp(22px, 3.2vw, 70px);
+  --edge-y: clamp(22px, 4.35vh, 58px);
+  --ink: #f1f7fa;
+  --gold: #ffce84;
+  --mist: #9bdef7;
+  --cut: 380ms cubic-bezier(0.16, 1, 0.3, 1);
+  --shadow: 0 1px 3px #010711, 0 2px 10px #000e;
+  background: linear-gradient(
+    #01060ca8,
+    transparent 16%,
+    transparent 78%,
+    #01060c96
+  );
+  color: var(--ink);
+  text-shadow: var(--shadow);
+}
+.hudReader {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.touring
+  #walking.aboard
+  :is(.walkHints, .location, #eyes, #casePrompt, #focusMode, #nearby),
+.inspecting
+  #walking.aboard
+  :is(.walkHints, .location, #walkTools, #casePrompt, #focusMode, #nearby) {
+  display: none;
+}
+#walking.aboard #record {
+  pointer-events: auto;
+  box-sizing: border-box;
+  top: 50%;
+  right: var(--edge-x);
+  transform: translateY(-50%);
+  padding: 25px 28px;
+  width: min(365px, 90vw);
+  background: linear-gradient(115deg, #0c1927fa, #091420ef);
+  border: 1px solid #9ad5f044;
+  border-left: 2px solid var(--mist);
+  box-shadow: 0 14px 50px #0007;
+  letter-spacing: 0.03em;
+  animation: record-enter 0.28s ease-out;
+}
+@keyframes record-enter {
+  from {
+    opacity: 0;
+    transform: translate(10px, -50%);
+  }
+}
+#record h2 {
+  margin: 8px 0 22px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+}
+#record p {
+  margin: 9px 0;
+}
+#record time {
+  color: var(--mist);
+  font-variant-numeric: tabular-nums;
+}
+#record .conflict {
+  color: var(--gold);
+  font-size: 15px;
+}
+#record .choices {
+  display: flex;
+  gap: 10px;
+  margin: 25px 0 17px;
+}
+#record .choices button {
+  flex: 1;
+  pointer-events: auto;
+  border: 1px solid var(--edge);
+}
+#record .choices button[aria-pressed='true'] {
+  border-color: var(--mist);
+  color: #eefbff;
+}
+#record .choiceGuide {
+  color: #d1dee7;
+  letter-spacing: 0.02em;
+}
+#record .choiceGuide kbd {
+  margin-right: 3px;
+}
+@media (max-width: 820px) {
+  .aboard #journey span {
+    display: none;
+  }
+}
+.aboard .hudIcon {
+  display: block;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.aboard :is(button, .moveGuide span, .lockText, .stateLine) {
+  display: flex;
+  align-items: center;
+}
+.aboard :is(#walkTools, .walkHints, .location) {
+  display: flex;
+  position: absolute;
+  align-items: center;
+  gap: 12px;
+  transition:
+    opacity var(--cut),
+    transform var(--cut);
+}
+#walking.aboard .location {
+  top: var(--edge-y);
+  left: var(--edge-x);
+  height: 34px;
+  padding: 0;
+  border: 0;
+  filter: drop-shadow(0 2px 5px #0007);
+}
+.aboard .location .hudIcon {
+  width: 26px;
+  height: 26px;
+  color: var(--mist);
+}
+#walking.aboard .location strong {
+  font-size: clamp(17px, 1.34vw, 23px);
+  letter-spacing: 0.12em;
+  font-weight: 550;
+  order: 1;
+}
+#walking.aboard .location small {
+  order: 2;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  font-variant-numeric: tabular-nums;
+  color: #c5d8e3;
+  padding-left: 14px;
+  border-left: 1px solid #cee6f773;
+}
+.aboard #walkTools {
+  top: var(--edge-y);
+  right: var(--edge-x);
+  gap: clamp(18px, 2vw, 38px);
+}
+#walking.aboard :is(#walkTools button, #activateFocus) {
+  position: static;
+  height: 34px;
+  padding: 0;
+  gap: 8px;
+  color: var(--ink);
+  font-size: 13px;
+  letter-spacing: 0.045em;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  backdrop-filter: none;
+  text-shadow: var(--shadow);
+  pointer-events: auto;
+  transition: color 0.18s ease;
+}
+.aboard #walkTools button .hudIcon {
+  filter: drop-shadow(0 1px 3px #0009);
+  width: 19px;
+  height: 19px;
+}
+#walking.aboard :is(#walkTools button, #activateFocus):hover,
+#walking.aboard #cadenceButton[aria-expanded='true'] {
+  color: var(--mist);
+}
+.aboard button:focus-visible {
+  outline: 2px solid var(--mist);
+  outline-offset: 4px;
+}
+.aboard kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #dcebf4b5;
+  border-radius: 3px;
+  background: #060e178c;
+  color: inherit;
+  min-width: 21px;
+  height: 21px;
+  padding-inline: 5px;
+  font: 500 12px/1 system-ui;
+  letter-spacing: 0.025em;
+  box-shadow: 0 1px 3px #0003;
+}
+.aboard .guide {
+  display: none;
+}
+.aboard .walkHints {
+  bottom: var(--edge-y);
+  left: var(--edge-x);
+  right: var(--edge-x);
+  justify-content: space-between;
+}
+.aboard .moveGuide {
+  display: flex;
+  align-items: center;
+  gap: clamp(17px, 2.2vw, 42px);
+  color: #d8e4ef;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  transition:
+    opacity var(--cut),
+    transform var(--cut);
+}
+.aboard .moveGuide span {
+  gap: 8px;
+}
+.aboard .moveGuide kbd {
+  letter-spacing: 0.07em;
+}
+#walking.aboard #activateFocus {
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+}
+.aboard #activateFocus .hudIcon {
+  width: 25px;
+  height: 25px;
+  margin-right: 3px;
+}
+#walking.aboard #activateFocus[aria-pressed='true'] {
+  color: #c0edff;
+}
+.aboard #activateFocus[aria-pressed='true'] kbd {
+  color: #061522;
+  background: #c0edff;
+  border-color: #c0edff;
+  text-shadow: none;
+}
+.aboard #nearby {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #071522ca 20%,
+    #071522ca 80%,
+    transparent
+  );
+  padding: 12px 34px;
+  letter-spacing: 0.06em;
+  font-size: 15px;
+  font-weight: 500;
+  border: 0;
+  bottom: 14%;
+}
+#focusMode {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.scopeTick {
+  stroke: #c2ecff9e;
+  stroke-width: 1;
+  fill: none;
+  position: absolute;
+  top: calc(50% - 42px);
+  left: 1.2%;
+}
+.scopeTick + .scopeTick {
+  right: 1.2%;
+  left: auto;
+  transform: scaleX(-1);
+}
+.aboard:has(#focusMode:not([hidden]), #casePrompt:not([hidden])) .moveGuide {
+  transform: translateY(6px);
+  opacity: 0;
+}
+.aboard:has(#focusMode:not([hidden]))
+  #walkTools:not(:hover):not(:focus-within) {
+  opacity: 0.58;
+}
+.aboard:has(#focusMode:not([hidden])) .location .hudIcon {
+  color: #bcf0ff;
+}
+.aboard #cadencePanel {
+  right: var(--edge-x);
+  top: calc(var(--edge-y) + 46px);
+}
+.aboard #cadencePanel button {
+  pointer-events: auto;
+}
+/* A pin lives on the latch. The attached E cue grows towards screen centre. */
+#casePrompt {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  --accent: var(--ink);
+}
+.aboard:has(#focusMode:not([hidden])) #casePrompt {
+  --accent: var(--gold);
+}
+.worldAction {
+  position: absolute;
+  left: -7px;
+  bottom: -7px;
+  display: flex;
+  align-items: flex-start;
+  white-space: nowrap;
+  color: var(--accent);
+  filter: drop-shadow(0 2px 5px #000b);
+  animation: acquire 0.28s cubic-bezier(0.18, 0.78, 0.14, 1) both;
+  transform-origin: left bottom;
+}
+@keyframes acquire {
+  from {
+    opacity: 0.01;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.lockLeader {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+}
+.lockLeader circle:last-child {
+  fill: currentColor;
+  stroke: none;
+}
+.lockText {
+  position: relative;
+  gap: 10px;
+  padding: 8px 14px 8px 8px;
+  margin-top: -18px;
+  isolation: isolate;
+}
+.lockText::before {
+  content: '';
+  position: absolute;
+  inset: -12px -24px;
+  z-index: -1;
+  background: radial-gradient(
+    ellipse,
+    #050c16c9 6%,
+    #050c16a3 38%,
+    transparent 72%
+  );
+}
+.lockText strong {
+  font-size: clamp(15px, 1.28vw, 20px);
+  font-weight: 600;
+  letter-spacing: 0.065em;
+  color: var(--ink);
+}
+#nearCaseId {
+  font-size: 14px;
+  letter-spacing: 0.055em;
+  font-weight: 600;
+}
+#walking.aboard #caseKey {
+  font: 650 17px/1 system-ui;
+  height: 30px;
+  min-width: 30px;
+  color: #07111b;
+  background: var(--accent, var(--ink));
+  border: 0;
+  text-shadow: none;
+  border-radius: 3px;
+}
+#casePrompt[data-side='left'] .worldAction {
+  direction: rtl;
+  left: auto;
+  right: -7px;
+  transform-origin: bottom right;
+}
+#casePrompt[data-side='left'] .lockText {
+  direction: ltr;
+}
+#casePrompt[data-side='left'] .lockLeader {
+  transform: scaleX(-1);
+}
+#casePrompt[data-edge]:not([data-edge='']) .lockLeader {
+  display: none;
+}
+#casePrompt[data-edge]:not([data-edge='']) .worldAction {
+  bottom: -15px;
+}
+#casePrompt[data-edge]:not([data-edge='']) .lockText::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 5px);
+  width: 9px;
+  height: 9px;
+  transform: rotate(-45deg);
+  border: solid currentColor;
+  border-width: 2px 0 0 2px;
+  left: -10px;
+}
+#casePrompt[data-edge='right'] .lockText::after {
+  left: auto;
+  right: -8px;
+  transform: rotate(135deg);
+}
+.stateLine {
+  position: absolute;
+  left: 8px;
+  top: calc(100% - 5px);
+  gap: 8px;
+  font-size: 12px;
+  color: #e2f3fa;
+  text-shadow: var(--shadow);
+}
+.lockText:has(.stateLine:not([hidden])) {
+  min-width: 148px;
+}
+#casePrompt[data-side='left'] .stateLine {
+  left: auto;
+  right: 14px;
+}
+#casePrompt[data-side='left'] .lockText {
+  justify-content: flex-end;
+}
+.lockText:has(.stateLine:not([hidden]))::before {
+  bottom: -38px;
+}
+#caseGauge {
+  display: block;
+  width: 62px;
+  height: 3px;
+  background: #71818f85;
+  overflow: hidden;
+}
+#caseGauge i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: left;
+  transform: scaleX(var(--pressure, 1));
+  background: var(--gold);
+}
+#caseReading {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: var(--gold);
+}
+@media (max-width: 820px) {
+  .aboard #leave span,
+  .aboard #eyeName,
+  .aboard .moveGuide span:nth-child(4) {
+    display: none;
+  }
+  .aboard #walkTools {
+    gap: 18px;
+  }
+  .aboard .moveGuide {
+    gap: 14px;
+    font-size: 12px;
+  }
+  .stateLine {
+    font-size: 12px;
+  }
+}
+@media (max-width: 550px) {
+  .aboard #walkTools {
+    gap: 12px;
+  }
+  #walking.aboard .location small,
+  .aboard .moveGuide span:nth-child(3) {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aboard *,
+  .aboard *::before,
+  .aboard *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+main:has(.aboard.directRenderer #focusMode:not([hidden])) #view {
+  filter: grayscale(0.66) brightness(0.8) contrast(1.1);
+}
+#casePrompt[data-below='yes'] .worldAction {
+  bottom: auto;
+  top: -7px;
+}
+#casePrompt[data-below='yes'] .lockText {
+  margin-top: 21px;
+}
+#casePrompt[data-below='yes'] .lockLeader {
+  transform: scaleY(-1);
+}
+#casePrompt[data-below='yes'][data-side='left'] .lockLeader {
+  transform: scale(-1);
+}
+@media (max-width: 820px) {
+  .lockText:has(.stateLine:not([hidden])) {
+    min-width: 116px;
+  }
+  #caseGauge {
+    width: 37px;
+  }
+}
+#objectMarks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.objectMark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 0;
+  width: 0;
+  color: #ffc35e;
+  filter: drop-shadow(0 2px 3px #060401cd);
+}
+.objectMark :is(svg, b) {
+  transform: translateX(var(--shift, 0px));
+}
+.objectMark svg {
+  position: absolute;
+  left: -20px;
+  bottom: 28px;
+  display: block;
+}
+.objectMark b {
+  position: absolute;
+  bottom: 69px;
+  width: 60px;
+  left: -30px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  color: #ffe7bd;
+  text-shadow:
+    0 1px 3px #0d0701,
+    0 2px 6px #120900;
+}
+.objectMark i {
+  position: absolute;
+  bottom: 0;
+  left: -0.75px;
+  width: 1.5px;
+  height: var(--stem, 29px);
+  transform-origin: center bottom;
+  transform: rotate(var(--slope, 0rad));
+  background: currentColor;
+}
+.objectMark i::after {
+  content: '';
+  position: absolute;
+  bottom: -3px;
+  left: -2.25px;
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.objectMark.inReach {
+  color: #fff2bd;
+}
+.objectMark.inReach b {
+  display: none;
+}
+#walking:not(:has(#focusMode:not([hidden]))) .objectMark :is(svg, b) {
+  display: none;
+}
+#walking:not(:has(#focusMode:not([hidden]))) .objectMark i {
+  width: 10px;
+  height: 10px;
+  left: -5px;
+  bottom: 10px;
+  border: 1px solid #fff;
+  background: #071528a1;
+  transform: rotate(45deg);
+  box-shadow: 0 1px 4px #0008;
+}
+#walking:not(:has(#focusMode:not([hidden]))) .objectMark i::after {
+  background: white;
+  left: 2px;
+  bottom: 2px;
+  width: 4px;
+  height: 4px;
+  border-radius: 0;
+}
+#focusLegend {
+  position: absolute;
+  bottom: var(--edge-y);
+  left: var(--edge-x);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: 34px;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  color: #ffd389;
+  text-shadow: var(--shadow);
+}

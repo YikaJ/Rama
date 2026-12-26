@@ -1,0 +1,205 @@
+{
+  "quality": "high",
+  "profile": {
+    "name": "高",
+    "pixels": 1840000,
+    "dpr": 1.45,
+    "shadow": 2048,
+    "reflection": 704,
+    "occlusion": 10,
+    "blur": 6
+  },
+  "viewport": [
+    1600,
+    900
+  ],
+  "dpr": 1.2000000476837158,
+  "resolution": [
+    1809,
+    1017
+  ],
+  "finished": false,
+  "gpuTimer": true,
+  "resources": {
+    "detail": "整城远景",
+    "bytes": 0,
+    "readyMs": 0,
+    "loads": 0,
+    "evictions": 0,
+    "stopped": false
+  },
+  "slowest": [
+    {
+      "area": "精装运输艇",
+      "atSeconds": 1.9245,
+      "intervalMs": 15.299999952316284,
+      "submitMs": 1.199999988079071
+    },
+    {
+      "area": "整城远景",
+      "atSeconds": 3.6665,
+      "intervalMs": 14.599999964237213,
+      "submitMs": 0.7999999523162842
+    },
+    {
+      "area": "居住带",
+      "atSeconds": 3.199799999952316,
+      "intervalMs": 14.200000047683716,
+      "submitMs": 0.30000001192092896
+    },
+    {
+      "area": "整城远景",
+      "atSeconds": 3.9502999999523163,
+      "intervalMs": 14.200000047683716,
+      "submitMs": 1
+    },
+    {
+      "area": "整城远景",
+      "atSeconds": 3.925199999988079,
+      "intervalMs": 13.899999976158142,
+      "submitMs": 0.8999999761581421
+    },
+    {
+      "area": "整城远景",
+      "atSeconds": 9.55069999998808,
+      "intervalMs": 13.699999988079071,
+      "submitMs": 0.8999999761581421
+    },
+    {
+      "area": "精装运输艇",
+      "atSeconds": 2.875,
+      "intervalMs": 13.599999964237213,
+      "submitMs": 1.399999976158142
+    },
+    {
+      "area": "精装运输艇",
+      "atSeconds": 2.891599999964237,
+      "intervalMs": 13.5,
+      "submitMs": 1
+    }
+  ],
+  "station": true,
+  "current": {
+    "triangles": 556877,
+    "calls": 104
+  },
+  "route": "boarding",
+  "internalResolution": [
+    1809,
+    1017
+  ],
+  "adaptive": true,
+  "scale": 1,
+  "minScale": 1,
+  "scaleChanges": 0,
+  "overall": {
+    "fps": 119.5533329749803,
+    "p50": 8.300000011920929,
+    "p95": 9.800000011920929,
+    "p99": 11.899999976158142,
+    "max": 15.299999952316284,
+    "slow": 0,
+    "overBudget": 0,
+    "frames": 1335,
+    "cpuP95": 1.399999976158142,
+    "gpuP95": 5.050375,
+    "gpuSamples": 223,
+    "calls": 397,
+    "triangles": 682319,
+    "geometries": 413,
+    "textures": 93,
+    "seconds": 11.15819999998808
+  },
+  "byAction": {
+    "整城远景": {
+      "fps": 120.0714711137582,
+      "p50": 8.300000011920929,
+      "p95": 9.800000011920929,
+      "p99": 10.899999976158142,
+      "max": 14.599999964237213,
+      "slow": 0,
+      "overBudget": 0,
+      "frames": 1009,
+      "cpuP95": 1.199999988079071,
+      "gpuP95": 4.183124,
+      "gpuSamples": 169,
+      "calls": 104,
+      "triangles": 618937,
+      "geometries": 413,
+      "textures": 93,
+      "seconds": 8.395
+    },
+    "居住带": {
+      "fps": 120.06003002037728,
+      "p50": 8.300000011920929,
+      "p95": 10.100000023841858,
+      "p99": 14.200000047683716,
+      "max": 14.200000047683716,
+      "slow": 0,
+      "overBudget": 0,
+      "frames": 96,
+      "cpuP95": 0.5,
+      "gpuP95": 4.115291,
+      "gpuSamples": 16,
+      "calls": 16,
+      "triangles": 319744,
+      "geometries": 413,
+      "textures": 93,
+      "seconds": 0.7995999999642373
+    },
+    "转接舱": {
+      "fps": 120,
+      "p50": 8.300000011920929,
+      "p95": 9.100000023841858,
+      "p99": 9.399999976158142,
+      "max": 9.399999976158142,
+      "slow": 0,
+      "overBudget": 0,
+      "frames": 39,
+      "cpuP95": 0.800000011920929,
+      "gpuP95": 5.406083,
+      "gpuSamples": 7,
+      "calls": 35,
+      "triangles": 69340,
+      "geometries": 349,
+      "textures": 75,
+      "seconds": 0.325
+    },
+    "近轨": {
+      "fps": 120.08281573498965,
+      "p50": 8.300000011920929,
+      "p95": 8.600000023841858,
+      "p99": 8.900000035762787,
+      "max": 8.900000035762787,
+      "slow": 0,
+      "overBudget": 0,
+      "frames": 58,
+      "cpuP95": 1,
+      "gpuP95": 3.616374,
+      "gpuSamples": 10,
+      "calls": 102,
+      "triangles": 491803,
+      "geometries": 359,
+      "textures": 81,
+      "seconds": 0.483
+    },
+    "精装运输艇": {
+      "fps": 115.09172723888544,
+      "p50": 8.400000035762787,
+      "p95": 11.199999988079071,
+      "p99": 13.599999964237213,
+      "max": 15.299999952316284,
+      "slow": 0,
+      "overBudget": 0,
+      "frames": 133,
+      "cpuP95": 2.400000035762787,
+      "gpuP95": 8.698999,
+      "gpuSamples": 21,
+      "calls": 397,
+      "triangles": 682319,
+      "geometries": 413,
+      "textures": 93,
+      "seconds": 1.1556000000238418
+    }
+  }
+}

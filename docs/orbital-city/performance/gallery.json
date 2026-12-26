@@ -1,0 +1,133 @@
+{
+  "quality": "high",
+  "profile": {
+    "name": "高",
+    "pixels": 1840000,
+    "dpr": 1.45,
+    "shadow": 2048,
+    "reflection": 704,
+    "occlusion": 10,
+    "blur": 6
+  },
+  "viewport": [
+    1600,
+    900
+  ],
+  "dpr": 1.2000000476837158,
+  "resolution": [
+    1809,
+    1017
+  ],
+  "finished": false,
+  "gpuTimer": true,
+  "resources": {
+    "detail": "出发廊桥",
+    "bytes": 0,
+    "readyMs": 636.9000000357628,
+    "loads": 1,
+    "evictions": 0,
+    "stopped": false
+  },
+  "slowest": [
+    {
+      "area": "出发廊桥",
+      "atSeconds": 13.47069999998808,
+      "intervalMs": 14.600000023841858,
+      "submitMs": 1.800000011920929
+    },
+    {
+      "area": "出发廊桥",
+      "atSeconds": 4.570699999988079,
+      "intervalMs": 14.5,
+      "submitMs": 1.7000000476837158
+    },
+    {
+      "area": "出发廊桥",
+      "atSeconds": 4.554800000011921,
+      "intervalMs": 13.899999976158142,
+      "submitMs": 2.100000023841858
+    },
+    {
+      "area": "出发廊桥",
+      "atSeconds": 4.871400000035763,
+      "intervalMs": 13.899999976158142,
+      "submitMs": 1.699999988079071
+    },
+    {
+      "area": "出发廊桥",
+      "atSeconds": 5.171400000035763,
+      "intervalMs": 13.899999976158142,
+      "submitMs": 1.699999988079071
+    },
+    {
+      "area": "出发廊桥",
+      "atSeconds": 0.1629000000357628,
+      "intervalMs": 13.799999952316284,
+      "submitMs": 1.899999976158142
+    },
+    {
+      "area": "出发廊桥",
+      "atSeconds": 13.454400000035763,
+      "intervalMs": 13.799999952316284,
+      "submitMs": 2.5
+    },
+    {
+      "area": "出发廊桥",
+      "atSeconds": 6.155800000011921,
+      "intervalMs": 12.899999976158142,
+      "submitMs": 2
+    }
+  ],
+  "station": true,
+  "current": {
+    "triangles": 590083,
+    "calls": 285
+  },
+  "route": "boarding",
+  "internalResolution": [
+    1809,
+    1017
+  ],
+  "adaptive": true,
+  "scale": 1,
+  "minScale": 1,
+  "scaleChanges": 0,
+  "overall": {
+    "fps": 120.00924515674869,
+    "p50": 8.300000011920929,
+    "p95": 9.899999976158142,
+    "p99": 11,
+    "max": 14.600000023841858,
+    "slow": 0,
+    "overBudget": 0,
+    "frames": 2026,
+    "cpuP95": 2.5,
+    "gpuP95": 7.167249,
+    "gpuSamples": 338,
+    "calls": 388,
+    "triangles": 839575,
+    "geometries": 421,
+    "textures": 91,
+    "seconds": 16.87369999998808
+  },
+  "byAction": {
+    "出发廊桥": {
+      "fps": 120.00924515674869,
+      "p50": 8.300000011920929,
+      "p95": 9.899999976158142,
+      "p99": 11,
+      "max": 14.600000023841858,
+      "slow": 0,
+      "overBudget": 0,
+      "frames": 2026,
+      "cpuP95": 2.5,
+      "gpuP95": 7.167249,
+      "gpuSamples": 338,
+      "calls": 388,
+      "triangles": 839575,
+      "geometries": 421,
+      "textures": 91,
+      "seconds": 16.87369999998808
+    }
+  }
+}

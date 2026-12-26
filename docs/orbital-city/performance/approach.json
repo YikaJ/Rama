@@ -1,0 +1,133 @@
+{
+  "quality": "high",
+  "profile": {
+    "name": "高",
+    "pixels": 1840000,
+    "dpr": 1.45,
+    "shadow": 2048,
+    "reflection": 704,
+    "occlusion": 10,
+    "blur": 6
+  },
+  "viewport": [
+    1600,
+    900
+  ],
+  "dpr": 1.2000000476837158,
+  "resolution": [
+    1809,
+    1017
+  ],
+  "finished": false,
+  "gpuTimer": true,
+  "resources": {
+    "detail": "精装运输艇",
+    "bytes": 0,
+    "readyMs": 0,
+    "loads": 0,
+    "evictions": 0,
+    "stopped": false
+  },
+  "slowest": [
+    {
+      "area": "精装运输艇",
+      "atSeconds": 0.1590999999642372,
+      "intervalMs": 14,
+      "submitMs": 1
+    },
+    {
+      "area": "精装运输艇",
+      "atSeconds": 1.2413999999761582,
+      "intervalMs": 9.5,
+      "submitMs": 1.300000011920929
+    },
+    {
+      "area": "精装运输艇",
+      "atSeconds": 0.9496999999880791,
+      "intervalMs": 9.399999976158142,
+      "submitMs": 1.199999988079071
+    },
+    {
+      "area": "精装运输艇",
+      "atSeconds": 1.699699999988079,
+      "intervalMs": 9.399999976158142,
+      "submitMs": 1.5999999642372131
+    },
+    {
+      "area": "精装运输艇",
+      "atSeconds": 1.7413999999761582,
+      "intervalMs": 9.399999976158142,
+      "submitMs": 1.5
+    },
+    {
+      "area": "精装运输艇",
+      "atSeconds": 1.966399999976158,
+      "intervalMs": 9.399999976158142,
+      "submitMs": 1.300000011920929
+    },
+    {
+      "area": "精装运输艇",
+      "atSeconds": 2.183,
+      "intervalMs": 9.399999976158142,
+      "submitMs": 1.5
+    },
+    {
+      "area": "精装运输艇",
+      "atSeconds": 2.199699999988079,
+      "intervalMs": 9.399999976158142,
+      "submitMs": 1.399999976158142
+    }
+  ],
+  "station": true,
+  "current": {
+    "triangles": 580467,
+    "calls": 259
+  },
+  "route": "boarding",
+  "internalResolution": [
+    1809,
+    1017
+  ],
+  "adaptive": true,
+  "scale": 1,
+  "minScale": 1,
+  "scaleChanges": 0,
+  "overall": {
+    "fps": 119.98905042951078,
+    "p50": 8.300000011920929,
+    "p95": 9.299999952316284,
+    "p99": 9.399999976158142,
+    "max": 14,
+    "slow": 0,
+    "overBudget": 0,
+    "frames": 790,
+    "cpuP95": 1.5999999642372131,
+    "gpuP95": 4.880708,
+    "gpuSamples": 132,
+    "calls": 264,
+    "triangles": 582539,
+    "geometries": 349,
+    "textures": 75,
+    "seconds": 6.575599999964237
+  },
+  "byAction": {
+    "精装运输艇": {
+      "fps": 119.98905042951078,
+      "p50": 8.300000011920929,
+      "p95": 9.299999952316284,
+      "p99": 9.399999976158142,
+      "max": 14,
+      "slow": 0,
+      "overBudget": 0,
+      "frames": 790,
+      "cpuP95": 1.5999999642372131,
+      "gpuP95": 4.880708,
+      "gpuSamples": 132,
+      "calls": 264,
+      "triangles": 582539,
+      "geometries": 349,
+      "textures": 75,
+      "seconds": 6.575599999964237
+    }
+  }
+}

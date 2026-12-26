@@ -1,0 +1,285 @@
+{
+  "quality": "high",
+  "profile": {
+    "name": "高",
+    "pixels": 1840000,
+    "dpr": 1.45,
+    "shadow": 2048,
+    "reflection": 704,
+    "occlusion": 10,
+    "blur": 6
+  },
+  "viewport": [
+    1280,
+    720
+  ],
+  "dpr": 2,
+  "resolution": [
+    1809,
+    1017
+  ],
+  "finished": false,
+  "gpuTimer": true,
+  "resources": {
+    "detail": "可行走舱室",
+    "bytes": 25454012,
+    "readyMs": 453.5999999642372,
+    "loads": 4,
+    "evictions": 0,
+    "stopped": false,
+    "motion": {
+      "doors": {
+        "active": 0,
+        "peak": 0,
+        "visits": 0,
+        "last": 0,
+        "ids": []
+      },
+      "cases": {
+        "active": 0,
+        "peak": 3,
+        "visits": 1315,
+        "last": 0,
+        "ids": []
+      },
+      "registered": 6,
+      "target": "case/B3",
+      "active": 0,
+      "peak": 3,
+      "scale": 1,
+      "query": {
+        "candidates": 1,
+        "nearby": 3,
+        "slots": 1,
+        "overflow": 0,
+        "peakNear": 2,
+        "peakLocal": 3,
+        "peakOverflow": 0
+      },
+      "frames": 3400,
+      "order": [
+        {
+          "conditional": false,
+          "id": "input",
+          "label": "输入",
+          "after": [],
+          "changedBy": [],
+          "priority": 0,
+          "clock": "real",
+          "runs": 3400
+        },
+        {
+          "conditional": true,
+          "id": "doors",
+          "label": "舱门行程",
+          "after": [
+            "input"
+          ],
+          "changedBy": [],
+          "priority": 30,
+          "clock": "real",
+          "runs": 1
+        },
+        {
+          "conditional": false,
+          "id": "passage",
+          "label": "门板与通行",
+          "after": [],
+          "changedBy": [
+            "doors"
+          ],
+          "priority": 30,
+          "clock": "real",
+          "runs": 1
+        },
+        {
+          "conditional": true,
+          "id": "cases",
+          "label": "箱盖与净空",
+          "after": [
+            "input"
+          ],
+          "changedBy": [],
+          "priority": 20,
+          "clock": "real",
+          "runs": 749
+        },
+        {
+          "conditional": false,
+          "id": "movement",
+          "label": "人物位移",
+          "after": [
+            "passage"
+          ],
+          "changedBy": [],
+          "priority": 20,
+          "clock": "simulation",
+          "runs": 3400
+        },
+        {
+          "conditional": false,
+          "id": "skeleton",
+          "label": "骨骼与落脚",
+          "after": [
+            "movement"
+          ],
+          "changedBy": [],
+          "priority": 15,
+          "clock": "simulation",
+          "runs": 3400
+        },
+        {
+          "conditional": false,
+          "id": "camera",
+          "label": "跟随镜头",
+          "after": [
+            "movement",
+            "cases"
+          ],
+          "changedBy": [],
+          "priority": 10,
+          "clock": "real",
+          "runs": 3400
+        },
+        {
+          "conditional": false,
+          "id": "lights",
+          "label": "舱内照明",
+          "after": [
+            "movement"
+          ],
+          "changedBy": [],
+          "priority": 0,
+          "clock": "real",
+          "runs": 3400
+        },
+        {
+          "conditional": false,
+          "id": "visibility",
+          "label": "可见区域",
+          "after": [
+            "camera"
+          ],
+          "changedBy": [],
+          "priority": 0,
+          "clock": "real",
+          "runs": 3400
+        },
+        {
+          "conditional": false,
+          "id": "interaction",
+          "label": "目标与提示",
+          "after": [
+            "visibility",
+            "skeleton"
+          ],
+          "changedBy": [],
+          "priority": 0,
+          "clock": "real",
+          "runs": 3400
+        }
+      ],
+      "source": "player",
+      "clear": {
+        "outer": true,
+        "inner": true,
+        "cockpit": false
+      }
+    }
+  },
+  "slowest": [
+    {
+      "area": "货舱",
+      "atSeconds": 23.05630000001192,
+      "intervalMs": 15.600000023841858,
+      "submitMs": 0.699999988079071
+    },
+    {
+      "area": "货舱",
+      "atSeconds": 9.856900000035763,
+      "intervalMs": 15,
+      "submitMs": 1
+    },
+    {
+      "area": "货舱",
+      "atSeconds": 14.331699999988079,
+      "intervalMs": 14.900000035762787,
+      "submitMs": 1.300000011920929
+    },
+    {
+      "area": "货舱",
+      "atSeconds": 0.465,
+      "intervalMs": 14.400000035762787,
+      "submitMs": 0.699999988079071
+    },
+    {
+      "area": "货舱",
+      "atSeconds": 12.57369999998808,
+      "intervalMs": 14.400000035762787,
+      "submitMs": 1
+    },
+    {
+      "area": "货舱",
+      "atSeconds": 12.882400000035762,
+      "intervalMs": 14.399999976158142,
+      "submitMs": 1.0999999642372131
+    },
+    {
+      "area": "货舱",
+      "atSeconds": 17.123800000011922,
+      "intervalMs": 14.300000011920929,
+      "submitMs": 0.8999999761581421
+    },
+    {
+      "area": "货舱",
+      "atSeconds": 10.173900000035763,
+      "intervalMs": 13.899999976158142,
+      "submitMs": 1
+    }
+  ],
+  "route": "boarding",
+  "internalResolution": [
+    1809,
+    1017
+  ],
+  "adaptive": true,
+  "scale": 1,
+  "minScale": 1,
+  "scaleChanges": 0,
+  "overall": {
+    "fps": 120.00395139780697,
+    "p50": 8.300000011920929,
+    "p95": 9.299999952316284,
+    "p99": 10.399999976158142,
+    "max": 15.600000023841858,
+    "slow": 0,
+    "frames": 3038,
+    "cpuP95": 1.2000000476837158,
+    "gpuP95": 7.40425,
+    "gpuSamples": 507,
+    "calls": 212,
+    "triangles": 320142,
+    "geometries": 342,
+    "textures": 88,
+    "seconds": 25.3075
+  },
+  "byAction": {
+    "货舱": {
+      "fps": 120.00395139780697,
+      "p50": 8.300000011920929,
+      "p95": 9.299999952316284,
+      "p99": 10.399999976158142,
+      "max": 15.600000023841858,
+      "slow": 0,
+      "frames": 3038,
+      "cpuP95": 1.2000000476837158,
+      "gpuP95": 7.40425,
+      "gpuSamples": 507,
+      "calls": 212,
+      "triangles": 320142,
+      "geometries": 342,
+      "textures": 88,
+      "seconds": 25.3075
+    }
+  }
+}

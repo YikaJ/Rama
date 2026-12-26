@@ -1,0 +1,276 @@
+import { MathUtils, type PerspectiveCamera, type Vector3 } from 'three'
+import { followCamera, radians, type CameraSpace } from '../boardingCamera'
+import type { Protagonist } from '../models/mannequin'
+import type { Clearances } from '../models/ferry/layout'
+
+type Route = {
+  space?: CameraSpace
+  gates: () => Clearances
+  pace: (fast: boolean) => number
+  floor: (p: Vector3) => number
+  steer?: (vx: number, vz: number, yaw: number) => number
+  advance: (vx: number, vz: number, distance: number) => void
+  action: (code: 'KeyQ' | 'KeyE') => void
+  escape: () => boolean
+  tour?: () => void
+  interrupt?: (code: string) => void
+}
+const { clamp, damp, smoothstep } = MathUtils
+export type CinemaInput = {
+  handle: (code: string) => void
+  tick?: (realSeconds: number) => void
+}
+
+// The route owns the floor and its interactables. This is the only owner
+// of player intent, heading, acceleration and the shoulder camera.
+export function thirdPerson(
+  camera: PerspectiveCamera,
+  actor: Protagonist,
+  canvas: HTMLCanvasElement,
+  route: Route,
+) {
+  const lens = followCamera(camera, route.space)
+  const p = actor.root.position
+  const keys = new Set<string>()
+  const view = document.getElementById('eyes')!
+  const eyeName = document.getElementById('eyeName')!
+  const focus = document.getElementById('activateFocus')!
+  let events: AbortController | undefined, cinema: CinemaInput | undefined
+  let drag = false,
+    close = false,
+    awake = 3,
+    manual = 0,
+    aim = 0,
+    moveYaw = 0,
+    tilt = 0,
+    speed = 0,
+    previous = ''
+  const travel = { dx: 0, dz: 0 }
+  let actual = 0
+  function release() {
+    keys.clear()
+    previous = ''
+    drag = false
+  }
+  function take(next?: CinemaInput) {
+    release()
+    speed = actual = manual = 0
+    awake = 3
+    cinema = next
+  }
+  function toggleDistance(on: boolean) {
+    awake = 3
+    close = on
+    eyeName.textContent = on ? '远过肩' : '近过肩'
+    view.title = '切换到' + eyeName.textContent
+    view.setAttribute('aria-label', eyeName.textContent + ' V')
+    view.setAttribute('aria-pressed', String(on))
+    view.blur()
+  }
+  function reset(yaw: number, pitch = 0) {
+    take()
+    aim = moveYaw = actor.root.rotation.y = yaw
+    tilt = pitch
+    lens.reset(yaw, pitch)
+    toggleDistance(false)
+  }
+  function look(x: number, y: number) {
+    awake = 3
+    aim -= x
+    moveYaw -= x
+    tilt = clamp(tilt + y, -0.56, 0.81)
+    manual = 1.1
+  }
+  function activate(code: 'KeyQ' | 'KeyE') {
+    if (cinema) return
+    route.interrupt?.(code)
+    awake = 3
+    if (code === 'KeyQ' || actor.ready()) route.action(code)
+  }
+  function enable(on: boolean) {
+    const bound = !!events
+    events?.abort()
+    events = undefined
+    take()
+    if (!on) {
+      if (bound) view.onclick = focus.onclick = null
+      return
+    }
+    events = new AbortController()
+    const signal = events.signal
+    focus.onclick = () => {
+      focus.blur()
+      activate('KeyQ')
+    }
+    view.onclick = () => {
+      if (!cinema) {
+        route.interrupt?.('KeyV')
+        toggleDistance(!close)
+      }
+    }
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.altKey || e.metaKey || e.ctrlKey) return
+        if (cinema) {
+          if (e.code !== 'KeyP') {
+            e.preventDefault()
+            e.stopImmediatePropagation()
+            if (!e.repeat) cinema.handle(e.code)
+          }
+          return
+        }
+        if (e.code === 'Escape') {
+          if (e.repeat || route.escape()) {
+            e.preventDefault()
+            e.stopImmediatePropagation()
+            awake = 3
+          }
+          return
+        }
+        if (
+          e.target instanceof Object &&
+          'tagName' in e.target &&
+          (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') &&
+          e.code.startsWith('Arrow')
+        )
+          return
+        if (e.code === 'KeyG' && route.tour) {
+          e.preventDefault()
+          if (!e.repeat) route.tour()
+          return
+        }
+        if (e.code === 'KeyE' || e.code === 'KeyQ') {
+          e.preventDefault()
+          if (!e.repeat) activate(e.code)
+          return
+        }
+        if (e.code === 'KeyP') return
+        if (e.repeat && !keys.has(e.code)) return
+        route.interrupt?.(e.code)
+        if (e.code === 'KeyV' && !e.repeat) toggleDistance(!close)
+        if (e.code.startsWith('Arrow')) e.preventDefault()
+        awake = 3
+        keys.add(e.code)
+      },
+      { signal, capture: true },
+    )
+    window.addEventListener('keyup', (e) => keys.delete(e.code), { signal })
+    window.addEventListener(
+      'blur',
+      () => {
+        route.interrupt?.('blur')
+        release()
+      },
+      { signal },
+    )
+    document.addEventListener('visibilitychange', release, { signal })
+    canvas.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (cinema || e.button !== 0) return
+        route.interrupt?.('pointer')
+        awake = 3
+        drag = true
+        canvas.setPointerCapture(e.pointerId)
+      },
+      { signal },
+    )
+    canvas.addEventListener(
+      'pointermove',
+      (e) => {
+        if (!cinema && drag) look(e.movementX * 0.005, e.movementY * 0.0038)
+      },
+      { signal },
+    )
+    canvas.addEventListener('lostpointercapture', () => (drag = false), {
+      signal,
+    })
+  }
+  const down = (code: string) => Number(keys.has(code))
+  function input(dt: number, busy = false) {
+    if (cinema) {
+      cinema.tick?.(dt)
+      return
+    }
+    manual = Math.max(0, manual - dt)
+    const ax = down('ArrowRight') - down('ArrowLeft')
+    const ay = down('ArrowDown') - down('ArrowUp')
+    if (ax || ay) look(ax * dt * 1.84, ay * dt * 1.48)
+    awake = busy || keys.size ? 3 : Math.max(0, awake - dt)
+  }
+  function move(dt: number) {
+    const side = down('KeyD') - down('KeyA'),
+      forward = down('KeyW') - down('KeyS')
+    const command = side + ',' + forward
+    if (command !== previous) {
+      moveYaw = aim
+      previous = command
+    }
+    const norm = Math.hypot(side, forward),
+      x = p.x,
+      z = p.z
+    const fast = keys.has('ShiftLeft') || keys.has('ShiftRight')
+    const step = norm && !cinema ? route.pace(fast) : 0
+    speed = damp(speed, step, norm ? 14 : 25, dt)
+    if (norm && !cinema) {
+      const sin = Math.sin(moveYaw),
+        cos = Math.cos(moveYaw)
+      const vx = (side * cos - forward * sin) / norm,
+        vz = (-side * sin - forward * cos) / norm
+      // A held command survives authored turns. A drag always redirects it.
+      if (!manual && !drag && route.steer) aim = route.steer(vx, vz, aim)
+      const corner =
+        1 -
+        0.78 * smoothstep(Math.abs(radians(aim - lens.heading())), 0.09, 1.03)
+      route.advance(vx, vz, dt * Math.min(speed, step) * corner)
+      const heading =
+        Math.hypot(p.x - x, p.z - z) > 0.0001
+          ? Math.atan2(x - p.x, z - p.z)
+          : Math.atan2(-vx, -vz)
+      actor.root.rotation.y +=
+        radians(heading - actor.root.rotation.y) * (1 - Math.exp(-15 * dt))
+    }
+    travel.dx = p.x - x
+    travel.dz = p.z - z
+    actual = dt ? Math.hypot(travel.dx, travel.dz) / dt : 0
+    if (actual < 0.05) speed = 0
+    p.y = route.floor(p)
+  }
+  function cameraStep(dt: number, amount: number) {
+    const opacity = lens.frame(p, route.gates(), aim, tilt, close, dt)
+    actor.fade(opacity)
+    const fov = 62 - 5 * amount
+    if (camera.fov !== fov) {
+      camera.fov = fov
+      camera.updateProjectionMatrix()
+    }
+    camera.updateMatrixWorld()
+    return opacity
+  }
+  return {
+    keys,
+    release,
+    enable,
+    reset,
+    take,
+    input,
+    move,
+    cameraStep,
+    animate: (dt: number) =>
+      actor.update(dt, actual, route.space ? undefined : travel),
+    heading: lens.heading,
+    get mode() {
+      return cinema ? 'cinematic' : 'thirdPerson'
+    },
+    get close() {
+      return close
+    },
+    get awake() {
+      return awake > 0 || keys.size > 0 || !!cinema
+    },
+    wake: () => {
+      awake = 3
+    },
+  }
+}

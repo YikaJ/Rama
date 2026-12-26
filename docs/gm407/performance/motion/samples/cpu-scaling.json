@@ -1,0 +1,172 @@
+{
+  "kind": "cpu-motion-and-reach",
+  "node": "v22.22.0",
+  "arch": "arm64",
+  "dt": 0.016666666666666666,
+  "repeats": 5,
+  "focusCapacity": 8,
+  "results": [
+    {
+      "registered": 100,
+      "moving": 8,
+      "frames": 180,
+      "buildMs": 0.243,
+      "linearMedianMs": 0.516,
+      "indexedMedianMs": 0.246,
+      "fullScanMotionChecks": 18000,
+      "activeMotionVisits": 1440,
+      "peakActionCandidates": 4,
+      "focusCandidates": 12,
+      "matchingChecksum": 145,
+      "indexedMs": [
+        0.492,
+        0.508,
+        0.23,
+        0.218,
+        0.246
+      ],
+      "linearMs": [
+        2.69,
+        0.396,
+        0.516,
+        0.722,
+        0.504
+      ]
+    },
+    {
+      "registered": 1000,
+      "moving": 8,
+      "frames": 180,
+      "buildMs": 0.578,
+      "linearMedianMs": 1.302,
+      "indexedMedianMs": 0.183,
+      "fullScanMotionChecks": 180000,
+      "activeMotionVisits": 1440,
+      "peakActionCandidates": 4,
+      "focusCandidates": 12,
+      "matchingChecksum": 145,
+      "indexedMs": [
+        0.222,
+        0.439,
+        0.183,
+        0.165,
+        0.062
+      ],
+      "linearMs": [
+        1.954,
+        2.725,
+        1.231,
+        1.302,
+        1.238
+      ]
+    },
+    {
+      "registered": 10000,
+      "moving": 8,
+      "frames": 180,
+      "buildMs": 9.672,
+      "linearMedianMs": 12.118,
+      "indexedMedianMs": 0.18,
+      "fullScanMotionChecks": 1800000,
+      "activeMotionVisits": 1440,
+      "peakActionCandidates": 4,
+      "focusCandidates": 12,
+      "matchingChecksum": 145,
+      "indexedMs": [
+        0.151,
+        0.186,
+        0.2,
+        0.18,
+        0.12
+      ],
+      "linearMs": [
+        11.691,
+        11.799,
+        12.918,
+        12.685,
+        12.118
+      ]
+    },
+    {
+      "registered": 50000,
+      "moving": 8,
+      "frames": 180,
+      "buildMs": 14.222,
+      "linearMedianMs": 62.975,
+      "indexedMedianMs": 0.108,
+      "fullScanMotionChecks": 9000000,
+      "activeMotionVisits": 1440,
+      "peakActionCandidates": 4,
+      "focusCandidates": 12,
+      "matchingChecksum": 145,
+      "indexedMs": [
+        0.14,
+        2.271,
+        0.108,
+        0.104,
+        0.104
+      ],
+      "linearMs": [
+        62.45,
+        63.007,
+        63.698,
+        62.975,
+        62.656
+      ]
+    },
+    {
+      "registered": 10000,
+      "moving": 0,
+      "frames": 180,
+      "buildMs": 2.023,
+      "linearMedianMs": 11.073,
+      "indexedMedianMs": 0.053,
+      "fullScanMotionChecks": 1800000,
+      "activeMotionVisits": 0,
+      "peakActionCandidates": 4,
+      "focusCandidates": 12,
+      "matchingChecksum": 145,
+      "indexedMs": [
+        0.053,
+        0.053,
+        0.056,
+        0.052,
+        0.058
+      ],
+      "linearMs": [
+        11.331,
+        11.032,
+        11.02,
+        11.388,
+        11.073
+      ]
+    },
+    {
+      "registered": 10000,
+      "moving": 128,
+      "frames": 180,
+      "buildMs": 1.875,
+      "linearMedianMs": 11.937,
+      "indexedMedianMs": 0.572,
+      "fullScanMotionChecks": 1800000,
+      "activeMotionVisits": 23040,
+      "peakActionCandidates": 4,
+      "focusCandidates": 12,
+      "matchingChecksum": 145,
+      "indexedMs": [
+        1.928,
+        0.559,
+        0.572,
+        0.57,
+        0.839
+      ],
+      "linearMs": [
+        12.263,
+        11.479,
+        12.553,
+        11.937,
+        11.63
+      ]
+    }
+  ]
+}

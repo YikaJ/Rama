@@ -1,0 +1,205 @@
+{
+  "quality": "high",
+  "profile": {
+    "name": "高",
+    "pixels": 1840000,
+    "dpr": 1.45,
+    "shadow": 2048,
+    "reflection": 704,
+    "occlusion": 10,
+    "blur": 6
+  },
+  "viewport": [
+    1600,
+    900
+  ],
+  "dpr": 1.2000000476837158,
+  "resolution": [
+    1809,
+    1017
+  ],
+  "finished": false,
+  "gpuTimer": true,
+  "resources": {
+    "detail": "出发廊桥",
+    "bytes": 0,
+    "readyMs": 636.9000000357628,
+    "loads": 1,
+    "evictions": 0,
+    "stopped": false
+  },
+  "slowest": [
+    {
+      "area": "出发廊桥",
+      "atSeconds": 26.14040000003576,
+      "intervalMs": 15.699999988079071,
+      "submitMs": 2.899999976158142
+    },
+    {
+      "area": "出发廊桥",
+      "atSeconds": 25.70610000002384,
+      "intervalMs": 15.100000023841858,
+      "submitMs": 2.800000011920929
+    },
+    {
+      "area": "整城远景",
+      "atSeconds": 12.175,
+      "intervalMs": 14.800000011920929,
+      "submitMs": 1.300000011920929
+    },
+    {
+      "area": "整城远景",
+      "atSeconds": 10.583200000047684,
+      "intervalMs": 14.799999952316284,
+      "submitMs": 1.399999976158142
+    },
+    {
+      "area": "精装运输艇",
+      "atSeconds": 18.32530000001192,
+      "intervalMs": 14.400000035762787,
+      "submitMs": 1.9000000357627869
+    },
+    {
+      "area": "停泊港",
+      "atSeconds": 6.0084000000357625,
+      "intervalMs": 14.399999976158142,
+      "submitMs": 1.300000011920929
+    },
+    {
+      "area": "停泊港",
+      "atSeconds": 6.141600000023842,
+      "intervalMs": 14.399999976158142,
+      "submitMs": 1.800000011920929
+    },
+    {
+      "area": "出发廊桥",
+      "atSeconds": 26.23560000002384,
+      "intervalMs": 14.199999988079071,
+      "submitMs": 2.399999976158142
+    }
+  ],
+  "station": true,
+  "current": {
+    "triangles": 811565,
+    "calls": 414
+  },
+  "route": "boarding",
+  "internalResolution": [
+    1809,
+    1017
+  ],
+  "adaptive": true,
+  "scale": 1,
+  "minScale": 1,
+  "scaleChanges": 0,
+  "overall": {
+    "fps": 116.44474085055995,
+    "p50": 8.400000035762787,
+    "p95": 11,
+    "p99": 13.199999988079071,
+    "max": 15.699999988079071,
+    "slow": 0,
+    "overBudget": 0,
+    "frames": 3074,
+    "cpuP95": 3,
+    "gpuP95": 8.661958,
+    "gpuSamples": 512,
+    "calls": 459,
+    "triangles": 936858,
+    "geometries": 427,
+    "textures": 93,
+    "seconds": 26.390200000047685
+  },
+  "byAction": {
+    "出发廊桥": {
+      "fps": 101.4524342630159,
+      "p50": 9.699999988079071,
+      "p95": 12.699999988079071,
+      "p99": 13.899999976158142,
+      "max": 15.699999988079071,
+      "slow": 0,
+      "overBudget": 0,
+      "frames": 513,
+      "cpuP95": 3.200000047683716,
+      "gpuP95": 10.582291,
+      "gpuSamples": 85,
+      "calls": 415,
+      "triangles": 814525,
+      "geometries": 427,
+      "textures": 93,
+      "seconds": 5.046700000047684
+    },
+    "停泊港": {
+      "fps": 119.97644634182247,
+      "p50": 8.300000011920929,
+      "p95": 9.900000035762787,
+      "p99": 12.300000011920929,
+      "max": 14.399999976158142,
+      "slow": 0,
+      "overBudget": 0,
+      "frames": 815,
+      "cpuP95": 1.899999976158142,
+      "gpuP95": 6.570625,
+      "gpuSamples": 136,
+      "calls": 260,
+      "triangles": 558230,
+      "geometries": 423,
+      "textures": 91,
+      "seconds": 6.793
+    },
+    "精装运输艇": {
+      "fps": 120.00247427693529,
+      "p50": 8.300000011920929,
+      "p95": 9.899999976158142,
+      "p99": 11.699999988079071,
+      "max": 14.400000035762787,
+      "slow": 0,
+      "overBudget": 0,
+      "frames": 582,
+      "cpuP95": 2.5,
+      "gpuP95": 8.211916,
+      "gpuSamples": 97,
+      "calls": 459,
+      "triangles": 748084,
+      "geometries": 423,
+      "textures": 91,
+      "seconds": 4.849900000035762
+    },
+    "中央塔": {
+      "fps": 119.98567335371627,
+      "p50": 8.300000011920929,
+      "p95": 9.699999988079071,
+      "p99": 10.5,
+      "max": 11.200000047683716,
+      "slow": 0,
+      "overBudget": 0,
+      "frames": 670,
+      "cpuP95": 1.800000011920929,
+      "gpuP95": 4.952999,
+      "gpuSamples": 112,
+      "calls": 109,
+      "triangles": 936858,
+      "geometries": 423,
+      "textures": 91,
+      "seconds": 5.583999999940396
+    },
+    "整城远景": {
+      "fps": 120.00194335061431,
+      "p50": 8.300000011920929,
+      "p95": 10.100000023841858,
+      "p99": 13.5,
+      "max": 14.800000011920929,
+      "slow": 0,
+      "overBudget": 0,
+      "frames": 494,
+      "cpuP95": 1.600000023841858,
+      "gpuP95": 3.811749,
+      "gpuSamples": 82,
+      "calls": 106,
+      "triangles": 649863,
+      "geometries": 423,
+      "textures": 91,
+      "seconds": 4.116600000023842
+    }
+  }
+}
