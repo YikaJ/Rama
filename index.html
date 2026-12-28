@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#080d16" />
     <title>星际谜案 · 模型工坊</title>
   </head>
-  <body>
+  <body style="visibility: hidden; background: #05080d">
     <main>
       <canvas id="view" aria-label="三维模型，拖动旋转，滚轮缩放"></canvas>
       <header>
@@ -53,7 +53,15 @@
         </div>
       </aside>
       <section id="caption">
-        <div id="serial"></div>
+        <div class="codeRow">
+          <div id="serial"></div>
+          <a id="opening" href="/opening">
+            <svg viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M2 1.5L10 6 2 10.5Z" fill="currentColor" />
+            </svg>
+            开场 CG
+          </a>
+        </div>
         <h1></h1>
         <div id="stats"></div>
         <div id="operations" hidden>
@@ -302,6 +310,6 @@
       </div>
       <output hidden></output>
     </main>
-    <script type="module" src="/src/main.ts"></script>
+    <script type="module" src="/src/entry.ts"></script>
   </body>
 </html>

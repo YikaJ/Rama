@@ -4,7 +4,13 @@
 
 [建模精度](docs/adr/0001-script-driven-modeling.md) · [结构与质感](docs/adr/0002-materials-and-storytelling.md) · [画质与性能验收](docs/adr/0003-rendering-and-performance.md) · [加载与帧预算](docs/adr/0004-gm407-scene-detail-and-frame-budget.md) · [角色与镜头](docs/adr/0005-character-and-camera.md) · [货舱交互](docs/adr/0006-cargo-interaction.md) · [子弹时间](docs/adr/0007-focus-and-time.md) · [舱门与防夹](docs/adr/0008-manual-passage-doors.md) · [运动调度](docs/adr/0009-motion-scheduling.md) · [空间查询](docs/adr/0010-scene-queries.md)
 
-执行 `npm ci`、`npm run dev -- --port 5186`，使用支持 WebGL 2 的桌面浏览器。执行 `npm run build` 检查 TypeScript 并输出静态站点到 dist。静态部署时将 /preview/* 回退到 index.html。
+执行 `npm ci`、`npm run dev -- --port 5186`，使用支持 WebGL 2 的桌面浏览器。执行 `npm run build` 检查 TypeScript 并输出静态站点到 dist。静态部署时将 `/opening` 与 `/preview/*` 回退到 index.html。
+
+## 第一章 · 工业一号舰
+
+从[互动序章《摇篮》](http://127.0.0.1:5186/opening)开始。20 个镜头共约 110 秒，等待玩家的时间另计。Q 聚焦，E 测试压差并压紧卡箍，W 或 ↑ 连续爬梯。出事后按 E 托住搭档，A / D 转肩对准红绳，再按 E 抓住。逐次按 E 换手，搭档最后会来接你。空格或 Esc 暂停，M 静音，F 全屏。
+
+[分镜审阅](http://127.0.0.1:5186/opening?review)可以拖动时码、从该处游玩、自动连看和保存无界面画幅。按 P 查看并导出逐镜性能。画面与交互验收见 [ADR-0014](docs/adr/0014-opening-cinematic.md) 和[实测记录](docs/opening/README.md)。角色使用[独立列出的资源与授权](public/opening/CREDITS.md)。目前祝影有普通话语音，搭档使用字幕和通讯提示声。
 
 ## 体验路线
 
