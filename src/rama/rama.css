@@ -100,10 +100,32 @@
 #instructions {
   left: auto;
   right: 4vw;
-  bottom: calc(4vh + 0.5rem);
+  bottom: max(68px, 6.4vh);
   font-size: clamp(14px, 0.9vw, 16px);
   text-align: right;
   line-height: 1.5;
+}
+/* Hosted pages have a floating toolbar in the lower right. Keep the
+   controls clear while preserving the full WebGL surface. */
+html[data-cradle='site'] #rama :is(#walkControls, #crane) {
+  bottom: max(68px, var(--phoneBottom, 5.4vh));
+}
+html[data-cradle='site'].handheld #rama #nearAction {
+  bottom: calc(56px + max(68px, var(--phoneBottom)));
+}
+@media (max-width: 1340px) {
+  html[data-cradle='site'] #rama #explorer button {
+    padding-inline: 0.62em;
+  }
+}
+@media (max-width: 1220px) {
+  html[data-cradle='site'] #rama #explorer {
+    left: max(3vw, var(--phoneLeft, 0px));
+    transform: none;
+    max-width: calc(100vw - max(3vw, var(--phoneLeft, 0px)) - 208px);
+    overflow-x: auto;
+    pointer-events: auto;
+  }
 }
 #rama #map {
   background: #061620f5;
