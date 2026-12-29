@@ -350,6 +350,25 @@ html.handheld {
 }
 .handheld #story #choices button {
   min-height: 42px;
+  touch-action: manipulation;
+}
+.handheld #story #choices button:hover:not([aria-pressed='true']):not(:active) {
+  color: #dae9f1;
+  background: #97cfe712;
+}
+.handheld #story #choices button:active {
+  background: #d5f2ff;
+  color: #0b202d;
+}
+.handheld #story #pauseMenu {
+  padding: var(--phoneTop) var(--phoneRight) var(--phoneBottom) var(--phoneLeft);
+  overscroll-behavior: contain;
+  align-items: flex-start;
+}
+.handheld #story #skip {
+  min-height: 42px;
+  right: var(--phoneRight);
+  bottom: var(--phoneBottom);
 }
 .handheld #story #captions {
   max-width: 78vw;

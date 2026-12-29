@@ -125,6 +125,7 @@ export async function playStory() {
     el('muteStory').textContent = muted ? '声音　关' : '声音　开'
   }
   const params = pageURL().searchParams
+  if (touchGame()) el('skip').textContent = '下一句'
   const selected = chapters[Number(params.get('chapter')) - 1]
   let preview = !!selected
   let path = selected ? [selected[1]] : (readSave() ?? ['arrival'])
