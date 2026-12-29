@@ -14,8 +14,8 @@ import {
   planters,
 } from './hall/plan.ts'
 export const entranceStairs = { bottomX: 164.79, base: 0.088, steps: 4, stride: 0.53, rise: 0.118 }
-export function stairAt(x: number) {
-  return x > 163.46 && x < 168.24 ? entranceStairs : undefined
+export function stairAt(x: number, z = hallZ) {
+  return x > 163.46 && x < 168.24 && Math.abs(z - hallZ) < 3.45 ? entranceStairs : undefined
 }
 const doorX = hallX - gateZ
 export function floorAt(x: number, z: number) {
@@ -24,7 +24,7 @@ export function floorAt(x: number, z: number) {
     const R = Math.hypot(x - 178, lateral / 0.52)
     return R >= 54 && R <= 57.06 ? 0.037 : 0
   }
-  if (x > 235) return x > 238 ? -0.025 : 0.068
+  if (x > 230) return x > 238 ? -0.025 : 0.068
   if (x > entranceStairs.bottomX && lateral < 3.45) {
     const { bottomX, base, stride, steps, rise } = entranceStairs
     if (x < bottomX + steps * stride) return base + (rise * (x - bottomX)) / stride
@@ -50,7 +50,7 @@ export const walks: Record<string, [number, number, number, number]> = {
   door: [167.95, hallZ, -Math.PI / 2, 0.03],
   rose: [142.65, hallZ - 0.51, -Math.PI / 2, -0.034],
   park: [0, 34.8, 0, -0.289],
-  plaza: [-10.61, -24.69, -1.34, -0.006],
+  plaza: [-10.93, -25.99, -1.382, -0.18],
   lake: [76, hallZ, -Math.PI / 2, 0.0],
 }
 const radius = 0.374

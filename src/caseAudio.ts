@@ -116,5 +116,5 @@ export function caseAudio() {
     if (ctx) void ctx.close()
     ctx = noise = undefined
   }
-  return { enable, step, doorCue, stop, dispose, play, catchSound }
+  return { enable, step, doorCue, stop, dispose, play, catchSound, get context(){return ctx} }
 }

@@ -33,11 +33,14 @@ export function buildHall(
   architecture(stage, kit, maps)
   const clock = clockwork(stage, kit)
   earth(kit)
+  kit.finish()
+  const detailStart = stage.children.length
   exhibits(kit)
   desks(kit)
   kit.finish()
   winterGarden(kit)
   kit.finish()
+  const fittings = stage.children.slice(detailStart)
   // Bronze frames slide clear of the opening. The transparent doors occupy
   // the same aperture in the bake, and never occlude the fixed key light.
   const glass = new T.MeshPhysicalMaterial({
@@ -97,15 +100,25 @@ export function buildHall(
     const slide = T.MathUtils.smootherstep(door, 0, 1)
     doors.forEach((leaf, i) => (leaf.position.x = (2 * i - 1) * (1.095 + 2.19 * slide)))
     clock(time)
+    const near =
+      camera.position.x > 167 && camera.position.x < 195 && Math.abs(camera.position.z - hallZ) < 12
+    // Keep the entire hall for its light probes, but only submit fittings
+    // when a 7 cm detail through the entrance can cover a pixel.
+    const d = camera.position.distanceTo(room.position)
+    const scale = renderer.domElement.height * camera.projectionMatrix.elements[5] * 0.5
+    const detail = d < 22 || 0.07 * scale > d * 0.84
+    const probe = transport.u.roomSpec.value === 0 || transport.u.giGain.value !== Number(bounced)
+    if (probe || detail) for (const o of fittings) o.visible = true
     transport.update(
       camera,
       time,
       flash,
       bounced,
-      reflection && camera.position.x > 167,
+      reflection && near,
       door !== previous,
-      camera.position.x < 172 ? park : room,
+      camera.position.x < 172 || !near ? park : room,
     )
+    if (!detail) for (const o of fittings) o.visible = false
     return slide
   }
   return { room, transport, update, bake, uniforms }

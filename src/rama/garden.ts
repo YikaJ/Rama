@@ -1,3 +1,5 @@
+import { swifts } from './swifts'
+import { bridges } from './bridge'
 import { clockTower } from './clocktower'
 import { neighbourhood } from './quarter'
 import { districtShade } from '../lighting/district'
@@ -257,23 +259,12 @@ function architecture(
   sky: T.CubeTexture,
   foliage: T.Material,
 ) {
-  const wall = 0xeee9d8,
-    brass = 0xcaaa74,
-    glass = 0x284254
+  const brass = 0xcaaa74
   const b = new Batch(),
     pillars = new Batch(new T.CylinderGeometry(1, 1, 1, 10))
   const z = fountainZ
   const lifts = assembly(root, sky, foliage)
-  // The villa faces the assembly across the reservoir. The near and far
-  // bridges terminate at the two ends of the island's promenade.
-  for (const s of sides) {
-    b.add(waterX + s * 94, -0.19, z, 76, 0.33, 4.2, wall)
-    for (const t of sides) {
-      b.add(waterX + s * 94, 0.86, z + t * 1.99, 76, 0.075, 0.075, brass)
-      for (let j = 0; j < 11; j++)
-        b.add(waterX + s * (57 + j * 7.4), 0.4, z + t * 1.99, 0.083, 0.976, 0.083, glass)
-    }
-  }
+  const returnLine = bridges(root)
   const island = mesh(root, new T.CylinderGeometry(61, 61, 1.96, 124), stone(0xdad9c7), waterX, -1, z)
   island.scale.z = 0.52
   const islandLawn = mesh(root, islandGeometry(), grassMat, waterX, 0, z)
@@ -282,7 +273,7 @@ function architecture(
   loop.scale.y = 0.52
   loop.position.x = waterX
   loop.receiveShadow = true
-  b.add(waterX, 0.036, z, 120, 0.063, 4.28, wall)
+  b.add(waterX, 0.036, z, 120, 0.063, 4.28, 0xeee9d8)
   // Quays, parallel footpaths and a low lakeside rail.
   for (const s of sides) {
     b.add(waterX + s * 132, -0.42, z, 1.2, 1.04, 360, 0xb4ae93)
@@ -301,6 +292,7 @@ function architecture(
   return (t: number) => {
     lifts(t)
     chronometer(t)
+    returnLine(t)
   }
 }
 
@@ -386,7 +378,7 @@ export function garden(renderer: T.WebGLRenderer, city: T.Scene, quality: Qualit
   const buildings = group(root)
   const lifts = architecture(buildings, grass, sky.texture, foliage)
   neighbourhood(buildings, foliage)
-  const iris = pavilion(root, foliage, interior)
+  const iris = pavilion(root, foliage, sky.texture, interior)
   memorial(root)
   const foreground = group(root)
   remembrance(foreground)
@@ -396,6 +388,7 @@ export function garden(renderer: T.WebGLRenderer, city: T.Scene, quality: Qualit
   precinct(buildings, sprays)
   const train = parkServices(root, sprays, shadeTree)
   basinRim(root)
+  const flock = swifts(root)
   const wind = orchards(root, shadeTree, sprays)
   sprays.build(root, true)
   office(buildings)
@@ -411,6 +404,7 @@ export function garden(renderer: T.WebGLRenderer, city: T.Scene, quality: Qualit
     phase = 1,
     gi = true,
     beam?: Uniforms,
+    waterPressure = 1,
   ) {
     const lightMap = parkMaps().light
     if (!illuminate && lightMap) illuminate = siteLight(root, lightMap, shade, beam)
@@ -463,11 +457,12 @@ export function garden(renderer: T.WebGLRenderer, city: T.Scene, quality: Qualit
     foreground.visible = camera.position.x < 70
     lifts(t)
     wind(t)
+    flock(t)
     train(t)
     jets(
       t,
       renderer.domElement.height,
-      beat === 'briefing' ? T.MathUtils.smoothstep(phase, 0.05, 0.6) : 1,
+      beat === 'briefing' ? T.MathUtils.smoothstep(phase, 0.05, 0.6) : waterPressure,
       camera,
     )
     lake(t)

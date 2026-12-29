@@ -130,8 +130,8 @@ export function canopy(root: T.Group, trunk: T.Material) {
     }
   }
   function finish() {
-    small.build(root, true)
-    leafGroup.build(root, true)
+    small.buildTiles(root, 34, true)
+    leafGroup.buildTiles(root, 34, true)
     return (t: number) => (time.value = t)
   }
   return { branch, finish }

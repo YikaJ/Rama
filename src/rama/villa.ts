@@ -1,3 +1,5 @@
+import { curtainWall, Skin } from './facade'
+import { ceramic } from './council'
 import * as T from 'three'
 import { Batch, group, mesh, flat, canvas, texture } from './kit'
 import { random, tau, fountainZ } from './plan'
@@ -19,6 +21,7 @@ function blade() {
   for (let i = 0; i < position.count; i++) {
     const u = uv.getX(i) * 2 - 1,
       v = uv.getY(i)
+    uv.setXY(i, (0.5 + 0.5 * u) * 2.51, v * 9.4)
     const r = 1.58 + v * 10.25
     const z = 0.158 * r * u
     position.setXYZ(i, r, 17.7 - 7.3 * v + Math.sin(v * Math.PI) * (1.47 - 0.21 * u * u) - u * 0.07, z)
@@ -82,7 +85,7 @@ function blooms(parent: T.Group) {
 
 // The ceremony is approached from the west. Local X follows the bridge,
 // local Z runs across the island. The sun screen and lobby share one axis.
-export function pavilion(parent: T.Group, foliage: T.Material, interior = false) {
+export function pavilion(parent: T.Group, foliage: T.Material, sky: T.CubeTexture, interior = false) {
   const z = fountainZ,
     root = group(parent, 0, 0, z),
     x = 184
@@ -120,7 +123,20 @@ export function pavilion(parent: T.Group, foliage: T.Material, interior = false)
   const dome = new T.SphereGeometry(1, 72, 24, 0, tau, 0, Math.PI / 2)
   const skylight = mesh(root, dome, finish('window', 0x458a95), x + 2, 10.12, 0)
   skylight.scale.set(10.48, 5.54, 10.48)
-  const vaneMaterial = finish('limestone', 0xe6dfc4)
+  const vaneMaterial = ceramic()
+  vaneMaterial.emissive.setHex(0x47443e)
+  const glazingSkin = new Skin()
+  const lip = new Skin(),
+    sill = new Skin(),
+    lamps = new Skin()
+  function band(cx: number, rx: number, rz: number, y: number, skin: Skin, profile: number[][]) {
+    for (let i = 1; i < profile.length; i++)
+      skin.strip(112, (u, j) => {
+        const [out, height] = profile[i - 1 + j],
+          a = u * tau
+        return [cx + (rx + out) * Math.cos(a), y + height, (rz + out) * Math.sin(a), u * 51, j]
+      })
+  }
   vaneMaterial.side = T.DoubleSide
   const count = 20
   const petals = new T.InstancedMesh(blade(), vaneMaterial, count)
@@ -149,17 +165,49 @@ export function pavilion(parent: T.Group, foliage: T.Material, interior = false)
       slab.add(xx, h + (interior ? 0.327 : 0.34), 0, rx + 3.6, 0.48, rz + 3.1, white)
       slab.add(xx, h + 0.173, 0, rx + 3.84, 0.152, rz + 3.36, 0xa7a496)
     }
-    if (!interior) veil.add(xx, h + 2.64, 0, rx, 4.31, rz, 0x698b95)
+    const forward = level === 1 ? 0 : 0.186
+    band(xx, rx + 3.68, rz + 3.42, h + 5, lip, [
+      [-0.38, -0.276],
+      [0.068, -0.223],
+      [0.092, 0.117],
+      [0.064, 0.237],
+      [-0.14, 0.272],
+    ])
+    band(xx, rx + 3.68, rz + 3.42, h + 5, sill, [
+      [-0.82, -0.326],
+      [-0.13, -0.296],
+      [0.012, -0.277],
+      [0.093, -0.16],
+      [0.103, -0.113],
+    ])
+    band(xx, rx + 3.68, rz + 3.42, h + 5, lamps, [
+      [0.113, -0.145],
+      [0.113, -0.079],
+    ])
+    band(xx, rx, rz, h + 0.6, sill, [
+      [0.124, 0],
+      [0.189, 0.24],
+      [0.088, 0.32],
+    ])
+    band(xx, rx, rz, h + 3.73, sill, [
+      [0.131, 0],
+      [0.129, 0.074],
+    ])
+    if (!interior)
+      glazingSkin.strip(96, (u, k) => {
+        const a = u * tau
+        return [xx + rx * Math.cos(a), h + 0.485 + k * 4.31, rz * Math.sin(a), u * 42, level + k]
+      })
     else {
       const glass = new T.MeshStandardMaterial({
-        color: 0x557882,
+        color: 0x729da4,
         metalness: 0.33,
         roughness: 0.21,
         transparent: true,
-        opacity: 0.54,
+        opacity: 0.445,
         depthWrite: false,
       })
-      const gap = level ? 0 : 0.186
+      const gap = forward
       const screen = mesh(
         root,
         new T.CylinderGeometry(1, 1, 4.31, 96, 1, true, -Math.PI / 2 + gap, tau - 2 * gap),
@@ -179,6 +227,36 @@ export function pavilion(parent: T.Group, foliage: T.Material, interior = false)
       const deck = mesh(root, new T.RingGeometry(0.799, 1, 96), pale, xx, 5.25, 0)
       deck.rotation.x = -Math.PI / 2
       deck.scale.set(rx + 3.66, rz + 3.42, 1)
+    }
+    for (let i = 0; i < 64; i++) {
+      const a = (tau * i) / 64
+      const cs = Math.cos(a),
+        sn = Math.sin(a)
+      if (!level && Math.abs(sn) < 0.22) continue
+      const post = (out: number, h0: number) =>
+        new T.Vector3(xx + (rx + out) * cs, h + h0, (rz + out) * sn)
+      tube(rails, post(0.13, 4.36), post(3.51, 4.57), 0.041, copper)
+      tube(rails, post(0.32, 4.52), post(3.34, 4.57), 0.08, charcoal)
+      trim.add(xx + (rx + 3.71) * cs, h + 5.017, (rz + 3.45) * sn, 0.031, 0.403, 0.042, 0x7b755e, -a)
+      if (i % 2 === 0)
+        bulbs.add(xx + (rx + 2.793) * cs, h + 4.531, (rz + 2.793) * sn, 0.172, 0.072, 0.64, 0xffd791, -a)
+      if (level) {
+        for (let k = 0; k < 5; k++) {
+          const u = a + (0.081 * k) / 5
+          if (i % 11 === 9) continue
+          const R = 1.14 + 0.32 * Math.cos(a * 3.14)
+          trim.add(
+            xx + (rx + R) * Math.cos(u),
+            h + 2.54,
+            (rz + R) * Math.sin(u),
+            0.228,
+            3.78,
+            0.057,
+            i % 3 === 1 ? 0xb5965e : 0x9a896b,
+            -u + 0.34 * Math.sin(3 * a),
+          )
+        }
+      }
     }
     for (let j = 0; j < 96; j++) {
       const a = (tau * j) / 96,
@@ -230,6 +308,14 @@ export function pavilion(parent: T.Group, foliage: T.Material, interior = false)
       }
     }
   }
+  const bright = new T.MeshBasicMaterial({ color: 0xffedbd, side: T.DoubleSide })
+  bright.color.multiplyScalar(1.74)
+  const bronze = finish('metal', 0xb1986c)
+  bronze.side = T.DoubleSide
+  mesh(root, lip.geometry(), vaneMaterial)
+  mesh(root, sill.geometry(), bronze)
+  mesh(root, lamps.geometry(), bright)
+  if (!interior) mesh(root, glazingSkin.geometry(), curtainWall(sky))
   // Bronze double doors and arched portico. An open centre frames the
   // insignia, kept clear of the structural ribs.
   for (const side of sides) {
@@ -240,6 +326,20 @@ export function pavilion(parent: T.Group, foliage: T.Material, interior = false)
       trim.add(plane + side * 0.59, 2.43, 0, 0.14, 3.84, 5.71, 0x213b40)
       trim.add(plane + side * 0.68, 2.46, 0, 0.06, 3.69, 0.068, copper)
       for (const s of sides) {
+        for (let k = 0; k < 18; k++) {
+          const offset = s * (0.264 + k * 0.126)
+          trim.add(
+            plane + side * 0.673,
+            2.36,
+            offset,
+            0.104,
+            3.46,
+            0.039,
+            k % 4 === 0 ? 0x907859 : 0x566263,
+          )
+        }
+        for (const y of [0.94, 3.53])
+          trim.add(plane + side * 0.712, y, s * 1.43, 0.036, 0.038, 2.38, copper)
         trim.add(plane + side * 0.76, 2.12, s * 0.17, 0.17, 1.35, 0.061, copper)
         bulbs.add(plane + side * 0.68, 2.58, s * 2.71, 0.056, 3.27, 0.073, 0xffffff)
       }

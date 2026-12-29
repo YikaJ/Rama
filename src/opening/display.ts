@@ -17,7 +17,7 @@ export function screen() {
    <a class="start" id="boardShip" aria-keyshortcuts="B" href="${linkTo('/preview/shuttle?view=walk')}"><kbd>B</kbd>登艇体验</a>
  </div>
  ${shared ? '<div class="offlineLinks"><button id="watchStory" type="button">自动连看</button><a href="#/preview/station">模型工坊</a><a href="#/opening?review">分镜审阅</a></div>' : ''}
- <div class="offlineLinks"><a href="${linkTo('/story')}">新千年游牧</a><a href="${linkTo('/rama')}">罗摩号</a><a href="${linkTo('/rama?view=walk')}">唤醒厅 · 第三人称</a></div>
+ <div class="offlineLinks"><a href="${linkTo('/story')}">新千年游牧</a><a href="${linkTo('/rama')}">罗摩号</a><a href="${linkTo('/rama?view=walk&start=park')}">中央公园</a><a href="${linkTo('/rama?view=walk')}">唤醒厅 · 第三人称</a></div>
  <div id="loading" role="status">正在准备开场</div></div>
  <div class="chapter" hidden><div>CHAPTER 1</div><strong>工业一号舰</strong></div>
  <div class="words" hidden><b></b><span></span></div>

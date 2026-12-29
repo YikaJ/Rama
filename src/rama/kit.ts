@@ -73,6 +73,26 @@ export class Batch {
     this.colors = []
     return m
   }
+  // One batch spanning the whole district intersects every frustum, even
+  // from inside the hall. Keep the same instances in bounded, cullable sets.
+  buildTiles(parent: T.Object3D, side: number, shadows = false) {
+    const tiles = new Map<string, Batch>()
+    this.matrices.forEach((mat, i) => {
+      const x = Math.floor(mat.elements[12] / side)
+      const z = Math.floor(mat.elements[14] / side)
+      const key = x + ',' + z
+      let part = tiles.get(key)
+      if (!part) {
+        part = new Batch(this.geometry, this.material)
+        tiles.set(key, part)
+      }
+      part.matrices.push(mat)
+      part.colors.push(this.colors[i])
+    })
+    this.matrices = []
+    this.colors = []
+    return Array.from(tiles.values(), (part) => part.build(parent, shadows))
+  }
 }
 export function ring(parent: T.Object3D, r: number, width: number, y: number, mat: T.Material, z = 0) {
   const m = mesh(parent, new T.RingGeometry(r - width, r, 128), mat, 0, y, z)

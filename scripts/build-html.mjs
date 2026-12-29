@@ -14,6 +14,7 @@ const mimes = {
   '.webp': 'image/webp',
   '.png': 'image/png',
   '.wav': 'audio/wav',
+  '.mp3': 'audio/mpeg',
   '.glb': 'model/gltf-binary',
 }
 const files = (await readdir('public', { recursive: true }))
@@ -127,7 +128,9 @@ const html = (await read('index.html'))
       assets.join('\n') +
       '\n<script>\n' +
       loader +
-      (recorder ? "if(!location.hash) history.replaceState({}, '', '#/rama?view=walk');" : '') +
+      (recorder
+        ? "if(!location.hash) history.replaceState({}, '', '#/rama?view=walk&start=park');"
+        : '') +
       '\n' +
       js +
       '\n</script>',

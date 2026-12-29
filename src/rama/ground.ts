@@ -541,7 +541,16 @@ export function promenade(root: T.Group) {
     }
   cap.build(root, true)
   edge.build(root, true)
-  studs.build(root, true)
+  const fasteners = studs.buildTiles(root, 16, true)
+  for (const piece of fasteners) {
+    piece.computeBoundingSphere()
+    const count = piece.count
+    piece.onBeforeRender = (renderer, _scene, camera) => {
+      const h = renderer.getRenderTarget()?.height ?? renderer.domElement.height
+      const d = piece.boundingSphere!.distanceToPoint(camera.position)
+      piece.count = 0.011 * h * camera.projectionMatrix.elements[5] > d * 0.53 ? count : 0
+    }
+  }
   mortar.build(root, true)
 }
 

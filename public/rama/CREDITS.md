@@ -17,3 +17,7 @@
 | [Jacaranda Tree](https://polyhaven.com/a/jacaranda_tree) | Rico Cilliers、Rob Tuytel / Poly Haven | [CC0](https://polyhaven.com/license) | 只使用叶片颜色与透明度图 |
 
 原始 1K 颜色、OpenGL 法线、遮蔽或 ARM 贴图转为同尺寸 WebP。颜色使用 sRGB，其余为线性数据。只在生活筒地面视角和相关剧情载入。
+
+## 漫游环境声
+
+喷泉、林下和桥下循环泵使用 Sound 为罗摩号生成的独立音轨。每条音轨单独做了首尾交叉淡化和响度匹配，游戏内按位置、朝向、聚焦和水压动态混音。

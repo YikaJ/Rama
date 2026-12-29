@@ -226,6 +226,7 @@ export function neighbourhood(root: T.Group, foliage: T.Material) {
       bush(x + r() * 4, 0.14, z + 3.5, 4 + r() * 3)
     }
   }
-  for (const b of [structures, glazing, rounded, rims, trees, lamps]) b.build(district)
+  structures.buildTiles(district, 414)
+  for (const b of [glazing, rounded, rims, trees, lamps]) b.build(district)
   return district
 }

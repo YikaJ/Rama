@@ -1,3 +1,4 @@
+import { ambience, waterCheck } from './listen'
 import { parkReveal } from './reveal'
 import * as T from 'three'
 import { pageURL, linkTo } from '../scene/paths'
@@ -55,7 +56,7 @@ export async function recording() {
   <div><small>RAMA　/　03</small><button id="continueWalk">继续行走　Esc</button></div>
   <h2>第三人称漫游</h2>
   <nav>${stations.map(([, name], i) => '<button data-stop="' + i + '"><b>0' + (i + 1) + '</b>' + name + '</button>').join('')}</nav>
-  <p>WASD 行走，Shift 加速。拖动或用方向键环顾，V 切换远近过肩，Q 进入或退出聚焦。靠近玻璃门按 E 开关。站在中央公园入口的草坪上按 E 仰望生活筒。全景中用空格暂停，← → 回看或快进，Esc 回到原地。</p>
+  <p>WASD 行走，Shift 加速。拖动或用方向键环顾，V 切换远近过肩，Q 进入或退出聚焦。靠近玻璃门按 E 开关。站在中央公园入口的草坪上按 E 仰望生活筒。到喷泉边按 E 等候检修，水停后沿桥寻找低鸣。全景中用空格暂停，← → 回看或快进，Esc 回到原地。</p>
   <div id="lightSwitches">
     ${[
       ['F', '手电'],
@@ -103,6 +104,16 @@ export async function recording() {
   const budget = new RenderBudget(),
     timer = new GpuTimer(renderer.getContext() as WebGL2RenderingContext)
   const sound = caseAudio()
+  let field: ReturnType<typeof ambience> | undefined
+  function enableAudio() {
+    sound.enable()
+    if (sound.context && !field) field = ambience(sound.context)
+    field?.resume()
+  }
+  function stopAudio() {
+    sound.stop()
+    field?.mute()
+  }
   let muted = false,
     simulation = 0,
     stride = 0,
@@ -178,7 +189,7 @@ export async function recording() {
   }
   function reveal() {
     if (crane.playing || guide.open || !atLawn()) return
-    if (!muted) sound.enable()
+    if (!muted) enableAudio()
     crane.start()
     input.take({ handle: direct })
     main.classList.add('watching')
@@ -190,15 +201,15 @@ export async function recording() {
   $('leaveCrane').onclick = endCrane
   pause.onclick = () => direct('Space')
   near.onclick = () => {
-    if (!muted) sound.enable()
     surface.focus()
     activate()
   }
+  const check = waterCheck(tell)
   const input = thirdPerson(camera, actor, surface, {
     space,
     gates: () => gates,
-    stairs: () => stairAt(pos.x),
-    pace: (fast) => (stairAt(pos.x) ? (fast ? 1.86 : 1.325) : fast ? runSpeed : walkSpeed),
+    stairs: () => stairAt(pos.x, pos.z),
+    pace: (fast) => (stairAt(pos.x, pos.z) ? (fast ? 1.86 : 1.325) : fast ? runSpeed : walkSpeed),
     floor: (p) => floorAt(p.x, p.z),
     advance: (x, z, d) => advance(pos, x * d, z * d, gates, space.clearAt),
     action: (code) => (code === 'KeyQ' ? focusView() : activate()),
@@ -247,13 +258,14 @@ export async function recording() {
       return
     }
     input.enable(false)
-    sound.stop()
+    stopAudio()
     sync()
     guide.showModal()
   }
   $('fieldGuide').onclick = $('continueWalk').onclick = showGuide
   guide.onclose = () => {
     input.enable(true)
+    if (!muted) field?.resume()
     surface.focus()
     last = performance.now()
   }
@@ -267,6 +279,8 @@ export async function recording() {
     return Math.abs(pos.x - hallX + gateZ) < 2.66 && Math.abs(pos.z - hallZ) < 2.68
   }
   function activate() {
+    if (!muted) enableAudio()
+    if (check.prompt(pos)) return check.act(pos)
     if (atLawn()) return reveal()
     if (!atDoor()) return
     if (opening && Math.abs(pos.x - hallX + gateZ) < 0.53) return
@@ -313,8 +327,8 @@ export async function recording() {
         break
       case 'KeyM':
         muted = !muted
-        if (muted) sound.stop()
-        else sound.enable()
+        if (muted) stopAudio()
+        else enableAudio()
         tell(muted ? '静音' : '声音开启')
         break
       case 'KeyR':
@@ -341,20 +355,28 @@ export async function recording() {
     }
     const marker = Number(e.key) - 1
     if (stations[marker]) {
+      if (!muted) enableAudio()
       station(marker)
       return
     }
     if (guide.open) return
-    if (!muted) sound.enable()
+    if (!muted) enableAudio()
     toggle(e.code)
   })
-  window.addEventListener('blur', sound.stop)
+  window.addEventListener('blur', stopAudio)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopAudio()
+  })
+  window.addEventListener('focus', () => {
+    if (!muted && !guide.open) field?.resume()
+  })
   surface.addEventListener('pointerdown', () => {
-    if (!muted) sound.enable()
+    if (!muted) enableAudio()
   })
   function render(dt: number) {
     time += dt
-    const sim = dt * focus.tick(dt)
+    const sim = crane.paused ? 0 : dt * focus.tick(dt)
+    check.tick(sim)
     simulation += sim
     input.input(dt)
     const x0 = pos.x,
@@ -378,29 +400,53 @@ export async function recording() {
       camera.rotateX(-0.0028 * Math.cos(stride * 2 * Math.PI) * moving)
       camera.updateMatrixWorld()
     }
-    if (!opening && door > 0 && Math.abs(pos.x - hallX + gateZ) < 0.6) opening = true
+    if (!opening && door > 0 && atDoor() && Math.abs(pos.x - hallX + gateZ) < 0.6) opening = true
     if (landed && !muted) {
       const p = pos
       const grass = p.x < 45 && p.y > 0.09
       const gain = speed > 2 ? 0.136 : 0.087
       sound.play(0.156, gain, grass ? 275 : 204, 83)
       sound.play(grass ? 0.214 : 0.086, gain * 0.44, grass ? 3795 : 1445, 452, 0.031)
-      if (p.x > 170) sound.play(0.386, gain * 0.19, 803, 230, 0.086)
+      if (p.x > 170 && p.x < 194 && Math.abs(p.z - hallZ) < 10)
+        sound.play(0.386, gain * 0.19, 803, 230, 0.086)
     }
     look(camera, dt, watching)
     light(camera)
-    park.update(simulation, camera, '', 1, gi, hall.transport.u)
+    park.update(simulation, camera, '', 1, gi, hall.transport.u, check.pressure)
     door = hall.update(camera, simulation, dt, opening, flash && !watching, gi, reflections)
     const x = pos.x
-    const place = x > 170 ? '唤醒厅' : x > 117 ? '月季园' : x > 45 ? '调蓄湖' : '中央公园'
+    const place =
+      x > 238
+        ? '调蓄湖'
+        : x > 116 && Math.hypot(x - 178, (pos.z - hallZ) / 0.52) > 53.5
+          ? '环岛步道'
+          : x > 170
+            ? '唤醒厅'
+            : x > 117
+              ? '月季园'
+              : x > 45
+                ? '调蓄湖'
+                : '中央公园'
     if ($('filmWhere').textContent !== place) $('filmWhere').textContent = place
     if (hold > 0 && (hold -= dt) <= 0) $('notify').textContent = ''
     help.hidden = time > 7
-    near.hidden = watching || (!atLawn() && (!atDoor() || (door > 0 && door < 1)))
-    const action = atLawn() ? 'E　仰望生活筒' : opening ? 'E　关门' : 'E　开门'
+    const action = atLawn()
+      ? 'E　仰望生活筒'
+      : atDoor() && !(door > 0 && door < 1)
+        ? opening
+          ? 'E　关门'
+          : 'E　开门'
+        : check.prompt(pos)
+    near.hidden = watching || !action
     if (!near.hidden && near.textContent !== action) near.textContent = action
     optics.u.hold.value = Number(fixed || !gi)
-    optics.u.roomGain.value = T.MathUtils.smoothstep(camera.position.x, 165, 171)
+    const eye = camera.position
+    const inside =
+      T.MathUtils.smoothstep(eye.x, 165, 171) *
+      (1 - T.MathUtils.smoothstep(eye.x, 193, 197)) *
+      (1 - T.MathUtils.smoothstep(Math.abs(eye.z - hallZ), 9.6, 13))
+    field?.update(camera, check.pressure, focus.amount, inside)
+    optics.u.roomGain.value = inside
     optics.u.scan.value = watching ? 0 : focus.amount
     optics.u.lens.value = steady
       ? 0

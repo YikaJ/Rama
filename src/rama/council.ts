@@ -10,7 +10,7 @@ const deckColor = 0xdcdbcf,
   accent = 0xdbac68
 const { smoothstep } = T.MathUtils
 
-function ceramic() {
+export function ceramic() {
   const mat = new T.MeshStandardMaterial({ roughness: 0.46, metalness: 0.24, side: T.DoubleSide })
   mat.onBeforeCompile = (s) => {
     s.uniforms.patina = { value: grainMap() }

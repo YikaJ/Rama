@@ -32,7 +32,7 @@ export async function parkActor(renderer: T.WebGLRenderer, room: T.Scene, u: Uni
           '#include <opaque_fragment>',
           `
         vec3 actorP=(toSite*vec4(cameraPosition-transpose(mat3(viewMatrix))*vViewPosition,1.)).xyz;
-        float interior=1.-smoothstep(12.38,13.28,actorP.z);
+        float interior=(1.-smoothstep(12.38,13.28,actorP.z))*smoothstep(-10.42,-9.86,actorP.z)*(1.-smoothstep(9.74,10.1,abs(actorP.x)));
         if (interior>.0) {
            vec3 n=normalize(mat3(toSite)*transpose(mat3(viewMatrix))*normal);
            vec3 incident=sampleProbes(actorP,n);
