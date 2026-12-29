@@ -2,7 +2,7 @@ import { MathUtils, type PerspectiveCamera, type Vector3 } from 'three'
 import { followCamera, radians, type CameraSpace } from '../boardingCamera'
 import type { Protagonist } from '../models/mannequin'
 import type { Clearances } from '../models/ferry/layout'
-import type { DeckTravel,Flight } from '../models/stairMotion'
+import type { DeckTravel, Flight } from '../models/stairMotion'
 
 type Route = {
   space?: CameraSpace
@@ -17,7 +17,7 @@ type Route = {
   tour?: () => void
   interrupt?: (code: string) => void
 }
-const { clamp, damp, smoothstep } = MathUtils
+const { clamp, damp } = MathUtils
 export type CinemaInput = {
   handle: (code: string) => void
   tick?: (realSeconds: number) => void
@@ -39,6 +39,7 @@ export function thirdPerson(
   const focus = document.getElementById('activateFocus')!
   let events: AbortController | undefined, cinema: CinemaInput | undefined
   let drag = false,
+    steering = false,
     close = false,
     awake = 3,
     manual = 0,
@@ -53,6 +54,7 @@ export function thirdPerson(
     keys.clear()
     previous = ''
     drag = false
+    steering = false
   }
   function take(next?: CinemaInput) {
     release()
@@ -79,8 +81,8 @@ export function thirdPerson(
   function look(x: number, y: number) {
     awake = 3
     aim -= x
-    moveYaw -= x
-    const sky = route.space?.openSky?.(p.x,p.z)
+    if (x) steering = true
+    const sky = route.space?.openSky?.(p.x, p.z)
     tilt = clamp(tilt + y, sky ? -1.352 : -0.56, sky ? 1.164 : 0.81)
     manual = 1.1
   }
@@ -206,8 +208,17 @@ export function thirdPerson(
     const side = down('KeyD') - down('KeyA'),
       forward = down('KeyW') - down('KeyS')
     const command = side + ',' + forward
+    // A drag changes the camera's destination immediately. Steer against
+    // the visible, damped heading instead of snapping to that destination.
+    if (steering) {
+      moveYaw = lens.heading()
+      if (Math.abs(radians(aim - moveYaw)) < 0.001) {
+        moveYaw = aim
+        steering = false
+      }
+    }
     if (command !== previous) {
-      moveYaw = aim
+      if (!steering) moveYaw = aim
       previous = command
     }
     const norm = Math.hypot(side, forward),
@@ -221,12 +232,11 @@ export function thirdPerson(
         cos = Math.cos(moveYaw)
       const vx = (side * cos - forward * sin) / norm,
         vz = (-side * sin - forward * cos) / norm
-      // A held command survives authored turns. A drag always redirects it.
-      if (!manual && !drag && route.steer) aim = route.steer(vx, vz, aim)
-      const corner =
-        1 -
-        0.78 * smoothstep(Math.abs(radians(aim - lens.heading())), 0.09, 1.03)
-      route.advance(vx, vz, dt * Math.min(speed, step) * corner)
+      // Automatic framing never steers a held input. Only pace and actual
+      // contact with the world may reduce ground speed during a turn.
+      if (!manual && !drag && !steering && route.steer)
+        aim = route.steer(vx, vz, aim)
+      route.advance(vx, vz, dt * Math.min(speed, step))
       const heading =
         Math.hypot(p.x - x, p.z - z) > 0.0001
           ? Math.atan2(x - p.x, z - p.z)
@@ -242,7 +252,8 @@ export function thirdPerson(
     p.y = route.floor(p)
   }
   function cameraStep(dt: number, amount: number) {
-    if (route.space?.openSky && !route.space.openSky(p.x,p.z)) tilt=clamp(tilt,-.56,.81)
+    if (route.space?.openSky && !route.space.openSky(p.x, p.z))
+      tilt = clamp(tilt, -0.56, 0.81)
     const opacity = lens.frame(p, route.gates(), aim, tilt, close, dt)
     actor.fade(opacity)
     const fov = 62 - 5 * amount
@@ -263,7 +274,11 @@ export function thirdPerson(
     move,
     cameraStep,
     animate: (dt: number) =>
-      actor.update(dt, actual, route.space && !travel.flight ? undefined : travel),
+      actor.update(
+        dt,
+        actual,
+        route.space && !travel.flight ? undefined : travel,
+      ),
     heading: lens.heading,
     get mode() {
       return cinema ? 'cinematic' : 'thirdPerson'

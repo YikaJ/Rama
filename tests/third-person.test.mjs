@@ -212,3 +212,132 @@ test('gallery uses the common camera, focus, doorway and exclusive cinematic con
     await vite.close()
   }
 })
+
+test('dragging the view during a held sprint keeps the run clip and ground speed, including pointer release', async (t) => {
+  const vite = await createServer({
+    configFile: false,
+    server: { middlewareMode: true, watch: null, hmr: false, ws: false },
+    optimizeDeps: { noDiscovery: true },
+  })
+  const original = { document: globalThis.document, window: globalThis.window }
+  t.after(async () => {
+    await vite.close()
+    for (const [key, val] of Object.entries(original))
+      if (val === undefined) delete globalThis[key]
+      else globalThis[key] = val
+  })
+  const mock = () => ({ setAttribute() {}, blur() {} })
+  globalThis.document = Object.assign(new EventTarget(), {
+    getElementById: mock,
+  })
+  globalThis.window = new EventTarget()
+  const { thirdPerson } = await vite.ssrLoadModule('/src/scene/thirdPerson.ts')
+  const { runSpeed, walkSpeed } = await vite.ssrLoadModule(
+    '/src/models/ferry/layout.ts',
+  )
+  const canvas = Object.assign(new EventTarget(), { setPointerCapture() {} })
+  const body = new T.Group(),
+    eye = new T.PerspectiveCamera(62, 16 / 9, 0.039, 2600)
+  const gates = { inner: true, outer: true, cockpit: true }
+  let clip = 0
+  const route = {
+    space: {
+      floorAt: () => 0,
+      clearAt: () => true,
+      openSky: () => true,
+      minimumOrbit: 1.32,
+    },
+    floor: () => 0,
+    advance: (x, z, d) => {
+      body.position.x += x * d
+      body.position.z += z * d
+    },
+    pace: (fast) => (fast ? runSpeed : walkSpeed),
+    gates: () => gates,
+    action() {},
+    escape: () => false,
+  }
+  const driver = thirdPerson(
+    eye,
+    { root: body, fade() {}, ready: () => true, update: (_, v) => (clip = v) },
+    canvas,
+    route,
+  )
+  driver.enable(true)
+  const press = (code, kind = 'keydown') =>
+    window.dispatchEvent(
+      Object.assign(new Event(kind), { code, repeat: false }),
+    )
+  const mouse = (kind, dx = 0, dy = 0) =>
+    canvas.dispatchEvent(
+      Object.assign(new Event(kind), {
+        button: 0,
+        pointerId: 42,
+        movementX: dx,
+        movementY: dy,
+        shiftKey: true,
+      }),
+    )
+  function run(dt) {
+    driver.input(dt)
+    driver.move(dt)
+    driver.animate(dt)
+    driver.cameraStep(dt, 0)
+  }
+  for (const [hz, shift] of [
+    [60, 'ShiftLeft'],
+    [30, 'ShiftRight'],
+    [120, 'ShiftLeft'],
+  ]) {
+    driver.reset(0)
+    press('KeyW')
+    press(shift)
+    for (let i = 0; i < hz; i++) run(1 / hz)
+    mouse('pointerdown')
+    const before = body.position.clone()
+    let turn = 0
+    for (let j = 0; j < hz * 3; j++) {
+      if (j === 0) mouse('pointermove', 331, -116)
+      if (j === hz) mouse('pointermove', -245, 139)
+      if (j === Math.round(hz * 1.48)) mouse('lostpointercapture')
+      const last = body.position.clone(),
+        visible = driver.heading()
+      run(1 / hz)
+      const direction = body.position.clone().sub(last).normalize()
+      assert.ok(
+        direction.dot(
+          new T.Vector3(-Math.sin(visible), 0, -Math.cos(visible)),
+        ) > 0.99998,
+      )
+      turn = Math.max(turn, Math.abs(driver.heading()))
+      assert.ok(
+        Math.abs(clip - runSpeed) < 0.001,
+        'sprint at ' +
+          hz +
+          'Hz dropped to ' +
+          clip.toFixed(2) +
+          ' m/s on frame ' +
+          j,
+      )
+      assert.ok(
+        Math.abs(last.distanceTo(body.position) * hz - runSpeed) < 0.001,
+      )
+    }
+    assert.ok(turn > 0.78)
+    assert.ok(body.position.distanceTo(before) > 4)
+    press(shift, 'keyup')
+    run(1 / hz)
+    assert.equal(clip.toFixed(2), walkSpeed.toFixed(2))
+    window.dispatchEvent(new Event('blur'))
+    run(1 / hz)
+    assert.equal(clip, 0)
+  }
+  const wall = body.position.clone()
+  route.advance = () => {}
+  press('ShiftLeft')
+  press('KeyW')
+  for (let i = 0; i < 32; i++) run(1 / 60)
+  assert.equal(clip, 0)
+  assert.ok(body.position.equals(wall))
+  driver.enable(false)
+})
