@@ -1,3 +1,4 @@
+import { needsTurn, orientationEvent } from '../scene/phone'
 import * as T from 'three'
 import { launch } from '../scene/launch'
 import { pageURL, linkTo, replacePage } from '../scene/paths'
@@ -91,7 +92,6 @@ export async function startRama() {
     dir = new T.Vector3()
   const budget = new RenderBudget()
   let dirty = true,
-    drag = false,
     last = 0,
     time = 0,
     ms = 0,
@@ -274,21 +274,36 @@ export async function startRama() {
   if (opts.get('view') === 'map') toggleMap(true)
   resize()
   window.addEventListener('resize', resize)
+  const pointers = new Map<number, T.Vector2>()
   surface.onpointerdown = (e) => {
+    if (needsTurn() || pointers.size >= 2 || e.button !== 0) return
     surface.setPointerCapture(e.pointerId)
-    drag = true
+    pointers.set(e.pointerId, new T.Vector2(e.clientX, e.clientY))
   }
-  surface.onlostpointercapture = () => {
-    drag = false
-  }
+  surface.onpointerup =
+    surface.onpointercancel =
+    surface.onlostpointercapture =
+      (e) => {
+        pointers.delete(e.pointerId)
+      }
+  window.addEventListener(orientationEvent, () => pointers.clear())
+  window.addEventListener('blur', () => pointers.clear())
   surface.onpointermove = (e) => {
-    if (!drag) return
-    angles.theta -= e.movementX * 0.000057 * camera.fov
-    angles.phi = T.MathUtils.clamp(
-      angles.phi + e.movementY * 0.000057 * camera.fov,
-      0.032,
-      Math.PI - 0.032,
-    )
+    const p = pointers.get(e.pointerId)
+    if (!p) return
+    if (pointers.size === 2) {
+      const [a, b] = pointers.values()
+      const before = a.distanceTo(b)
+      p.set(e.clientX, e.clientY)
+      const after = a.distanceTo(b)
+      if (before > 5 && after > 5) camera.fov = T.MathUtils.clamp((camera.fov * before) / after, 16, 88)
+    } else {
+      const step =
+        camera.fov * (e.pointerType === 'touch' ? 0.036 / Math.max(innerHeight, 300) : 0.000057)
+      angles.theta -= (e.clientX - p.x) * step
+      angles.phi = T.MathUtils.clamp(angles.phi + (e.clientY - p.y) * step, 0.032, Math.PI - 0.032)
+      p.set(e.clientX, e.clientY)
+    }
     dirty = true
   }
   surface.onwheel = (e) => {
@@ -296,7 +311,7 @@ export async function startRama() {
     dirty = true
   }
   window.addEventListener('keydown', (e) => {
-    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
+    if (needsTurn() || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
     if (e.code === 'Digit9') {
       $('visit').click()
       return
@@ -326,7 +341,13 @@ export async function startRama() {
   function draw(now: number) {
     const elapsed = now - last
     last = now
-    if (document.hidden || !map.hidden || (!dirty && active === 'city' && $('meter').hidden)) return
+    if (
+      needsTurn() ||
+      document.hidden ||
+      !map.hidden ||
+      (!dirty && active === 'city' && $('meter').hidden)
+    )
+      return
     if (active !== 'city' && budget.add(elapsed, undefined, true)) resize()
     if (dirty) {
       camera.lookAt(dir.setFromSpherical(angles).applyQuaternion(basis).add(camera.position))

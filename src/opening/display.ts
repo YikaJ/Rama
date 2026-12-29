@@ -1,3 +1,4 @@
+import { touchGame } from '../scene/phone'
 import { linkTo, shared } from '../scene/paths.ts'
 import './opening.css'
 import { clamp, cuts, dialogue, ease, type OpeningClock } from './sequence'
@@ -8,7 +9,9 @@ import type { PerspectiveCamera } from 'three'
 export type Mode = 'loading' | 'intro' | 'playing' | 'paused' | 'ended' | 'review'
 export function screen() {
   document.title = '摇篮 · 工业一号舰 | 星际谜案'
-  document.body.insertAdjacentHTML('beforeend', `<main class="cinema" data-mode="loading">
+  document.body.insertAdjacentHTML(
+    'beforeend',
+    `<main class="cinema" data-mode="loading">
  <div class="stage"><canvas tabindex="0" aria-label="工业一号舰互动开场"></canvas>
  <div class="title"><div class="brand"><i></i>星际谜案</div>
  <h1>摇篮</h1><div class="roman">CRADLE</div>
@@ -26,6 +29,7 @@ export function screen() {
  <svg viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="24" /><circle id="countdown" cx="27" cy="27" r="24" pathLength="1"/></svg>
  <kbd>E</kbd></span><span class="verb"></span>
  <span class="alignment" hidden><i></i><em></em></span></button>
+ <div class="balancePad" hidden><button type="button" data-turn="KeyA" aria-label="向左转肩">‹</button><button type="button" data-turn="KeyD" aria-label="向右转肩">›</button></div>
  <div class="pause">
  <div class="pausebox"><div class="cut"></div><h2>已暂停</h2>
  <a id="storyLink" hidden href="${linkTo('/story')}">进入正篇 · 新千年游牧</a><button id="resume">继续</button><button id="replay">从头播放</button><button id="returnCut" hidden>返回分镜</button>
@@ -42,7 +46,8 @@ export function screen() {
  <div class="review" hidden><button id="before" aria-label="上一镜">‹</button><select aria-label="选择分镜"></select><button id="after" aria-label="下一镜">›</button>
  <input type="range" aria-label="时间" min="0" max="110" step=".01" value="0">
  <output></output><button id="watch">从此处游玩</button><button id="demo">自动连看</button><button id="frame">保存画面</button><button id="printFilm">导出审片</button></div>
- </main>`)
+ </main>`,
+  )
   const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!
   const main = $('main'),
     stage = $('.stage'),
@@ -54,6 +59,7 @@ export function screen() {
     verb = $('.verb'),
     key = $('.command kbd'),
     bar = $('.alignment')
+  const balance = $('.balancePad')
   const ring = document.querySelector<SVGCircleElement>('#countdown')!
   const hud = $('.controls'),
     text = $('#stats'),
@@ -77,6 +83,7 @@ export function screen() {
     hud.classList.remove('dim')
   }
   function setMode(m: Mode) {
+    if (m !== 'playing') balance.hidden = true
     mode = m
     main.dataset.mode = m
     $('#pause').hidden = m !== 'playing'
@@ -120,6 +127,7 @@ export function screen() {
     main.classList.toggle('noMouse', mode === 'playing' && performance.now() > hideAt)
     const beat = clock.cue
     cue.hidden = !active || !beat || clean || rehearsal
+    balance.hidden = !touchGame() || cue.hidden || beat?.kind !== 'catch' || mode !== 'playing'
     if (!beat || cue.hidden) return
     const need = beat.kind === 'catch' && !clock.aligned
     const retry = clock.missed > 0.08
@@ -151,6 +159,10 @@ export function screen() {
                           : '攀爬'
                         : ''
       key.textContent = beat.kind === 'focus' ? 'Q' : beat.kind === 'climb' ? 'W' : need ? 'A D' : 'E'
+      if (touchGame()) {
+        key.textContent = beat.kind === 'climb' ? '↑' : need ? '↔' : '触'
+        if (!need && !verb.textContent) verb.textContent = '换手'
+      }
       cue.setAttribute('aria-label', key.textContent + ' ' + (verb.textContent || '换手'))
       cue.classList.toggle('adjust', need)
       cue.classList.toggle('retry', retry)

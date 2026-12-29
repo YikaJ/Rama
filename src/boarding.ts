@@ -1,4 +1,5 @@
 import { framePlan } from './scene/framePlan'
+import { touchGame } from './scene/phone'
 import { boardingInteraction } from './caseInteraction'
 import { passageDoors, type PassageDoor } from './models/ferry/passageDoors'
 import type { GateId } from './models/ferry/layout'
@@ -339,10 +340,20 @@ export function boarding(
       Math.abs(p.z - deck.z) < 0.61 && p.x < 0.91 && hatches.clear.inner
     let message = ''
     if (junction && Math.abs(radians(yaw - Math.PI / 2)) < 0.37)
-      message = 'A　前往货舱　　 D　进入驾驶舱'
+      message = touchGame()
+        ? '← 货舱　　驾驶舱 →'
+        : 'A　前往货舱　　 D　进入驾驶舱'
     else if (junction && Math.abs(Math.sin(yaw)) < 0.34)
-      message = (Math.cos(yaw) > 0 ? 'D' : 'A') + '　返回登船梯'
-    else if (!player.close && region === '驾驶舱') message = 'V　切换近过肩'
+      message =
+        (Math.cos(yaw) > 0
+          ? touchGame()
+            ? '→'
+            : 'D'
+          : touchGame()
+            ? '←'
+            : 'A') + '　返回登船梯'
+    else if (!player.close && region === '驾驶舱')
+      message = touchGame() ? '点上方视角切换近过肩' : 'V　切换近过肩'
     if (interaction.hasPrompt()) message = ''
     if (hint.textContent !== message) hint.textContent = message
     if (hint.hidden !== !message) hint.hidden = !message

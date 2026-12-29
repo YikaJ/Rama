@@ -1,4 +1,5 @@
 import { asset, linkTo, pageURL, pushPage, replacePage } from './scene/paths.ts'
+import { enterLandscape, touchGame } from './scene/phone'
 import { mountMonitor, showMonitor } from './monitor'
 import { readQuality } from './quality'
 import { doors } from './models/ferry/doors'
@@ -83,6 +84,7 @@ el('#actions').innerHTML =
   btn('photo', '保存模型截图') +
   btn('expand', '切换全屏')
 mountMonitor(setQuality)
+if (touchGame() && !document.fullscreenEnabled) el('#expand').hidden = true
 for (const key of ['cockpit', 'seats', 'instruments', 'throttle', 'enter']) {
   const button = el('#' + key)
   button.addEventListener('pointerenter', prefetchFlightDeck)
@@ -517,7 +519,7 @@ el('#photo').onclick = async () => {
 el('#expand').onclick = () =>
   document.fullscreenElement
     ? document.exitFullscreen()
-    : document.documentElement.requestFullscreen()
+    : enterLandscape()
 window.onkeydown = (e) => {
   if (e.defaultPrevented) return
   if (e.key === 'Escape') {

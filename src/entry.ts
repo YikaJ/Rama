@@ -1,3 +1,5 @@
+import { waitForLandscape } from './scene/phone'
+import './scene/phone.css'
 import { pageURL, shared } from './scene/paths'
 import { launch, prepareGame } from './scene/launch'
 
@@ -9,6 +11,7 @@ function owner() {
 
 // Mount a single owner of the camera, renderer and input handlers.
 async function start() {
+  await waitForLandscape()
   const scene = owner()
   if (shared) {
     const initial = pageURL().href

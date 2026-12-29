@@ -4,7 +4,15 @@
 
 [建模精度](docs/adr/0001-script-driven-modeling.md) · [结构与质感](docs/adr/0002-materials-and-storytelling.md) · [画质与性能验收](docs/adr/0003-rendering-and-performance.md) · [加载与帧预算](docs/adr/0004-gm407-scene-detail-and-frame-budget.md) · [角色与镜头](docs/adr/0005-character-and-camera.md) · [货舱交互](docs/adr/0006-cargo-interaction.md) · [子弹时间](docs/adr/0007-focus-and-time.md) · [舱门与防夹](docs/adr/0008-manual-passage-doors.md) · [运动调度](docs/adr/0009-motion-scheduling.md) · [空间查询](docs/adr/0010-scene-queries.md)
 
-执行 `npm ci`、`npm run dev -- --port 5186`，使用支持 WebGL 2 的桌面浏览器。执行 `npm run build` 检查 TypeScript 并输出静态站点到 dist。静态部署时将 `/opening` 与 `/preview/*` 回退到 index.html。
+执行 `npm ci`、`npm run dev -- --port 5186`，使用支持 WebGL 2 的浏览器。执行 `npm run build` 检查 TypeScript 并输出静态站点到 dist。静态部署时将 `/opening`、`/preview/*`、`/story` 与 `/rama` 回退到 index.html，保留这些目录下的静态资源。
+
+## 手机横屏
+
+手机竖屏打开时会等待旋转，横屏后再载入场景。支持全屏和方向锁定的浏览器可点「全屏横向游玩」。手动旋转时请先关闭系统竖屏锁定。游戏中途转回竖屏会暂停模拟并清除移动输入。序章恢复后点「继续」。
+
+第三人称下左手推摇杆，推到外圈奔跑，右手拖动画面转向。点「聚焦」放慢时间，点动作提示或「互动」操作。序章点画面内的目标，攀爬时按住上箭头，抓绳前用左右箭头转肩。罗摩号全景可双指缩放。
+
+桌面调试时访问 `/rama?view=walk&start=park&touch=1` 可模拟触屏界面。触屏设备默认使用中画质，手动选择的画质优先。
 
 ## Codex Cloud
 

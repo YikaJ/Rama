@@ -1,3 +1,4 @@
+import { needsTurn, orientationEvent, touchGame, enterLandscape } from '../scene/phone'
 import { linkTo, pageURL } from '../scene/paths.ts'
 import { launch } from '../scene/launch'
 import { serviceVisibility } from './visibility'
@@ -299,12 +300,7 @@ function advance(ms: number) {
         ' / ' +
         Math.max(0, total.frames - 1),
       spike
-        ? spike.area +
-          '  ' +
-          spike.atSeconds.toFixed(2) +
-          ' s  提交 ' +
-          spike.submitMs.toFixed(2) +
-          ' ms'
+        ? spike.area + '  ' + spike.atSeconds.toFixed(2) + ' s  提交 ' + spike.submitMs.toFixed(2) + ' ms'
         : '等待首帧',
       ui.canvas.width +
         ' × ' +
@@ -331,7 +327,8 @@ function toggleSound() {
 }
 function fullscreen() {
   if (document.fullscreenElement) void document.exitFullscreen()
-  else void ui.main.requestFullscreen().catch(() => {})
+  else if (touchGame()) void enterLandscape()
+  else void ui.main.requestFullscreen?.().catch(() => {})
 }
 let encoder: AbortController | undefined
 async function exportMovie() {
@@ -414,7 +411,37 @@ function bind() {
   }
   $('#closeProof').onclick = () => ui.$<HTMLDialogElement>('#proof').close()
   ui.sound.onclick = toggleSound
+  let climbGesture = false
+  if (touchGame()) {
+    $('#fullscreen').hidden = !document.fullscreenEnabled
+    ui.main.querySelectorAll<HTMLButtonElement>('[data-turn]').forEach((button) => {
+      const key = button.dataset.turn!
+      button.onpointerdown = (e) => {
+        if (ui.mode !== 'playing') return
+        e.preventDefault()
+        button.setPointerCapture(e.pointerId)
+        clock.press(key)
+      }
+      button.onpointerup = button.onpointercancel = button.onlostpointercapture = () => clock.release(key)
+    })
+    ui.cue.onpointerdown = (e) => {
+      climbGesture = ui.mode === 'playing' && clock.cue?.kind === 'climb'
+      if (climbGesture) {
+        ui.cue.setPointerCapture(e.pointerId)
+        clock.press('KeyW')
+        clock.tick(0.001)
+      }
+    }
+    ui.cue.onpointerup =
+      ui.cue.onpointercancel =
+      ui.cue.onlostpointercapture =
+        () => clock.release('KeyW')
+    ui.canvas.addEventListener('pointerdown', ui.visible)
+  }
   ui.cue.onclick = () => {
+    // A long press may span multiple rungs. Its generated click must not
+    // approve the next interaction after the player lifts their finger.
+    if (climbGesture || needsTurn()) return
     if (ui.mode === 'review') play()
     if (clock.cue?.kind === 'catch' && !clock.aligned) return
     const key = clock.cue?.kind === 'focus' ? 'KeyQ' : clock.cue?.kind === 'climb' ? 'KeyW' : 'KeyE'
@@ -435,6 +462,7 @@ function bind() {
     needsSize = dirty = true
   })
   window.addEventListener('keydown', (e) => {
+    if (needsTurn()) return
     if (
       encoder ||
       e.ctrlKey ||
@@ -508,6 +536,12 @@ function bind() {
   })
   window.addEventListener('keyup', (e) => clock.release(e.code))
   window.addEventListener('pointermove', ui.visible)
+  window.addEventListener(orientationEvent, () => {
+    clock.release()
+    if (needsTurn()) pause()
+    last = 0
+    dirty = true
+  })
   window.addEventListener('blur', () => {
     clock.release()
     pause()
@@ -524,7 +558,7 @@ function bind() {
   })
 }
 function drawLoop(ms: number) {
-  if (encoder || document.hidden || (!dirty && !active.active(ms))) {
+  if (encoder || needsTurn() || document.hidden || (!dirty && !active.active(ms))) {
     last = 0
     stats.suspend()
     return
@@ -610,13 +644,17 @@ async function start() {
     46.8,
     50.9,
   ]
-  for (const [i,t] of poses.entries()) {
+  for (const [i, t] of poses.entries()) {
     clock.seek(t)
     render()
-    launch.progress(89 + 9*(i+1)/poses.length,'正在准备镜头', (i+1)+' / '+poses.length+' 个机位')
-    if (i%6===0) await launch.paint()
+    launch.progress(
+      89 + (9 * (i + 1)) / poses.length,
+      '正在准备镜头',
+      i + 1 + ' / ' + poses.length + ' 个机位',
+    )
+    if (i % 6 === 0) await launch.paint()
   }
-  launch.progress(99,'正在生成首帧','工业一号舰')
+  launch.progress(99, '正在生成首帧', '工业一号舰')
   await launch.paint()
   await primeFramebuffers()
   ui.canvas.style.visibility = ''

@@ -1,3 +1,4 @@
+import { needsTurn, orientationEvent, touchGame } from '../scene/phone'
 import * as T from 'three'
 import { thirdPerson } from '../scene/thirdPerson'
 import { focusClock } from '../scene/focusClock'
@@ -325,7 +326,7 @@ export async function playStory() {
     )
     if (q) {
       game.dataset.mode = 'qte'
-      el('timing').querySelector('kbd')!.textContent = q[0]
+      el('timing').querySelector('kbd')!.textContent = touchGame() ? '点按' : q[0]
       el('timing').querySelector('strong')!.textContent = q[1]
       el('timing').onclick = () => cue?.input.handle('Key' + q[0])
       if (!muted) audio.play(0.18, 0.16, 620, 1590)
@@ -457,7 +458,7 @@ export async function playStory() {
       .catch((error) => {
         console.error(error)
         loadingRack = undefined
-        el('objective').textContent = '装备读取中断，按 E 重试'
+        el('objective').textContent = touchGame() ? '装备读取中断，点互动重试' : '装备读取中断，按 E 重试'
       }))
   }
   function enter() {
@@ -597,6 +598,10 @@ export async function playStory() {
     canvas.focus()
     last = performance.now()
   }
+  window.addEventListener(orientationEvent, () => {
+    if (needsTurn()) audio.stop()
+    input.wake()
+  })
   el('pauseStory').onclick = menu
   el('continue').onclick = () => resume()
   el('loadSave').onclick = () => {
@@ -727,7 +732,7 @@ export async function playStory() {
   function frame(now: number) {
     const ms = Math.max(0, now - last)
     last = now
-    if (document.hidden || paused || changing) return
+    if (needsTurn() || document.hidden || paused || changing) return
     if (
       game.dataset.mode === 'walk' &&
       !input.awake &&

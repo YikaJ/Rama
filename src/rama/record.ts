@@ -1,3 +1,4 @@
+import { enterLandscape, needsTurn, orientationEvent, touchGame } from '../scene/phone'
 import { ambience, waterCheck } from './listen'
 import { parkReveal } from './reveal'
 import * as T from 'three'
@@ -36,6 +37,8 @@ export async function recording() {
     ['park', '中央公园'],
   ]
   const quality = readQuality()
+  const touch = touchGame()
+  const pauseLabel = touch ? '暂停' : '空格　暂停'
   document.title = '罗摩号 · 第三次唤醒 ｜ 第三人称漫游'
   document.body.insertAdjacentHTML(
     'beforeend',
@@ -43,20 +46,20 @@ export async function recording() {
  <canvas id="filmback" aria-label="罗摩号白模第三人称自由行走" tabindex="0"></canvas>
  <div id="walkHud">
    <div id="filmTag"><span></span> RAMA　/　03 <b id="filmWhere"></b></div>
-   <div id="filmBack"><button id="fieldGuide">位置与操作　Esc</button><a href="${linkTo(here === 'park' || here === 'plaza' ? '/rama?view=park' : '/rama?view=rose')}">返回全景 ↗</a></div>
+   <div id="filmBack"><button id="fieldGuide">位置与操作${touch ? '' : '　Esc'}</button><a href="${linkTo(here === 'park' || here === 'plaza' ? '/rama?view=park' : '/rama?view=rose')}">返回全景 ↗</a></div>
    <div id="walkControls">
      <button id="eyes" type="button"><kbd>V</kbd><span id="eyeName">近过肩</span></button>
      <button id="activateFocus" type="button" aria-pressed="false"><kbd>Q</kbd>聚焦</button>
    </div>
    <div id="hint"><span>WASD 移动</span><span>拖动或方向键环顾</span><span>F 手电</span><span>G 反弹光对比</span></div>
-   <button id="nearAction" hidden></button><div id="crane" hidden><button id="pauseCrane">空格　暂停</button><button id="leaveCrane">Esc　返回</button></div><div id="notify" role="status"></div>
+   <button id="nearAction" hidden></button><div id="crane" hidden><button id="pauseCrane">${pauseLabel}</button><button id="leaveCrane">${touch ? '返回' : 'Esc　返回'}</button></div><div id="notify" role="status"></div>
    <output id="meter" hidden></output>
  </div>
  <dialog id="guide">
-  <div><small>RAMA　/　03</small><button id="continueWalk">继续行走　Esc</button></div>
+  <div><small>RAMA　/　03</small><button id="continueWalk">继续行走${touch ? '' : '　Esc'}</button></div>
   <h2>第三人称漫游</h2>
   <nav>${stations.map(([, name], i) => '<button data-stop="' + i + '"><b>0' + (i + 1) + '</b>' + name + '</button>').join('')}</nav>
-  <p>WASD 行走，Shift 加速。拖动或用方向键环顾，V 切换远近过肩，Q 进入或退出聚焦。靠近玻璃门按 E 开关。站在中央公园入口的草坪上按 E 仰望生活筒。到喷泉边按 E 等候检修，水停后沿桥寻找低鸣。全景中用空格暂停，← → 回看或快进，Esc 回到原地。</p>
+  <p>${touch ? '左手推摇杆移动，推到外圈奔跑。右手拖动画面环顾，点右侧提示互动。在草坪仰望生活筒，或去喷泉边等候检修，停泵后沿桥听低鸣。' : 'WASD 行走，Shift 加速。拖动或用方向键环顾，V 切换远近过肩，Q 进入或退出聚焦。靠近玻璃门按 E 开关。站在中央公园入口的草坪上按 E 仰望生活筒。到喷泉边按 E 等候检修，水停后沿桥寻找低鸣。全景中用空格暂停，← → 回看或快进，Esc 回到原地。'}</p>
   <div id="lightSwitches">
     ${[
       ['F', '手电'],
@@ -68,12 +71,14 @@ export async function recording() {
       ['P', '性能'],
       ['M', '声音'],
     ]
+      .filter(([key]) => !touch || key !== 'H')
       .map(
         ([key, title]) => '<button data-control="' + key + '"><b>' + key + '</b>' + title + '</button>',
       )
       .join('')}
+      ${touch && document.fullscreenEnabled ? '<button id="walkFullscreen">全屏</button>' : ''}
   </div>
-  <p>按 [ 或 ] 每次调整 0.25 EV。关闭反弹光时保持曝光，比较暗面时请留在原地。</p>
+  ${touch ? '' : '<p>按 [ 或 ] 每次调整 0.25 EV。关闭反弹光时保持曝光，比较暗面时请留在原地。</p>'}
  </dialog></main>`,
   )
   const $ = (k: string) => document.getElementById(k)!
@@ -183,7 +188,7 @@ export async function recording() {
       return
     }
     if (code.startsWith('Arrow')) optics.u.first.value = 1
-    pause.textContent = crane.paused ? '空格　继续' : '空格　暂停'
+    pause.textContent = crane.paused ? (touch ? '继续' : '空格　继续') : pauseLabel
     panel.hidden = false
     panel.classList.toggle('held', crane.paused)
   }
@@ -195,7 +200,7 @@ export async function recording() {
     main.classList.add('watching')
     panel.hidden = false
     panel.classList.remove('held')
-    pause.textContent = '空格　暂停'
+    pause.textContent = pauseLabel
     surface.focus()
   }
   $('leaveCrane').onclick = endCrane
@@ -230,6 +235,15 @@ export async function recording() {
     optics.u.first.value = 1
   }
   const guide = $('guide') as HTMLDialogElement
+  const fullscreen = $('walkFullscreen')
+  if (fullscreen) {
+    const refresh = () => {
+      fullscreen.textContent = document.fullscreenElement ? '退出全屏' : '全屏'
+    }
+    fullscreen.onclick = () => (document.fullscreenElement ? document.exitFullscreen() : enterLandscape())
+    document.addEventListener('fullscreenchange', refresh)
+    refresh()
+  }
   function station(i: number) {
     place(stations[i][0])
     if (guide.open) guide.close()
@@ -345,7 +359,7 @@ export async function recording() {
     }
   }
   window.addEventListener('keydown', (e) => {
-    if (e.metaKey || e.altKey || e.ctrlKey) return
+    if (e.metaKey || e.altKey || e.ctrlKey || needsTurn()) return
     if (e.key.startsWith('Arrow')) e.preventDefault()
     if (e.repeat) return
     if (e.code === 'Escape') {
@@ -364,11 +378,16 @@ export async function recording() {
     toggle(e.code)
   })
   window.addEventListener('blur', stopAudio)
+  window.addEventListener(orientationEvent, () => {
+    if (needsTurn()) stopAudio()
+    else if (!guide.open && !muted) field?.resume()
+    last = performance.now()
+  })
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stopAudio()
   })
   window.addEventListener('focus', () => {
-    if (!muted && !guide.open) field?.resume()
+    if (!muted && !guide.open && !needsTurn()) field?.resume()
   })
   surface.addEventListener('pointerdown', () => {
     if (!muted) enableAudio()
@@ -438,7 +457,10 @@ export async function recording() {
           : 'E　开门'
         : check.prompt(pos)
     near.hidden = watching || !action
-    if (!near.hidden && near.textContent !== action) near.textContent = action
+    if (!near.hidden) {
+      const label = touch ? action.replace(/^E　/, '') : action
+      if (near.textContent !== label) near.textContent = label
+    }
     optics.u.hold.value = Number(fixed || !gi)
     const eye = camera.position
     const inside =
@@ -458,7 +480,7 @@ export async function recording() {
   function frame(now: number) {
     const elapsed = now - last
     last = now
-    if (document.hidden || guide.open) return
+    if (needsTurn() || document.hidden || guide.open) return
     const timing = timer.read()
     if (timing) gpuTime = timing.ms
     if (budget.add(elapsed, timing?.ms, true)) size()

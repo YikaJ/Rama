@@ -1,3 +1,4 @@
+import { touchGame, movementPad, orientationEvent, needsTurn } from './phone'
 import { MathUtils, type PerspectiveCamera, type Vector3 } from 'three'
 import { followCamera, radians, type CameraSpace } from '../boardingCamera'
 import type { Protagonist } from '../models/mannequin'
@@ -50,8 +51,23 @@ export function thirdPerson(
     previous = ''
   const travel: DeckTravel = { dx: 0, dz: 0 }
   let actual = 0
+  let lookId: number | undefined,
+    lastX = 0,
+    lastY = 0
+  const pad = touchGame()
+    ? movementPad(
+        canvas,
+        () => activate('KeyE'),
+        () => {
+          route.interrupt?.('stick')
+          awake = 3
+        },
+      )
+    : undefined
   function release() {
     keys.clear()
+    lookId = undefined
+    pad?.reset()
     previous = ''
     drag = false
     steering = false
@@ -61,6 +77,7 @@ export function thirdPerson(
     speed = actual = manual = 0
     awake = 3
     cinema = next
+    pad?.show(!!events && !next)
   }
   function toggleDistance(on: boolean) {
     awake = 3
@@ -102,6 +119,7 @@ export function thirdPerson(
       return
     }
     events = new AbortController()
+    pad?.show(true)
     const signal = events.signal
     focus.onclick = () => {
       focus.blur()
@@ -116,7 +134,7 @@ export function thirdPerson(
     window.addEventListener(
       'keydown',
       (e) => {
-        if (e.altKey || e.metaKey || e.ctrlKey) return
+        if (e.altKey || e.metaKey || e.ctrlKey || needsTurn()) return
         if (cinema) {
           if (e.code !== 'KeyP') {
             e.preventDefault()
@@ -170,10 +188,14 @@ export function thirdPerson(
       { signal },
     )
     document.addEventListener('visibilitychange', release, { signal })
+    window.addEventListener(orientationEvent, release, { signal })
     canvas.addEventListener(
       'pointerdown',
       (e) => {
-        if (cinema || e.button !== 0) return
+        if (cinema || drag || e.button !== 0 || needsTurn()) return
+        lookId = e.pointerId
+        lastX = e.clientX
+        lastY = e.clientY
         route.interrupt?.('pointer')
         awake = 3
         drag = true
@@ -184,13 +206,32 @@ export function thirdPerson(
     canvas.addEventListener(
       'pointermove',
       (e) => {
-        if (!cinema && drag) look(e.movementX * 0.005, e.movementY * 0.0038)
+        if (
+          cinema ||
+          !drag ||
+          (e.pointerId !== undefined && e.pointerId !== lookId)
+        )
+          return
+        if (e.pointerType === 'touch') {
+          const gain = 2.51 / Math.max(360, innerHeight)
+          look((e.clientX - lastX) * gain, (e.clientY - lastY) * gain * 0.78)
+          lastX = e.clientX
+          lastY = e.clientY
+        } else look(e.movementX * 0.005, e.movementY * 0.0038)
       },
       { signal },
     )
-    canvas.addEventListener('lostpointercapture', () => (drag = false), {
-      signal,
-    })
+    const stopLook = (e: PointerEvent) => {
+      if (e.pointerId !== undefined && e.pointerId !== lookId) return
+      lookId = undefined
+      drag = false
+    }
+    for (const kind of [
+      'pointerup',
+      'pointercancel',
+      'lostpointercapture',
+    ] as const)
+      canvas.addEventListener(kind, stopLook, { signal })
   }
   const down = (code: string) => Number(keys.has(code))
   function input(dt: number, busy = false) {
@@ -202,12 +243,17 @@ export function thirdPerson(
     const ax = down('ArrowRight') - down('ArrowLeft')
     const ay = down('ArrowDown') - down('ArrowUp')
     if (ax || ay) look(ax * dt * 1.84, ay * dt * 1.48)
-    awake = busy || keys.size ? 3 : Math.max(0, awake - dt)
+    awake =
+      busy || keys.size || drag || pad?.state.x || pad?.state.z
+        ? 3
+        : Math.max(0, awake - dt)
   }
   function move(dt: number) {
-    const side = down('KeyD') - down('KeyA'),
-      forward = down('KeyW') - down('KeyS')
-    const command = side + ',' + forward
+    const stick = pad?.state
+    const usingStick = stick && (stick.x !== 0 || stick.z !== 0)
+    const side = usingStick ? stick.x : down('KeyD') - down('KeyA'),
+      forward = usingStick ? stick.z : down('KeyW') - down('KeyS')
+    const command = usingStick ? 'stick' : side + ',' + forward
     // A drag changes the camera's destination immediately. Steer against
     // the visible, damped heading instead of snapping to that destination.
     if (steering) {
@@ -224,7 +270,9 @@ export function thirdPerson(
     const norm = Math.hypot(side, forward),
       x = p.x,
       z = p.z
-    const fast = keys.has('ShiftLeft') || keys.has('ShiftRight')
+    const fast = usingStick
+      ? stick.fast
+      : keys.has('ShiftLeft') || keys.has('ShiftRight')
     const step = norm && !cinema ? route.pace(fast) : 0
     speed = damp(speed, step, norm ? 14 : 25, dt)
     if (norm && !cinema) {
@@ -287,7 +335,13 @@ export function thirdPerson(
       return close
     },
     get awake() {
-      return awake > 0 || keys.size > 0 || !!cinema
+      return (
+        awake > 0 ||
+        keys.size > 0 ||
+        !!cinema ||
+        !!pad?.state.x ||
+        !!pad?.state.z
+      )
     },
     wake: () => {
       awake = 3

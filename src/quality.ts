@@ -1,4 +1,5 @@
 import { pageURL } from './scene/paths.ts'
+import { touchGame } from './scene/phone.ts'
 // Locked per view, independent of playback or camera motion.
 export const profiles = {
   ultra: {
@@ -58,7 +59,7 @@ export function readQuality() {
     const saved = localStorage.getItem('gm407-quality')
     if (isQuality(saved)) return saved
   } catch {}
-  return 'high'
+  return touchGame() ? 'medium' : 'high'
 }
 export function dimensions(
   width: number,

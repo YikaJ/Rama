@@ -1,0 +1,626 @@
+/* One orientation gate for all game modes, including standalone HTML. */
+#rotatePhone {
+  position: fixed;
+  inset: 0;
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  background: #060d16;
+  color: #f4f0e9;
+  font:
+    15px/1.7 'PingFang SC',
+    system-ui;
+  overflow: hidden;
+  z-index: 20000;
+}
+#rotatePhone:not([open]),
+#rotatePhone [hidden],
+.touchMotion[hidden],
+.touchMotion [hidden] {
+  display: none !important;
+}
+#rotatePhone::backdrop {
+  background: #04080d;
+}
+#rotatePhone .turnStage {
+  height: 100%;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(ellipse at 50% 120%, #2c4b5c, transparent 63%),
+    linear-gradient(20deg, #07121c, #060a0f);
+}
+.turnStage::before {
+  content: '';
+  position: absolute;
+  top: 85%;
+  width: 182vw;
+  height: 182vw;
+  border-radius: 50%;
+  border: 1px solid #b3e5ff99;
+  box-shadow:
+    0 -1px 13px #77cefb66,
+    0 -3px 72px #518dbb66;
+  background: linear-gradient(#102335, #050f16 8%);
+}
+#rotatePhone span {
+  position: absolute;
+  top: max(9%, env(safe-area-inset-top));
+  letter-spacing: 0.41em;
+  font-size: 0.88em;
+  color: #d3bb92;
+}
+#rotatePhone svg {
+  width: min(32vw, 126px);
+  margin-bottom: 2.5vh;
+}
+#rotatePhone .turnIcon {
+  transform-origin: 58px 49px;
+  transform: rotate(90deg);
+  animation: turnDevice 3.1s cubic-bezier(0.37, 0.01, 0.39, 0.98) infinite;
+}
+@keyframes turnDevice {
+  0%,
+  16% {
+    transform: rotate(0);
+  }
+  58%,
+  93% {
+    transform: rotate(90deg);
+  }
+}
+#rotatePhone h1 {
+  font:
+    500 clamp(22px, 6.6vw, 34px) 'Songti SC',
+    serif;
+  letter-spacing: 0.135em;
+  margin: 0 0 0.35em;
+}
+#rotatePhone p {
+  color: #b0c4d3;
+  max-width: 83%;
+  text-align: center;
+  margin: 0.4em 0;
+}
+#rotatePhone button {
+  background: #172b3899;
+  border: 1px solid #bed2db91;
+  color: #eefafc;
+  border-radius: 5px;
+  min-height: 44px;
+  padding: 0 1.5em;
+  font: inherit;
+  letter-spacing: 0.1em;
+  margin-top: 4vh;
+}
+@media (prefers-reduced-motion: reduce) {
+  #rotatePhone .turnIcon {
+    animation: none;
+  }
+}
+html.handheld {
+  --phoneLeft: max(15px, env(safe-area-inset-left));
+  --phoneRight: max(15px, env(safe-area-inset-right));
+  --phoneBottom: max(13px, env(safe-area-inset-bottom));
+  --phoneTop: max(10px, env(safe-area-inset-top));
+  overscroll-behavior: none;
+}
+.handheld body {
+  overscroll-behavior: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.handheld canvas,
+.handheld .touchMotion,
+.handheld .cue,
+.handheld .balancePad {
+  touch-action: none;
+}
+.handheld .touchMotion {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+}
+.handheld .touchMotion .stick {
+  position: absolute;
+  left: calc(var(--phoneLeft) + 16px);
+  bottom: calc(var(--phoneBottom) + 13px);
+  width: clamp(94px, 28vh, 133px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  color: #fcf9ee;
+  background: radial-gradient(#08121a12 46%, #0a172838);
+  box-shadow:
+    inset 0 0 0 1px #f2f5ec85,
+    0 1px 12px #0a101449;
+}
+.stick i {
+  width: 39%;
+  height: 39%;
+  border-radius: 50%;
+  box-shadow: 0 2px 7px #0e131e4f;
+  background: #eaf6ff65;
+  border: 1px solid #fcf9f1bd;
+  will-change: transform;
+}
+.stick .dash {
+  position: absolute;
+  top: 7%;
+  width: 12%;
+  height: 12%;
+  border: solid;
+  border-width: 2px 2px 0 0;
+  transform: rotate(-45deg);
+  opacity: 0.71;
+}
+.stick.held {
+  background: #04111c77;
+}
+.stick.run i {
+  border-color: #ffcb7f;
+  box-shadow: 0 0 12px #f1c8809f;
+  background: #e3aa63ae;
+}
+.stick.run .dash {
+  color: #ffd8a4;
+}
+.handheld main .touchMotion button,
+.handheld #story .touchMotion button {
+  position: absolute;
+  bottom: calc(15px + var(--phoneBottom));
+  right: var(--phoneRight);
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: 1px solid #c3e8ffb2;
+  border-radius: 50%;
+  background: #06131eb8;
+  color: #e1f4ff;
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  font:
+    500 14px 'PingFang SC',
+    system-ui;
+  touch-action: manipulation;
+}
+.handheld main .touchMotion button:active {
+  background: #e6f8ff94;
+  color: #04111a;
+}
+.handheld #rama #filmTag {
+  top: var(--phoneTop);
+  left: var(--phoneLeft);
+}
+.handheld #rama #filmBack {
+  top: var(--phoneTop);
+  right: var(--phoneRight);
+  gap: 12px;
+  display: flex;
+  align-items: center;
+}
+.handheld #rama #filmBack a,
+.handheld #rama #filmBack button {
+  font-size: 12px;
+  background: #07142466;
+  padding: 9px 11px;
+  border-radius: 5px;
+}
+.handheld #rama #walkControls {
+  right: var(--phoneRight);
+  bottom: var(--phoneBottom);
+  gap: 9px;
+}
+.handheld #rama #walkControls button,
+.handheld #story .legend button {
+  min-height: 44px;
+  min-width: 54px;
+  justify-content: center;
+  background: #09141eb3;
+  padding: 0 13px;
+  border: 1px solid #dceded75;
+  border-radius: 24px;
+  font-size: 13px;
+}
+.handheld #rama #nearAction {
+  left: auto;
+  right: var(--phoneRight);
+  transform: none;
+  bottom: calc(54px + var(--phoneBottom));
+  max-width: 36vw;
+  height: 47px;
+  padding: 0 15px;
+  border: 1px solid #eacf96aa;
+  border-radius: 25px;
+  background: #1f241bd4;
+  font-size: 14px;
+}
+.handheld #rama #hint,
+.handheld #rama #walkControls kbd,
+.handheld #rama #navRama kbd,
+.handheld #story .legend kbd,
+.handheld .moveGuide,
+.handheld #story .legend > span,
+.handheld #interlude small,
+.handheld .cinema .start kbd {
+  display: none !important;
+}
+.handheld #rama #notify {
+  top: 18%;
+  font-size: 13px;
+  max-width: 75vw;
+  white-space: normal;
+  text-align: center;
+}
+.handheld #rama #crane {
+  animation: none;
+  right: var(--phoneRight);
+  bottom: var(--phoneBottom);
+}
+.handheld #rama #crane button {
+  min-height: 38px;
+}
+.handheld #rama #navRama,
+.handheld #rama #navRama:has(#lift:not([hidden])) {
+  top: var(--phoneTop);
+  right: var(--phoneRight);
+  gap: 16px;
+  font-size: 12px;
+}
+.handheld #rama #navRama a {
+  padding: 10px 0;
+}
+.handheld #rama #explorer {
+  bottom: var(--phoneBottom);
+  max-width: calc(100vw - var(--phoneLeft) - var(--phoneRight));
+  overflow-x: auto;
+  pointer-events: auto;
+}
+.handheld #rama #explorer button {
+  min-height: 36px;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.handheld #rama #explorer b,
+.handheld #rama #instructions,
+.handheld #rama #workshop {
+  display: none;
+}
+.handheld #rama header {
+  left: var(--phoneLeft);
+  top: var(--phoneTop);
+}
+.handheld #rama h1 {
+  font-size: 19px;
+  margin: 0;
+}
+.handheld #rama header small {
+  font-size: 9px;
+}
+.handheld #story .legend,
+.handheld #walking.aboard .walkHints {
+  left: auto;
+  right: calc(81px + var(--phoneRight));
+  bottom: calc(var(--phoneBottom) + 19px);
+  gap: 9px;
+  align-items: center;
+}
+.handheld #walking.aboard #walkTools {
+  top: var(--phoneTop);
+  right: var(--phoneRight);
+  gap: 8px;
+}
+.handheld #walking.aboard .location {
+  left: var(--phoneLeft);
+  top: var(--phoneTop);
+}
+.handheld #walking.aboard #activateFocus {
+  display: flex;
+  min-width: 55px;
+  padding: 0 8px;
+  background: #0816229c;
+  min-height: 44px;
+  border-radius: 24px;
+}
+.handheld #walking.aboard #activateFocus kbd {
+  display: none;
+}
+.handheld #story #interlude {
+  right: calc(var(--phoneRight) + 24px);
+  max-height: 85vh;
+  overflow: auto;
+}
+.handheld #story #tools {
+  top: var(--phoneTop);
+  right: var(--phoneRight);
+}
+.handheld #story #choices button {
+  min-height: 42px;
+}
+.handheld #story #captions {
+  max-width: 78vw;
+}
+.handheld #story #pages h2 {
+  font-size: 24px;
+  margin: 6px 0 10px;
+}
+.handheld .cinema .stage {
+  width: min(100vw, 219dvh);
+  aspect-ratio: 2.19;
+}
+.handheld .cinema .title {
+  padding-left: max(8%, var(--phoneLeft));
+}
+.handheld .cinema .title h1 {
+  font-size: clamp(36px, 14vh, 80px);
+  margin: 2.8vh 0 1.7vh;
+}
+.handheld .cinema .experiences {
+  margin-top: 7vh;
+  gap: 2em;
+}
+.handheld .cinema .start {
+  min-height: 41px;
+  padding: 0 14px;
+  background: #071622a6;
+  border: 1px solid #dbeffda6;
+  border-radius: 4px;
+  font-size: 14px;
+}
+.handheld .cinema .offlineLinks {
+  margin-top: 1.3vh;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+}
+.handheld .cinema .offlineLinks > * {
+  padding-block: 9px;
+}
+.handheld .cinema .controls {
+  right: var(--phoneRight);
+  top: var(--phoneTop);
+}
+.handheld .cinema .controls button {
+  height: 40px;
+  width: 40px;
+}
+.handheld .cinema .cue {
+  --unit: 42px;
+}
+.handheld .cinema .balancePad {
+  position: absolute;
+  bottom: 10%;
+  left: var(--phoneLeft);
+  display: flex;
+  gap: 13px;
+  align-items: center;
+}
+.handheld .cinema .balancePad button {
+  width: 53px;
+  height: 53px;
+  border: 1px solid #e0ecfbab;
+  border-radius: 50%;
+  font-size: 25px;
+  color: white;
+  background: #03121eca;
+  touch-action: none;
+}
+.handheld .cinema .balancePad button:active {
+  background: #336178d6;
+}
+@media (max-width: 725px) {
+  .handheld #rama #navRama {
+    gap: 11px;
+    font-size: 11px;
+  }
+  .handheld #rama header small,
+  .handheld #rama h1 span {
+    display: none;
+  }
+  .handheld #rama #explorer button {
+    padding: 4px 8px;
+  }
+  .handheld #story #interlude {
+    width: 57vw;
+    padding: 10px 16px;
+  }
+  .handheld #story #question {
+    margin: 0 0 9px;
+  }
+  .handheld #story #choices button {
+    padding: 8px;
+  }
+}
+/* Short screens need touch verbs and a compact in-world pause menu. */
+.handheld #rama #guide {
+  max-height: calc(100dvh - var(--phoneTop) - var(--phoneBottom));
+  width: min(680px, 100vw - var(--phoneLeft) - var(--phoneRight));
+  padding: 12px 18px;
+  overscroll-behavior: contain;
+}
+.handheld #guide h2,
+.handheld #guide #lightSwitches b,
+.handheld #walking .choiceGuide,
+.handheld #walking #walkTools kbd,
+.handheld #walking #caseKey,
+.handheld #story #pins kbd {
+  display: none;
+}
+.handheld #rama #guide nav {
+  margin-top: 7px;
+}
+.handheld #rama #guide :is(nav, #lightSwitches) button {
+  min-height: 39px;
+  text-align: center;
+  padding: 7px 4px;
+}
+.handheld #rama #continueWalk {
+  min-height: 33px;
+  min-width: 72px;
+  color: #f3d9a7;
+}
+.handheld #rama #guide p {
+  margin: 10px auto;
+  line-height: 1.6;
+  font-size: 12px;
+}
+.handheld #rama #guide #lightSwitches {
+  grid-template-columns: repeat(4, 1fr);
+}
+.handheld #story #timing kbd {
+  font-size: 14px;
+}
+.handheld #walking.aboard #walkTools button {
+  height: 42px;
+  min-width: 42px;
+  gap: 5px;
+  justify-content: center;
+}
+.handheld #walking.aboard #eyeName {
+  display: inline;
+}
+.handheld #walking.aboard #nearby {
+  bottom: var(--phoneBottom);
+  padding: 8px 12px;
+  font-size: 12px;
+  left: 49%;
+  max-width: 42vw;
+  white-space: normal;
+  text-align: center;
+}
+.handheld #walking #record {
+  max-height: calc(100dvh - var(--phoneTop) - var(--phoneBottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.handheld #walking #cadencePanel {
+  top: 53px;
+  right: var(--phoneRight);
+  max-height: calc(100dvh - 54px - var(--phoneBottom));
+  overflow-y: auto;
+  z-index: 9;
+}
+.handheld main:has(#cadencePanel:not([hidden])) .touchMotion {
+  display: none;
+}
+.handheld main:has(#view) > nav {
+  top: var(--phoneTop);
+  bottom: var(--phoneBottom);
+  left: var(--phoneLeft);
+  right: auto;
+  flex-direction: column;
+  justify-content: flex-start;
+  transform: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  gap: 5px;
+}
+.handheld main:has(#view) > nav a {
+  width: 65px;
+  height: 49px;
+  flex: none;
+  font-size: 10px;
+  padding: 3px;
+}
+.handheld main:has(#view) > header {
+  left: calc(78px + var(--phoneLeft));
+  right: var(--phoneRight);
+  top: var(--phoneTop);
+  padding: 0;
+}
+.handheld main:has(#view) :is(.brand, .sub, #help) {
+  display: none;
+}
+.handheld main #actions {
+  overflow-x: auto;
+  flex-wrap: nowrap;
+  scrollbar-width: none;
+  gap: 5px;
+  justify-content: flex-start;
+}
+.handheld main #actions :is(button, select) {
+  flex-shrink: 0;
+  padding: 0 9px;
+  height: 37px;
+  font-size: 12px;
+}
+.handheld main #caption {
+  left: calc(78px + var(--phoneLeft));
+  top: calc(var(--phoneTop) + 43px);
+  bottom: auto;
+}
+.handheld main #caption #serial {
+  display: none;
+}
+.handheld main #caption .codeRow {
+  gap: 9px;
+}
+.handheld main #caption h1 {
+  font-size: 16px;
+  margin: 6px auto;
+}
+.handheld main #toolbar {
+  left: calc(50% + 36px);
+  bottom: var(--phoneBottom);
+  max-width: calc(100vw - 85px - var(--phoneLeft) - var(--phoneRight));
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.handheld main #toolbar button {
+  height: 37px;
+  font-size: 12px;
+  padding: 0 8px;
+  flex: none;
+}
+.handheld main #operations {
+  flex-wrap: wrap;
+  max-width: 80vw;
+}
+.handheld main #actions #enter span {
+  display: inline;
+}
+.handheld main #actions #enter::after {
+  content: none;
+}
+@media (max-width: 605px) {
+  .handheld #walking.aboard .location small,
+  .handheld #walking.aboard #eyeName {
+    display: none;
+  }
+  .handheld #story .legend {
+    gap: 5px;
+  }
+  .handheld #story .legend button {
+    padding: 0 9px;
+  }
+  .handheld #rama #navRama {
+    font-size: 11px;
+  }
+}
+@media (max-height: 355px) {
+  .handheld #rama #guide {
+    padding: 7px 12px;
+  }
+  .handheld #rama #guide :is(nav, #lightSwitches) button {
+    min-height: 34px;
+  }
+  .handheld #rama #guide p {
+    margin: 5px auto;
+  }
+}

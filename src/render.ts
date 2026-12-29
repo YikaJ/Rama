@@ -1,3 +1,4 @@
+import { needsTurn } from './scene/phone'
 import { pageURL } from './scene/paths.ts'
 import { residentialCamera } from './scene/residentialCamera'
 import { SceneSlot } from './scene/residency'
@@ -1339,7 +1340,7 @@ export function start() {
     last = 0
   })
   renderer.setAnimationLoop((t) => {
-    if (document.hidden || (operations && !operations.activity.active(t))) {
+    if (needsTurn() || document.hidden || (operations && !operations.activity.active(t))) {
       if (last) suspendMeter()
       last = 0
       return
