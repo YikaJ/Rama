@@ -6,6 +6,7 @@ import { paintAtlas } from './atlas'
 import { cylinder } from './hull'
 import { dimensions, readQuality } from '../quality'
 import { RenderBudget } from '../renderBudget'
+import { film } from '../opening/film'
 import { parkMaps } from './ground'
 import { garden, islandSection } from './garden'
 import { districts, mapUV, point, radius, mainView } from './plan'
@@ -72,6 +73,7 @@ export async function startRama() {
   renderer.shadowMap.autoUpdate = false
   renderer.shadowMap.type = T.PCFSoftShadowMap
   renderer.info.autoReset = false
+  const post = film(renderer)
   const camera = new T.PerspectiveCamera()
   launch.progress(18, '罗摩号', '绘制居住带')
   await launch.paint()
@@ -98,7 +100,7 @@ export async function startRama() {
     frames = 0
   function resize() {
     const [w, h] = dimensions(innerWidth, innerHeight, devicePixelRatio, quality)
-    renderer.setSize(Math.round(w * budget.scale), Math.round(h * budget.scale), false)
+    post.resize(Math.round(w * budget.scale), Math.round(h * budget.scale))
     camera.aspect = innerWidth / innerHeight
     dirty = true
     if (!map.hidden) arrange()
@@ -322,6 +324,10 @@ export async function startRama() {
     }
     if (e.code === 'KeyW' && map.hidden && active !== 'city' && active !== 'section') $('visit').click()
     if (e.code === 'KeyH' && map.hidden) $('overlay').hidden = !$('overlay').hidden
+    if (e.code === 'KeyC' && map.hidden) {
+      post.amount.value = 1 - post.amount.value
+      dirty = true
+    }
     if (e.code === 'KeyP') {
       $('meter').hidden = !$('meter').hidden
       dirty = true
@@ -357,14 +363,19 @@ export async function startRama() {
     renderer.info.reset()
     time += Math.min(0.1, elapsed / 1000)
     renderer.toneMapping = active === 'city' ? T.NoToneMapping : T.ACESFilmicToneMapping
-    if (active === 'city') renderer.render(city, camera)
+    const scene = active === 'city' ? city : active === 'section' ? section?.scene : park?.scene
+    if (!scene) return
+    if (active === 'city') post.lens.daylight = 0
     else if (active === 'section' && section) {
       section.jets(time, surface.height)
-      renderer.render(section.scene, camera)
+      post.lens.daylight = 0
     } else if (park) {
       park.update(time, camera)
-      renderer.render(park.scene, camera)
+      post.lens.daylight = 1
     }
+    post.lens.exposure = post.lens.daylight ? 0.9 : 1
+    if (post.amount.value) post.draw(scene, camera, time)
+    else renderer.render(scene, camera)
     if (elapsed > 0 && elapsed < 500) {
       ms += elapsed
       frames++

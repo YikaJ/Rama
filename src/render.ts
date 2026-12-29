@@ -1,4 +1,5 @@
 import { needsTurn } from './scene/phone'
+import { filmAmount, filmColor } from './lighting/filmColor'
 import { pageURL } from './scene/paths.ts'
 import { residentialCamera } from './scene/residentialCamera'
 import { SceneSlot } from './scene/residency'
@@ -249,7 +250,15 @@ class SceneBloom extends UnrealBloomPass {
 }
 const bloom = new SceneBloom(new T.Vector2(1, 1), 0.36, 0.42, 0.94)
 post.addPass(bloom)
-post.addPass(new OutputPass())
+const output = new OutputPass()
+// Reuse the composer's tone-mapped buffer before sRGB and edge smoothing.
+output.material.uniforms.filmAmount = filmAmount()
+const gradeFocus = { value: 0 }
+output.material.uniforms.gradeFocus = gradeFocus
+output.material.fragmentShader = output.material.fragmentShader
+  .replace('void main()', filmColor + '\nuniform float gradeFocus;\nvoid main()')
+  .replace('#ifdef SRGB_TRANSFER', 'gl_FragColor.rgb=gmPrint(gl_FragColor.rgb,0.,gradeFocus);\n#ifdef SRGB_TRANSFER')
+post.addPass(output)
 const antialias = new ShaderPass(FXAAShader)
 post.addPass(antialias)
 let live = false,
@@ -319,10 +328,11 @@ function draw() {
     }
   }
   contact.enabled = live && id === 'shuttle'
+  gradeFocus.value = contact.enabled && aboard() ? onboard?.focus.amount ?? 0 : 0
   if (contact.enabled) {
     const u = contact.uniforms
     const field = aboard() ? onboard?.focus : undefined
-    u.attention.value = field?.amount ?? 0
+    u.attention.value = gradeFocus.value
     if (field && field.amount > 0) {
       u.viewToDeck.value.copy(camera.matrixWorld)
       u.visibleCases.value = field.count

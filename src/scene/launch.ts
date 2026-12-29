@@ -68,12 +68,16 @@ export const launch = {
     window.clearTimeout(watchdog)
     document.body.classList.remove('booting')
     requestAnimationFrame(()=>{
+      if (panel.classList.contains('failed')) return
       panel.classList.add('ending')
-      window.setTimeout(()=>panel.remove(),450)
+      window.setTimeout(()=>{ if (panel.classList.contains('ending')) panel.remove() },450)
     })
   },
   fail(error:unknown){
     console.error(error)
+    // Lazy scene transitions can fail after the initial loader has left.
+    panel.classList.remove('ending')
+    if (!panel.isConnected) document.body.append(panel)
     done=true
     window.clearTimeout(watchdog)
     const graphics=/WebGL|graphics context/i.test(String(error))

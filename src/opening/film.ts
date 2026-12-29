@@ -2,6 +2,7 @@ import * as T from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { grainMap } from './fabric'
+import { filmAmount, filmColor, lensLight } from '../lighting/filmColor'
 
 export function reflections(renderer: T.WebGLRenderer) {
   const room = new RoomEnvironment()
@@ -24,6 +25,7 @@ export function reflections(renderer: T.WebGLRenderer) {
   return texture
 }
 export type Optics = {
+  daylight: number
   focus: number
   dof: number
   mask: number
@@ -53,6 +55,7 @@ export function film(renderer: T.WebGLRenderer, develop?:Develop) {
     depthBuffer: false,
   })
   const lens: Optics = {
+    daylight: 0,
     focus: 1,
     dof: 0,
     mask: 0,
@@ -67,6 +70,9 @@ export function film(renderer: T.WebGLRenderer, develop?:Develop) {
     streak: 0,
   }
   const u = {
+    filmAmount: filmAmount(),
+    daylight: { value: 0 },
+    sunView: { value: new T.Vector3() },
     scan: { value: 0 },
     lamp: { value: new T.Vector4() },
     src: { value: target.texture },
@@ -103,6 +109,10 @@ export function film(renderer: T.WebGLRenderer, develop?:Develop) {
     depthWrite: false,
     fragmentShader: `
    uniform sampler2D src,light,z,grain;
+   uniform float daylight;
+   uniform vec3 sunView;
+   ${filmColor}
+   ${lensLight}
    uniform vec2 planes;
    uniform vec4 lamp;
    uniform float scan,t,aspect,focus,dof,helmet,black,flash,blur,exposure;
@@ -171,7 +181,15 @@ export function film(renderer: T.WebGLRenderer, develop?:Develop) {
       ao+=recess(wh*vec2(.136,.147),depth,span*.42);
       c*=max(.21,1.-ao*.142);
     }
-    c+=shine+glare*vec3(.016,.019,.025);
+    c+=(shine+glare*vec3(.016,.019,.025))*(1.-.54*daylight*filmAmount);
+    if(filmAmount>0.){
+      vec3 halo=textureLod(light,uv,4.72).rgb;
+      c=gmDiffusion(c,halo,daylight);
+      if(daylight>.0){
+        float facing=dot(normalize(vec3(q.x*aspect,q.y,-1.)),sunView);
+        c=gmDayAir(c,depth,planes.y,facing,daylight);
+      }
+    }
     if(lamp.z>.001){
        vec2 delta=(v-lamp.xy)*vec2(aspect,1.);
        float rr=length(delta);
@@ -205,9 +223,10 @@ export function film(renderer: T.WebGLRenderer, develop?:Develop) {
     c+=flash*vec3(.64,.77,1.);
     gl_FragColor=vec4(c*exposure,1.);
     #include <tonemapping_fragment>
+    gl_FragColor.rgb=gmPrint(gl_FragColor.rgb,daylight,scan);
     #include <colorspace_fragment>
     gl_FragColor.rgb=smoothstep(vec3(-.038,-.039,-.05),vec3(1.08,1.098,1.132),gl_FragColor.rgb)*.28+gl_FragColor.rgb*.72;
-    gl_FragColor.rgb+=.026*(noise(gl_FragCoord.xy+floor(t*24.)*vec2(3.124,6.321))-.5);
+    gl_FragColor.rgb+=mix(.026,.012,filmAmount)*(noise(gl_FragCoord.xy+floor(t*24.)*vec2(3.124,6.321))-.5);
     gl_FragColor.rgb*=1.-black;
    }`,
   })
@@ -237,6 +256,11 @@ export function film(renderer: T.WebGLRenderer, develop?:Develop) {
     u.dof.value = lens.dof
     u.blur.value = lens.blur
     u.exposure.value = lens.exposure
+    u.daylight.value = lens.daylight
+    if (lens.daylight) {
+      camera.updateMatrixWorld()
+      u.sunView.value.set(-.326,.517,-1).transformDirection(camera.matrixWorldInverse)
+    }
     u.planes.value.set(camera.near, camera.far)
     if (lens.black >= 1) {
       renderer.setRenderTarget(null)
@@ -275,5 +299,5 @@ export function film(renderer: T.WebGLRenderer, develop?:Develop) {
     quad.material = post
     quad.render(renderer)
   }
-  return { lens, draw, resize,output(fn?:Develop){develop=fn} }
+  return { lens, draw, resize, amount: u.filmAmount, output(fn?:Develop){develop=fn} }
 }

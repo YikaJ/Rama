@@ -387,6 +387,13 @@ export async function playStory() {
       } else if (code === 'Enter' || code === 'Space') skip()
     },
   }
+  // The garden builds instanced meshes from the decoded grove. This also
+  // runs for cold chapter entry, a rewind and direct storyboard links.
+  async function prepareRoom(next: Room) {
+    if (next !== 'office' || park) return
+    await parkMaps().ready
+    park ??= garden(renderer, cylinder(paintAtlas()), quality, params.has('review'))
+  }
   function setRoom(next: Room) {
     if (room === next) return
     sum = count = 0
@@ -400,7 +407,6 @@ export async function playStory() {
     renderer.shadowMap.autoUpdate = next !== 'office'
     if (next === 'office') {
       current = undefined
-      park ??= garden(renderer, cylinder(paintAtlas()), quality,params.has('review'))
       return
     }
     if (!sets.has(next))
@@ -519,18 +525,16 @@ export async function playStory() {
     path.push(id)
     const destination = script(path).room
     if (destination === room) return enter()
-    const textures = destination === 'office' ? parkMaps().ready : undefined
     changing = true
     input.take(direction)
     el('curtain').style.opacity = '1'
-    setTimeout(async () => {
-      if (textures) await textures
+    Promise.all([prepareRoom(destination), new Promise(resolve => setTimeout(resolve, 390))]).then(() => {
       enter()
       tick(0)
       el('curtain').style.opacity = '0'
       changing = false
       last = performance.now()
-    }, 390)
+    }).catch(launch.fail)
   }
   function menu() {
     if (changing) return
@@ -582,8 +586,21 @@ export async function playStory() {
     el('branchTitle').hidden = log.childElementCount === 0
     log.scrollTop = log.scrollHeight
   }
-  function resume(next?: string[]) {
-    if (ended && !next) return
+  async function resume(next?: string[]) {
+    if (changing || (ended && !next)) return
+    if (next) {
+      changing = true
+      el('pauseMenu').inert = true
+      try {
+        await prepareRoom(script(next).room)
+      } catch (error) {
+        launch.fail(error)
+        return
+      } finally {
+        el('pauseMenu').inert = false
+        changing = false
+      }
+    }
     paused = ended = false
     el('pauseMenu').hidden = true
     input.enable(true)
@@ -701,6 +718,7 @@ export async function playStory() {
         : 0
     current?.update?.(stage)
     post.lens.scan = focus.amount
+    post.lens.daylight = room === 'office' ? 1 : 0
     post.lens.exposure = room === 'office' && angle !== 'express' ? 0.85 : 1
 
     post.lens.focus = subject[angle] ?? 3
@@ -778,11 +796,12 @@ export async function playStory() {
     return review(
       params.get('review')!,
       async (nextPath, nextRoom) => {
+        await prepareRoom(nextRoom)
         path = nextPath
         stage.id = path[path.length - 1]
         setRoom(nextRoom)
         if (nextRoom === 'office'&&park&&!hall){
-          const [entry,fx]=await Promise.all([import('../rama/hall'),import('../lighting/optics'),parkMaps().ready])
+          const [entry,fx]=await Promise.all([import('../rama/hall'),import('../lighting/optics')])
           hall=entry.buildHall(renderer,park.scene,quality,await entry.hallAssets())
           lensFX=await fx.recorderOptics(renderer,hall.transport.u,quality,false)
         }
@@ -826,8 +845,8 @@ export async function playStory() {
         const i = names.indexOf(shot)
         if (i < 0) continue
         names[i] = ''
+        await prepareRoom(b.room)
         setRoom(b.room)
-        if (b.room === 'office') await parkMaps().ready
         if (shot === 'take') await prepareRack()
         path = chain
         Object.assign(stage, { id, shot, u: 0.64, elapsed: 2, t: 3 })
@@ -850,9 +869,9 @@ export async function playStory() {
   }
   launch.progress(75, '新千年游牧', '装配场景')
   await launch.paint()
+  await prepareRoom(beat.room)
   input.enable(true)
   enter()
-  if (room === 'office') await parkMaps().ready
   if (room === 'coil') await prepareRack()
   launch.progress(90, '新千年游牧', '准备首帧')
   await launch.paint()

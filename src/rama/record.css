@@ -118,6 +118,19 @@
   align-items: center;
   font-size: 13px;
 }
+#rama #guide #grade {
+  border: 1px solid #e4c69352;
+  border-radius: 4px;
+  padding: 7px 12px;
+  min-height: 34px;
+}
+#rama #grade::after {
+  content: ' · 原色';
+}
+#rama #grade[aria-pressed='true']::after {
+  content: ' · 开';
+  color: #ffe0a3;
+}
 #guide h2 {
   font:
     500 28px 'Songti SC',

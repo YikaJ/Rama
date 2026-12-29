@@ -1,32 +1,13 @@
 import { waitForLandscape } from './scene/phone'
 import './scene/phone.css'
-import { pageURL, shared } from './scene/paths'
+import { sceneOwner, shared, watchSharedRoutes } from './scene/paths'
 import { launch, prepareGame } from './scene/launch'
-
-function owner() {
-  const path = pageURL().pathname.replace(/\/$/, '')
-  if (path === '/rama' || path === '/story') return path
-  return ['/opening', '/preview/opening'].includes(path) ? '/opening' : '/preview'
-}
 
 // Mount a single owner of the camera, renderer and input handlers.
 async function start() {
   await waitForLandscape()
-  const scene = owner()
-  if (shared) {
-    const initial = pageURL().href
-    const walking = pageURL().searchParams.get('view') === 'walk'
-    // Workshop cameras and model changes stay within its popstate handler.
-    const switchOwner = (event: Event) => {
-      const changeCamera=scene==='/rama'&&walking!==(pageURL().searchParams.get('view')==='walk')
-      if (owner() !== scene || changeCamera || (scene === '/opening' && pageURL().href !== initial)) {
-        event.stopImmediatePropagation()
-        location.reload()
-      }
-    }
-    window.addEventListener('popstate', switchOwner, true)
-    window.addEventListener('hashchange', switchOwner, true)
-  }
+  const scene = sceneOwner()
+  if (shared) watchSharedRoutes(scene)
   if (scene !== '/preview') document.querySelector('main')?.remove()
   if (scene === '/rama' || scene === '/story') {
     const city = scene === '/rama'

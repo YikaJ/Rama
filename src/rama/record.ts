@@ -56,7 +56,7 @@ export async function recording() {
    <output id="meter" hidden></output>
  </div>
  <dialog id="guide">
-  <div><small>RAMA　/　03</small><button id="continueWalk">继续行走${touch ? '' : '　Esc'}</button></div>
+  <div><small>RAMA　/　03</small><button id="grade" data-control="C">${touch ? '' : '<b>C</b>'}电影调色</button><button id="continueWalk">继续行走${touch ? '' : '　Esc'}</button></div>
   <h2>第三人称漫游</h2>
   <nav>${stations.map(([, name], i) => '<button data-stop="' + i + '"><b>0' + (i + 1) + '</b>' + name + '</button>').join('')}</nav>
   <p>${touch ? '左手推摇杆移动，推到外圈奔跑。右手拖动画面环顾，点右侧提示互动。在草坪仰望生活筒，或去喷泉边等候检修，停泵后沿桥听低鸣。' : 'WASD 行走，Shift 加速。拖动或用方向键环顾，V 切换远近过肩，Q 进入或退出聚焦。靠近玻璃门按 E 开关。站在中央公园入口的草坪上按 E 仰望生活筒。到喷泉边按 E 等候检修，水停后沿桥寻找低鸣。全景中用空格暂停，← → 回看或快进，Esc 回到原地。'}</p>
@@ -178,7 +178,7 @@ export async function recording() {
     surface.focus()
   }
   function direct(code: string) {
-    if (code === 'KeyH') {
+    if (code === 'KeyH' || code === 'KeyC') {
       toggle(code)
       return
     }
@@ -259,6 +259,7 @@ export async function recording() {
       R: reflections,
       L: fixed || !gi,
       B: !steady,
+      C: !!optics.u.filmAmount.value,
       H: !hud.hidden,
       P: !meter.hidden,
       M: !muted,
@@ -355,6 +356,10 @@ export async function recording() {
       case 'KeyB':
         steady = !steady
         tell(steady ? '镜头稳定' : '记录仪镜头')
+        break
+      case 'KeyC':
+        optics.u.filmAmount.value = 1 - optics.u.filmAmount.value
+        if (!hud.hidden && !crane.playing) tell(optics.u.filmAmount.value ? '电影调色' : '原始色调')
         break
     }
   }

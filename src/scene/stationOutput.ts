@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { focusGradeShader } from '../models/ferry/focus'
+import { filmAmount, filmColor } from '../lighting/filmColor'
 import type { bridge } from '../walk'
 
 // The city has many small sources of light. Extract them once at quarter
@@ -14,6 +15,7 @@ export function stationOutput() {
     minFilter: T.LinearMipmapLinearFilter,
   })
   const uniforms = {
+    filmAmount: filmAmount(),
     tDiffuse: { value: null as T.Texture | null },
     glow: { value: glow.texture },
     texel: { value: new T.Vector2() },
@@ -57,6 +59,7 @@ export function stationOutput() {
     uniforms,
     fragmentShader: `
       uniform sampler2D tDiffuse,glow,depthMap;
+      ${filmColor}
       uniform vec2 texel,projectionScale;
       uniform int targets;
       uniform float attention,logFar;
@@ -102,6 +105,7 @@ export function stationOutput() {
         }
         gl_FragColor=vec4(c,1.);
         #include <tonemapping_fragment>
+        gl_FragColor.rgb=gmPrint(gl_FragColor.rgb,0.,attention);
         #include <colorspace_fragment>
       }`,
   })

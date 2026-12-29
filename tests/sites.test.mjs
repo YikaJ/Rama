@@ -20,7 +20,18 @@ async function boot(t, files, fetch) {
   const nodes = {}
   const getElementById = (id) =>
     (nodes[id] ??= {
-      classList: new Set(),
+      classList: new (class extends Set {
+        remove(key) {
+          return this.delete(key)
+        }
+        contains(key) {
+          return this.has(key)
+        }
+      })(),
+      isConnected: true,
+      remove() {
+        this.isConnected = false
+      },
       firstElementChild: { style: {} },
       setAttribute(key, value) {
         if (key === 'aria-valuenow') percentages.push(Number(value))
@@ -32,7 +43,12 @@ async function boot(t, files, fetch) {
       documentElement: { dataset: { cradle: 'site' } },
       hidden: true,
       getElementById,
-      body: { classList: { remove() {} } },
+      body: {
+        classList: { remove() {} },
+        append(node) {
+          node.isConnected = true
+        },
+      },
     },
     window: globalThis,
     location: new URL('https://example.invalid/'),
@@ -104,4 +120,40 @@ test('Sites stops after one retry and offers recovery instead of leaving a stall
   assert.equal(nodes.launchActions.hidden, false)
   assert.equal(nodes.launchCopy.hidden, false)
   assert.equal(typeof nodes.launchRetry.onclick, 'function')
+})
+
+test('a late scene failure restores the loader with usable retry controls', async (t) => {
+  const { launch, nodes } = await boot(t, [], async () => new Response('ok'))
+  t.mock.method(console, 'error', () => {})
+  launch.finish()
+  nodes.launch.classList.add('ending')
+  nodes.launch.remove()
+  launch.fail(new Error('Could not load grove'))
+  assert.equal(nodes.launch.isConnected, true)
+  assert.equal(nodes.launch.classList.has('ending'), false)
+  assert.equal(nodes.launch.classList.has('failed'), true)
+  assert.equal(nodes.launchActions.hidden, false)
+  assert.equal(typeof nodes.launchRetry.onclick, 'function')
+})
+
+test('the share link switches between story and editor once, and keeps workshop navigation local', async (t) => {
+  const { paths } = await boot(t, [], async () => new Response('ok'))
+  for (const [from, to, count] of [
+    ['/story?review=briefing', '/story', 1],
+    ['/story', '/story?review=dawn', 1],
+    ['/story?review=briefing', '/story?chapter=5', 1],
+    ['/rama?view=walk&start=park', '/rama?view=park', 1],
+    ['/preview/station', '/preview/shuttle?view=walk', 0],
+    ['/preview/shuttle?view=walk', '/opening', 1],
+  ]) {
+    globalThis.window = new EventTarget()
+    location.hash = paths.linkTo(from)
+    let reloads = 0
+    location.reload = () => reloads++
+    paths.watchSharedRoutes(paths.sceneOwner())
+    location.hash = paths.linkTo(to)
+    window.dispatchEvent(new Event('popstate'))
+    window.dispatchEvent(new Event('hashchange'))
+    assert.equal(reloads, count, from + ' to ' + to)
+  }
 })

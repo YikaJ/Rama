@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { hdrPanel } from './display'
+import { filmAmount, filmColor, lensLight } from './filmColor'
 import type { Uniforms } from './surfaces'
 import type { Quality } from '../quality'
 
@@ -90,6 +91,9 @@ void main(){
 const develop =
   common +
   `
+${filmColor}
+${lensLight}
+uniform vec3 eyeWorld;
 float contact(vec2 p,vec2 shift,float center,float span){
  float h1=center-range(p+shift),h2=center-range(p-shift);
  float curve=abs(h1+h2);
@@ -141,6 +145,13 @@ void main(){
  if(roomGain>0.)col=col*exp(-haze.a*.85)+haze.rgb+haze.a*vec3(.058,.087,.117);
  vec3 bloom=textureLod(light,uv,.25).rgb*.024+textureLod(light,uv,2.1).rgb*.035+
    textureLod(light,uv,4.).rgb*.037+textureLod(light,uv,5.76).rgb*.019;
+ float day=1.-roomGain;
+ if(filmAmount>0.){
+    vec3 wide=textureLod(light,uv,4.63).rgb;
+    col=gmDiffusion(col,wide,day);
+    float facing=dot(normalize(pos-eyeWorld),normalize(vec3(-.326,.517,-1.)));
+    col=gmDayAir(col,dist,planes.y,facing,day);
+ }
  float expScale=exp2(texture2D(reading,vec2(.5)).r*8.-4.+manualEV);
  col=max(vec3(0.),col+bloom)*expScale;
  float y=luminance(col);
@@ -151,6 +162,7 @@ void main(){
  col*=vignette;
  vec3 tone=(col*(1.62*col+.387))/(col*(1.56*col+.83)+.32);
  tone+=vec3(.002,.003,.0048);
+ tone=gmPrint(tone,day,scan);
  vec2 feather=max(abs(r)-vec2(.907,.896),0.);
  float rim=1.-smoothstep(.074,.114,length(feather));
  tone*=mix(1.,rim,lens);
@@ -161,7 +173,7 @@ void main(){
  }else{
     gl_FragColor=vec4(clamp(tone,0.,1.),1.);
     #include <colorspace_fragment>
-    gl_FragColor.rgb+=grain*.019;
+    gl_FragColor.rgb+=grain*mix(.019,.011,filmAmount);
  }
 }`
 
@@ -179,6 +191,7 @@ export async function recorderOptics(
     b = a.clone()
   const u = {
     ...shared,
+    filmAmount: filmAmount(),
     src: { value: null as T.Texture | null },
     light: { value: null as T.Texture | null },
     z: { value: null as T.DepthTexture | null },

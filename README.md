@@ -28,6 +28,8 @@ bash scripts/cloud-install.sh
 
 ## 罗摩号 · 第三人称漫游
 
+默认开启电影调色。漫游或全景下按 C 在原色和电影调色之间切换，手机漫游时点「位置与操作」中的「电影调色」。其他镜头可在对应场景网址参数里加入 `grade=original` 比较原色。色调选择只影响当前场景，不写入存档。
+
 [中央公园](http://127.0.0.1:5186/rama?view=walk&start=park) · [全景运镜](http://127.0.0.1:5186/rama?view=walk&start=park&reveal=1) · [唤醒厅](http://127.0.0.1:5186/rama?view=walk)
 
 WASD 移动，Shift 加速，鼠标拖动或方向键环顾，V 切换过肩远近，Q 聚焦。在入口草坪按 E 观看生活筒，空格暂停，左右方向键每次调 3 秒，Esc 返回原站位。沿喷泉东侧跨湖，走到玻璃门旁按 E 开门。Esc 打开位置与操作，1 至 9 是漫游位置快捷键，9 回到中央公园。F 开关手电，G 对照反弹光，R 切换室内倒影，P 显示性能，H 隐藏界面。
@@ -47,6 +49,8 @@ WASD 移动，Shift 加速，鼠标拖动或方向键环顾，V 切换过肩远�
 罗摩号模型用 1 至 8 切换机位，拖动观察，滚轮变焦，M 展开地图，点击地名切换到该地点，R 复位，H 隐藏界面，P 查看帧率。[中央公园](http://127.0.0.1:5186/rama?view=park)与[步道近景](http://127.0.0.1:5186/rama?view=verge)共用剧情中的地形和[地面材质](public/rama/CREDITS.md)。墓园原址和湖心白色别墅按正篇布置。备选剖面单独预览。[政务双塔近景](http://127.0.0.1:5186/rama?view=tower)可用滚轮放大。部署静态站时还需要让 `/story` 和 `/rama` 回退到 index.html。
 
 ## 在线试玩
+
+[中央公园漫游](https://galactic-mystery-cradle.y1ka.chatgpt.site/#/rama?view=walk&start=park) · [唤醒厅](https://galactic-mystery-cradle.y1ka.chatgpt.site/#/rama?view=walk) · [正篇](https://galactic-mystery-cradle.y1ka.chatgpt.site/#/story) · [独立试演第三章](https://galactic-mystery-cradle.y1ka.chatgpt.site/#/story?chapter=3)。手机请横屏游玩，主线和分镜草稿只保存在当前浏览器。
 
 [《星际谜案 · 摇篮》](https://galactic-mystery-cradle.y1ka.chatgpt.site) 默认进入序章。首页按 E 开始序章，按 B 直接进入 GM-407 登艇体验，也可点击「自动连看」。[分镜审阅](https://galactic-mystery-cradle.y1ka.chatgpt.site/#/opening?review) 和 [GM-407 登艇](https://galactic-mystery-cradle.y1ka.chatgpt.site/#/preview/shuttle?view=walk) 也可以直接打开。可访问范围由 Sites 的站点权限决定。
 
