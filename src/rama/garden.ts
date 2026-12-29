@@ -19,7 +19,7 @@ import { grove } from './grove'
 import * as T from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { canvas, texture, Batch, group, mesh, stone, flat, ring } from './kit'
-import { random, fountainZ, cells } from './plan'
+import { random, fountainZ, cells, waterX, quayOffset, quayWidth, quayTop } from './plan'
 import { turf, promenade, meadow, islandGeometry, parkMaps } from './ground'
 import { siteLight } from '../lighting/exterior'
 import type { Uniforms } from '../lighting/surfaces'
@@ -29,7 +29,6 @@ import type { FrameSize, Quality } from '../quality'
 import { profiles } from '../quality'
 import { finish, remembrance, softContacts, parkServices, basinRim } from './landscape'
 
-const waterX = 178
 const sides = [-1, 1]
 function orchards(root: T.Group, shadeTree: ReturnType<typeof turf>['shadeTree'], quality: Quality) {
   const { trees } = grove()
@@ -170,7 +169,7 @@ function architecture(
   // Quays, parallel footpaths and a low lakeside rail.
   for (const s of sides) {
     b.add(waterX + s * 132, -0.42, z, 1.2, 1.04, 360, 0xb4ae93)
-    b.add(waterX + s * 135, 0.03, z, 5.2, 0.089, 360, 0xbcb99c)
+    b.add(waterX + s * quayOffset, quayTop - 0.089 / 2, z, quayWidth, 0.089, 360, 0xbcb99c)
     b.add(waterX, -0.42, z + s * 180, 264, 1.04, 1.2, 0xb4ae93)
     b.add(waterX, 0.03, z + s * 183, 276, 0.089, 5.25, 0xbcb99c)
     for (let i = -29; i <= 29; i++)
@@ -278,7 +277,7 @@ export function garden(
   const foliage = leafCards(parkMaps().plants.leaves0)
   const buildings = group(root)
   const lifts = architecture(buildings, grass, sky.texture, foliage)
-  neighbourhood(buildings, foliage)
+  neighbourhood(buildings, foliage, connected)
   const iris = pavilion(root, foliage, sky.texture, interior)
   memorial(root)
   const foreground = group(root)
@@ -289,7 +288,7 @@ export function garden(
   const markers = aisleLights(groundCover)
   const sprays = new Batch(new T.PlaneGeometry(), foliage)
   precinct(buildings, sprays)
-  const train = parkServices(root, sprays)
+  const train = parkServices(root, sprays, connected)
   basinRim(root)
   const flock = swifts(root)
   const wind = orchards(root, shadeTree, quality)
@@ -315,8 +314,9 @@ export function garden(
     waterPressure = 1,
     frame?: FrameSize,
     day = beat === 'dawn' || beat === 'list' ? morningLight : noon,
-    rail?: T.Matrix4,
+    rail?: { ship: T.Matrix4; park: T.Matrix4; remote: boolean; overview: boolean },
     onTrack = false,
+    prints?: T.Vector4[],
   ) {
     // Vegetation density follows apparent size in the logical viewport.
     // Particle footprints, unlike LOD, are measured in scene texels.
@@ -324,8 +324,13 @@ export function garden(
     const renderHeight = frame?.scene[1] ?? renderer.domElement.height
     const lightMap = parkMaps().light
     if (!illuminate && lightMap) illuminate = siteLight(root, lightMap, shade, beam)
-    skyline(camera, day, rail, frame?.scene[0])
-    root.visible = !rail
+    skyline(camera, day, rail?.ship, frame?.scene[0], t, onTrack)
+    root.visible = !rail?.remote
+    if (rail) {
+      root.matrixAutoUpdate = false
+      root.matrix.copy(rail.park)
+      root.matrixWorldNeedsUpdate = true
+    }
     shade.align(day.direction)
     const inBeds =
       Math.abs(camera.position.x) < 22 &&
@@ -333,7 +338,7 @@ export function garden(
       camera.position.z < 55 &&
       camera.position.y < 12
     const byRoses = camera.position.x > 105 && camera.position.x < 168 && camera.position.y < 11
-    updateGrass(t, inBeds, byRoses, camera.position)
+    if (root.visible) updateGrass(t, camera.position, day, prints)
     borders(t, camera, day)
     markers(day.lamps)
     const loop = camera.position.x > 200 && camera.position.y < 13
@@ -371,12 +376,14 @@ export function garden(
     }
     if (onTrack) {
       const lens = sun.shadow.camera
-      if (lens.right !== 20) {
-        Object.assign(lens, { left: -20, right: 20, top: 20, bottom: -20 })
+      const span = rail?.overview ? 132 : 22
+      if (lens.right !== span) {
+        Object.assign(lens, { left: -span, right: span, top: span, bottom: -span })
         lens.updateProjectionMatrix()
       }
       sun.target.position.copy(camera.position)
-      sun.position.copy(camera.position).addScaledVector(day.direction, 175)
+      if (rail?.overview) sun.target.position.y = 21
+      sun.position.copy(sun.target.position).addScaledVector(day.direction, 175)
       renderer.shadowMap.needsUpdate = true
       target = -999
     }
@@ -407,12 +414,13 @@ export function garden(
     ambient.intensity = (morning ? 0.63 + 0.53 * light : 1.18) * day.fill
     scene.environmentIntensity = day.fill
     fog.color.copy(day.haze).multiplyScalar(0.45)
+    if (!root.visible) return
     foreground.visible = camera.position.x < 70
     lifts(t)
     wind(t, camera, viewHeight, renderer.shadowMap.needsUpdate, day.direction)
     shadeBeds(t, camera, viewHeight * camera.projectionMatrix.elements[5] * 0.5)
     flock(t)
-    train(t)
+    train?.(t)
     jets(
       t,
       renderHeight,

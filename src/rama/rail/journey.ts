@@ -2,6 +2,7 @@ import { lakeLiftX, liftHalfDepth, liftZ, platformZ } from '../plan.ts'
 import { floorAt } from '../walk.ts'
 import {
   level,
+  deckX,
   parkStops,
   ringHeight,
   ringLines,
@@ -122,6 +123,7 @@ export class Journey {
   lift?: Lift
   waiting = false
   destination?: Stop
+  private started = false
   private enter?: Lift
   private express = false
   private notify: (event: TripEvent) => void
@@ -139,8 +141,11 @@ export class Journey {
   get calledLift() {
     return this.enter
   }
-  get center() {
+  get chainage() {
     return stopX(this.leg) + this.service.distance * this.leg.dir
+  }
+  get center() {
+    return this.leg.line.ring ? deckX(this.chainage) : this.chainage
   }
   get floor() {
     return this.lift?.height ?? (this.deck ? level(this.leg.line) : floorAt(this.person.x, this.person.z))
@@ -182,6 +187,7 @@ export class Journey {
   }
   cancel() {
     this.destination = undefined
+    this.started = false
     this.queue.length = 0
     this.enter = undefined
     this.waiting = false
@@ -258,6 +264,7 @@ export class Journey {
       if (this.local.z > 6.25) this.queue.push({ x: this.person.x, z: platformZ - 5.72 })
       this.queue.push({ x, z: platformZ - 3.35 }, { x, z: platformZ }, { x: x + 0.78, z: platformZ })
     } else {
+      this.destination = undefined
       if (this.train && Math.abs(this.local.z) > 0.37) this.queue.push({ x: this.person.x, z: platformZ })
       this.queue.push({ x, z: this.train ? platformZ : this.person.z }, { x, z: platformZ - 4.45 })
     }
@@ -289,8 +296,10 @@ export class Journey {
     )
     if (rider && this.center !== x) carry(this.center - x, 0)
     if (this.waiting && this.service.canPass) this.cross()
-    if (this.destination === this.leg.start && this.train && this.service.canPass) {
-      this.destination = undefined
+    // A full-circuit ticket names the boarding stop as its destination.
+    // It is valid for alighting only once the train has actually left it.
+    if (this.service.phase === 'running') this.started = true
+    if (this.started && this.destination === this.leg.start && this.train && this.service.canPass) {
       this.cross()
     }
     for (const l of this.lifts) {
@@ -311,5 +320,8 @@ export class Journey {
   }
   moved() {
     this.updateLocal()
+    // Moving through the carriage does not forfeit a planned destination.
+    // Walking out at an earlier stop does.
+    if (this.started && this.destination && this.platform && !this.guided) this.cancel()
   }
 }

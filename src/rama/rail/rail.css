@@ -348,6 +348,15 @@
     margin: 5px 0;
     font-size: 18px;
   }
+  #directions:has(.circleRide) strong:only-of-type {
+    display: none;
+  }
+  #rama #railMap #seeLine {
+    margin: 0 0 0 9px;
+    min-height: 35px;
+    padding: 6px 0;
+    font-size: 13px;
+  }
   #rama #railMap button {
     padding: 7px 8px;
     font-size: 12px;
@@ -359,6 +368,7 @@
   }
   .routeChoice p {
     font-size: 12px;
+    margin: 0.4em 0;
   }
 }
 @media (max-width: 650px) {
@@ -404,4 +414,97 @@
 }
 #rama:not(.rail) #toRail {
   color: #ffe2ac;
+}
+
+/* Ring distances come from the same stop coordinates as the train. */
+#railSwitch {
+  margin-left: auto;
+}
+#railMap #railSwitch:not([hidden]) + #railZoom {
+  margin-left: 8px;
+}
+#loopDiagram text {
+  font-size: 21px;
+  letter-spacing: 0.05em;
+}
+#loopDiagram path {
+  stroke: #a4cdcf;
+  stroke-width: 1.5;
+  opacity: 0.6;
+}
+#loopDiagram .orbit {
+  fill: none;
+  stroke: var(--route);
+  stroke-width: 4;
+}
+#loopDiagram .inner {
+  stroke-width: 1.5;
+  opacity: 0.55;
+}
+#loopDiagram .sense {
+  stroke-width: 4;
+  stroke: var(--route);
+  opacity: 1;
+  stroke-linecap: round;
+}
+#loopDiagram .aboard {
+  fill: var(--route);
+  stroke: #fff6e2;
+  stroke-width: 3;
+  pointer-events: none;
+}
+#loopDiagram .ringName {
+  font: 650 45px system-ui;
+  fill: var(--route);
+}
+#loopDiagram .ringKm {
+  font:
+    450 25px ui-monospace,
+    monospace;
+  fill: #eef4ed;
+}
+#loopDiagram .ringInfo {
+  font-size: 19px;
+  fill: #acccca;
+}
+#loopDiagram text.transfer {
+  font-size: 15px;
+  fill: #93bcb9;
+}
+#loopDiagram g:is(.selected, :focus-within, :hover) path {
+  opacity: 1;
+  stroke: var(--route);
+}
+#loopDiagram g[data-stop] .hit {
+  stroke: transparent;
+  stroke-width: 18;
+  pointer-events: stroke;
+}
+#loopDiagram .trackLink {
+  pointer-events: none;
+}
+#loopDiagram g[data-stop] g {
+  pointer-events: bounding-box;
+}
+#loopDiagram g[data-stop]:focus-within text {
+  fill: var(--route);
+}
+#rama #railMap .circleRide {
+  color: #132126;
+  background: var(--route);
+  font-weight: 600;
+}
+#rama #railMap .circleRide:hover {
+  filter: brightness(1.12);
+}
+@media (max-width: 920px), (max-height: 530px) {
+  #loopDiagram text {
+    font-size: 24px;
+  }
+  #loopDiagram text.transfer {
+    font-size: 18px;
+  }
+  #railMap .diagramHead h2 {
+    font-size: 18px;
+  }
 }

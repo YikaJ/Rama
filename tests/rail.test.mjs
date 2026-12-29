@@ -10,6 +10,7 @@ import {
   hubs,
   ringLines,
   ringLength,
+  railRadius,
   ringHeight,
   axialHeight,
   interchange,
@@ -65,8 +66,10 @@ test('each directed route has a positive duration, a continuous seam and a smoot
         const k = route(line, start, dir)
         const query = new URL(linkFor(k), 'https://rail.example').searchParams
         assert.deepEqual(itinerary(query), k)
-        if ([k.start.id, k.end.id].sort().join(',') === 'lake,park') assert.equal(k.distance, lakeLiftX)
-        else assert.ok(k.distance > 400 && k.distance < 10100)
+        if ([k.start.id, k.end.id].sort().join(',') === 'lake,park') {
+          assert.ok(k.distance > lakeLiftX)
+          assert.ok(Math.abs(2 * railRadius * Math.sin(k.distance / (2 * railRadius)) - lakeLiftX) < 1e-9)
+        } else assert.ok(k.distance > 400 && k.distance < 10100)
         if (line.ring && dir === 1) length += k.distance
         const end = locationAt(k, k.distance)
         assert.ok(Math.abs(atArc(end.s - k.end.s)) < 1e-7)

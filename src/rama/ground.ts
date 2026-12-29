@@ -1,6 +1,7 @@
 import { plantsForScene } from './plantAsset'
 import { understory } from './understory'
-import { windGLSL } from './wind'
+import { soil } from './lawn'
+import type { Daylight } from './daylight'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { asset } from '../scene/paths'
@@ -11,6 +12,7 @@ import { mesh, Batch, group } from './kit'
 import { random, tau, fountainZ, sideWalk } from './plan'
 import {
   gradeAt,
+  districtBed,
   groundAt,
   eastings,
   northings,
@@ -161,7 +163,14 @@ function grassMaterial() {
        float heavy=1.-smoothstep(.1,1.52,abs(turfP.x+.15*variation));
        float cover=(.17+.13*variation+.21*smoothstep(6.,16.,abs(turfP.x)))*(1.-.71*heavy);
        diffuseColor.rgb=mix(diffuseColor.rgb,loam*vec3(.92,.81,.93),cover);
-       diffuseColor.rgb*=mix(vec3(.57,.70,.76),vec3(.74,.72,.71),heavy);
+       vec3 tile=texture2D(map,leafUV*1.37 + vec2(.17,.64)).rgb;
+       diffuseColor.rgb=mix(diffuseColor.rgb,tile*vec3(.94,1.18,.67),.28);
+       diffuseColor.rgb*=mix(vec3(.65,.63,.50),vec3(.79,.66,.51),heavy);
+       float lawnRange=distance(turfP,cameraPosition);
+       float shortGrass=smoothstep(3.,9.,lawnRange);
+       diffuseColor.rgb*=mix(vec3(.79,.82,.87),vec3(.39,.56,.55),shortGrass);
+       // Distant ground retains the value of the clumps as the last ribbons thin out.
+       diffuseColor.rgb*=.86+.28*smoothstep(.034,.17,loam.g);
     `,
         )
         .replace(
@@ -199,10 +208,11 @@ export function turfGeometry() {
       const dry = 0.5 + 0.23 * Math.sin(x * 0.89 - z * 0.15) + 0.27 * Math.cos(z * 0.49 + x * 0.35)
       const worn =
         (1 - T.MathUtils.smoothstep(Math.abs(x), 0.31, 1.98)) * T.MathUtils.smoothstep(z, -18, 6)
-      const ao = footingShade(plinthDistanceSq(x, z)) * sun * (1 - 0.49 * edge)
-      tint[k * 3] = ao * (0.84 + dry * 0.19 + worn * 0.165)
-      tint[k * 3 + 1] = ao * (1.41 - worn * 0.04)
-      tint[k * 3 + 2] = ao * (1.26 - 0.245 * dry + 0.34 * edge)
+      const moisture = soil(x, z)
+      const ao = footingShade(plinthDistanceSq(x, z)) * sun * (1 - 0.49 * edge) * (0.68 + 0.56 * moisture)
+      tint[k * 3] = ao * (1.09 + dry * 0.19 + worn * 0.16 - 0.39 * moisture)
+      tint[k * 3 + 1] = ao * (1.25 + 0.17 * moisture - worn * 0.088)
+      tint[k * 3 + 2] = ao * (0.89 - 0.22 * dry + 0.24 * edge)
     }),
   )
   geometry.setAttribute('color', new T.BufferAttribute(tint, 3))
@@ -228,7 +238,7 @@ export function turf(root: T.Group) {
   const beds = mesh(root, turfGeometry(), grass)
   beds.name = 'Central park • planted grades'
   beds.receiveShadow = beds.castShadow = true
-  const outlying = grass.clone()
+  const outlying = grassMaterial()
   outlying.vertexColors = false
   // Keep the large planar surrounds out of the detailed bed's bounds so
   // a camera looking the other way on the island can cull the entire mesh.
@@ -241,9 +251,13 @@ export function turf(root: T.Group) {
     [178, 550, 264, 796],
   ]
   for (const [x, z, w, d] of areas) {
-    const g = new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2)
+    const g = new T.PlaneGeometry(w, d, Math.ceil(w / 12), 1).rotateX(-Math.PI / 2)
     const { uv, position: p } = g.attributes
-    for (let i = 0; i < p.count; i++) uv.setXY(i, (x + p.getX(i)) / 1.4, -(z + p.getZ(i)) / 1.4)
+    for (let i = 0; i < p.count; i++) {
+      p.setY(i, districtBed(x + p.getX(i)))
+      uv.setXY(i, (x + p.getX(i)) / 1.4, -(z + p.getZ(i)) / 1.4)
+    }
+    g.computeVertexNormals()
     mesh(root, g, outlying, x, 0, z).receiveShadow = true
   }
   // Bank behind the coping, including the strip below the water surface.
@@ -582,124 +596,12 @@ export function promenade(root: T.Group) {
 }
 
 export function meadow(root: T.Group, quality: Quality) {
-  const beds = group(root),
-    roses = group(root)
-  const r = random(40176)
-  const budget = { ultra: 28900, veryHigh: 24900, high: 18500, medium: 12400, low: 7850 }[quality]
-  const geom = new T.BufferGeometry()
-  const xyz: number[] = [],
-    colors: number[] = [],
-    normals: number[] = [],
-    indices: number[] = []
-  for (let j = 0; j < 8; j++) {
-    const a = j * 2.399,
-      dx = Math.cos(a),
-      dz = Math.sin(a)
-    const h = j < 3 ? 0.058 + r() * 0.035 : 0.027 + r() * 0.032,
-      w = 0.0025 + r() * 0.0021
-    const point = (t: number, side: number) => {
-      const d = 0.005 + (j < 3 ? 0.011 : 0.03) * t + 0.025 * t * t
-      xyz.push(dx * d - dz * side * w * (1 - t * t), t * h, dz * d + dx * side * w * (1 - t * t))
-      normals.push(dx * 0.54, 0.84, dz * 0.54)
-      colors.push(0.31 + 0.79 * t, 0.39 + 0.62 * t, 0.27 + 0.59 * t)
-    }
-    const first = xyz.length / 3
-    point(0, -1)
-    point(0, 1)
-    if (j < 3) {
-      point(0.54, 1)
-      point(0.54, -1)
-      indices.push(
-        first,
-        first + 1,
-        first + 2,
-        first,
-        first + 2,
-        first + 3,
-        first + 3,
-        first + 2,
-        first + 4,
-      )
-    } else indices.push(first, first + 1, first + 2)
-    point(1, 0)
-  }
-  geom.setAttribute('position', new T.Float32BufferAttribute(xyz, 3))
-  geom.setIndex(indices)
-  geom.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
-  geom.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  const material = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })
-  const sway = { value: 0 }
-  // A thin blade transmits light on the reverse. Both faces follow the
-  // hemisphere above the soil and the real shadow map, including the roots.
-  material.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace(
-      '#include <normal_fragment_begin>',
-      '#include <normal_fragment_begin>\nnormal*=faceDirection;',
-    )
-    s.uniforms.weather = sway
-    s.vertexShader =
-      windGLSL +
-      s.vertexShader.replace(
-        '#include <project_vertex>',
-        `
-     #include <project_vertex>
-     float stem=clamp(position.y*11.,0.,1.);
-     float wind=gustAt(instanceMatrix[3].xyz);
-     float ripple=sin(weather*1.4+instanceMatrix[3].x*.72+instanceMatrix[3].z*1.7);
-     vec3 displacement=vec3(.014*wind+.005*ripple,.0,.008*wind+.003*cos(ripple*3.14+weather))*stem*stem;
-     mvPosition+=viewMatrix*vec4(displacement,0.);
-     gl_Position=projectionMatrix*mvPosition;
-   `,
-      )
-  }
-  // Cull near and far planting strips separately on low or oblique shots.
-  const strips = Array.from({ length: 8 }, () => new Batch(geom, material))
-  const rgb = new T.Color()
-  for (let i = 0; i < budget; i++) {
-    const side = i % 2 ? 1 : -1
-    const x = side * 11.6 * r() ** 1.64
-    const z = i % 3 ? 38.85 - 16.8 * r() : 38.82 - 53 * r()
-    const distance = plinthDistanceSq(x, z)
-    if (distance < 0.0036) continue
-    const y = groundAt(x, z)
-    const clump = Math.sin(3.7 * x + 0.87 * z) * Math.cos(1.19 * z + x)
-    const high =
-      (0.51 + r() * 0.61) *
-      (1 + 0.43 * clump) *
-      (0.55 + 0.45 * T.MathUtils.smoothstep(Math.abs(x), 0.29, 2.36))
-    const growth = strips[(x < 0 ? 0 : 4) + (z > 31 ? 3 : z > 26 ? 2 : z > 20 ? 1 : 0)]
-    rgb
-      .setHSL(0.192 + r() * 0.068, 0.39 + r() * 0.2, 0.239 + clump * 0.047 + r() * 0.156)
-      .multiplyScalar(footingShade(distance))
-    growth.add(x, y - 0.003, z, 0.84 + r() * 0.68, high, 0.88 + r() * 0.74, rgb, r() * tau)
-  }
-  for (const [i, growth] of strips.entries()) {
-    const strip = growth.build(beds)
-    strip.name = 'Grass ' + i
-    strip.receiveShadow = true
-  }
-  const updateCover = understory(beds, quality, sway)
+  const beds = group(root)
+  const grass = understory(root, quality)
   wildflowers(beds)
-  // Both shots use the same tuft geometry. The smaller path on the island
-  // has a level strip of closely clipped turf between its lamps and hedges.
-  for (const side of [-1, 1]) {
-    const strip = new Batch(geom, material)
-    for (let i = 0; i < budget * 0.28; i++) {
-      const x = 134 + 24 * r()
-      const d = 2.16 + 0.89 * r()
-      const lamp = 135 + 3.94 * Math.round((x - 135) / 3.94)
-      if ((x - lamp) ** 2 + (d - 2.27) ** 2 < 0.023) continue
-      const shade = 1 - 0.45 * T.MathUtils.smoothstep(d, 2.41, 2.96)
-      rgb.setHSL(0.186 + 0.071 * r(), 0.46, 0.262 + 0.107 * r()).multiplyScalar(shade)
-      strip.add(x, -0.003, fountainZ + side * d, 1.06, 0.49 + 0.39 * r(), 1.09, rgb, r() * tau)
-    }
-    strip.build(roses).receiveShadow = true
-  }
-  return (t: number, inBeds: boolean, byRoses: boolean, eye?: T.Vector3) => {
-    if (inBeds) updateCover(eye)
-    beds.visible = inBeds
-    roses.visible = byRoses
-    sway.value = t
+  return (t: number, eye: T.Vector3, day: Daylight, prints?: T.Vector4[]) => {
+    beds.visible = Math.abs(eye.x) < 27 && eye.z > -18 && eye.z < 55 && eye.y < 15
+    grass(t, eye, day, prints)
   }
 }
 

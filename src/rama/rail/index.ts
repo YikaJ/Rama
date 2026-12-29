@@ -1,17 +1,18 @@
 import * as T from 'three'
 import { group } from '../kit'
 import { leafCards } from '../plantAsset'
-import { atArc, lakeLiftX, platformZ } from '../plan'
+import { atArc, platformZ } from '../plan'
 import type { caseAudio } from '../../caseAudio'
 import { materials } from './palette'
-import { distantStation, guideway, railFrame, trackFrame } from './track'
+import { distantStation, guideway, parkToShip, railFrame, trackFrame, trackSpace } from './track'
 import { streets } from './streets'
 import { rollingStock } from './train'
 import { terminal, type floorTile } from './station'
 import { liftModel } from './lift'
 import { Journey, liftStop, type TripEvent } from './journey'
-import { digits, directionOf, level, parkStops, ringLines, route, turnRadius, type Leg } from './network'
-import { clamp, otherTrack, ramp, schedule } from './service'
+import { digits, directionOf, level, parkArc, ringLines, route, turnRadius, type Leg } from './network'
+import { clamp, otherTrack, ramp } from './service'
+import { opposingTraffic } from './traffic'
 import { traction } from './sound'
 import './rail.css'
 
@@ -34,8 +35,10 @@ export function railway(
   const height = level(leg.line)
   const parkLine = leg.line === ringLines[3]
   const physical = group(scene)
-  const stage = group(physical, 0, height, platformZ)
-  stage.rotation.y = Math.PI
+  const stage = group(physical),
+    apron = group(physical),
+    space = trackSpace()
+  stage.matrixAutoUpdate = apron.matrixAutoUpdate = false
   const palette = materials()
   const train = rollingStock(stage, palette)
   const otherFrame = group(stage, 0, 0, otherTrack)
@@ -84,8 +87,15 @@ export function railway(
     }
     if (!journey.deck) return
     if (event === 'arrival') {
-      announce('到达' + journey.leg.start.name + '站　·　请从右侧车门下车')
-      look(false)
+      const next = journey.destination
+      const onward = next && next !== journey.leg.start
+      announce(
+        '到达' +
+          journey.leg.start.name +
+          '站　·　' +
+          (onward ? '继续前往' + next.name : '请从站台侧下车'),
+      )
+      if (!onward) look(false)
     }
     if (event === 'hold') announce('请让开车门')
     if (muted()) return
@@ -98,57 +108,44 @@ export function railway(
   const journey = new Journey(leg, rider, platformStart, cue)
   const local = parkLine
     ? journey.lifts.map((lift) => {
-        const frame = group(physical, lift.x, height, platformZ)
-        frame.rotation.y = Math.PI
+        const frame = group(apron)
+        frame.matrixAutoUpdate = false
+        frame.matrix
+          .copy(parkToShip)
+          .invert()
+          .multiply(railFrame(route(leg.line, lift.stop, 1), 0))
         const terminalView = terminal(frame, palette, tiles, plants, height, true)
         terminalView.info(route(leg.line, lift.stop, lift.x === 0 ? 1 : -1), '候车中', '')
         const low = distantStation(frame, palette, height)
-        const { tower, update } = liftModel(physical, palette, lift)
+        const { tower, update } = liftModel(apron, palette, lift)
         return { lift, tower, update, terminalView, low }
       })
     : []
-  const frame = new T.Matrix4(),
-    toTrack = new T.Matrix4()
   const axis = new T.Vector3()
   const keylight = new T.HemisphereLight(0xd7e8ff, 0xc1986c, 0)
   scene.add(keylight)
-  // This service follows its own clock. It must not jump to the player's
-  // new station the instant the player's train reports an arrival.
-  const localMotion = schedule(lakeLiftX)
-  const toPark = route(ringLines[3], parkStops[2], -1)
-  const toCouncil = route(ringLines[3], parkStops[1], -1)
-  function localExpress(x: number) {
-    const depart = 14 + localMotion.duration
-    const t = ((time + depart + 35) % (depart + 86)) - 36
-    const distance =
-      t < 0
-        ? lakeLiftX + 0.59 * t * t
-        : t > depart + 14
-          ? -0.59 * (t - depart - 14) ** 2
-          : lakeLiftX - localMotion.sample(t - 14).distance
-    const wait = t < depart ? t : t - depart
-    const dx = distance - x
-    otherFrame.visible = Math.abs(dx) < 400
-    if (!otherFrame.visible) return
-    opposite.update(t < 14 ? toPark : toCouncil, dx, ramp(wait) * ramp(14 - wait), wait > 11 && wait < 15)
-    trackFrame(opposite.car, dx, true)
-  }
+  const passing = opposingTraffic(leg.line)
   function placeTrain() {
     const s = journey.service
     const k = s.leg
-    const x = journey.center
-    stage.position.x = x
+    const x = journey.chainage
+    const lift = journey.lift
+    const levelMix = lift ? (lift.height - lift.bottom) / (height - lift.bottom) : Number(journey.deck)
+    space.update(k, s.distance, journey.center, levelMix)
+    apron.matrix.copy(space.park)
+    stage.matrix.copy(space.guide)
+    apron.matrixWorldNeedsUpdate = stage.matrixWorldNeedsUpdate = true
     const stationX = s.distance * k.dir
     train.update(k, s.x * k.dir, s.door, s.dwell < 2.65, k.dir)
     train.car.visible = s.phase !== 'waiting'
     trackFrame(train.car, s.x * k.dir, k.line.ring)
-    const origin = journey.deck ? x : rider.x > 135 ? lakeLiftX : 0
+    const origin = journey.deck ? x : rider.x > 135 ? parkArc : 0
     for (const { lift, tower, update, terminalView, low } of local) {
-      const distance = Math.abs(lift.x - rider.x)
-      const near = distance < 124
+      const distance = Math.abs(lift.x - (journey.deck ? x : rider.x))
+      const near = distance < 283
       low.visible = !near
       terminalView.root.visible = near
-      tower.visible = distance < 570
+      tower.visible = distance < 1080
       if (tower.visible) update()
     }
     const next = s.distance > k.distance * 0.5
@@ -161,36 +158,17 @@ export function railway(
       proxy.visible = Math.abs(q) >= 149 && Math.abs(q) < 1140
       if (proxy.visible) trackFrame(proxy, q, k.line.ring)
     }
-    blocks.visible = !parkLine || origin < -230 || origin > 480
-    if (!blocks.visible) localExpress(x)
-    else {
-      const oppositeTime = (time + 9) % 42
-      const offset =
-        oppositeTime < 16
-          ? 0.94 * (16 - oppositeTime) ** 2
-          : oppositeTime < 26
-            ? 0
-            : -0.94 * (oppositeTime - 26) ** 2
-      const reverse = route(k.line, k.start, k.dir === 1 ? -1 : 1)
-      const otherX = offset - stationX * k.dir
-      opposite.update(
-        reverse,
-        otherX,
-        ramp(oppositeTime - 16) * ramp(26 - oppositeTime),
-        oppositeTime > 23,
-      )
-      otherFrame.visible = Math.abs(otherX) < 247
-      if (otherFrame.visible) trackFrame(opposite.car, otherX, k.line.ring)
+    // Local and outer districts overlap in the distance. Each street
+    // cell decides whether the park already supplies its land and buildings.
+    apron.visible = parkLine && Math.abs(origin - parkArc * 0.5) < 1750
+    const oncoming = passing(time, x, k.dir)
+    otherFrame.visible = !!oncoming
+    if (oncoming) {
+      opposite.update(oncoming.leg, oncoming.x, oncoming.door, oncoming.warning, k.dir)
+      trackFrame(opposite.car, oncoming.x, k.line.ring)
     }
     track(x)
-    if (blocks.visible) roadside(x, time)
-    // The same cylinder is observed throughout. Rebase only the distant
-    // district projection as the train follows the curve beyond the park.
-    if (blocks.visible) {
-      railFrame(k, s.distance, frame, 1)
-      toTrack.makeScale(-1, 1, -1).setPosition(x, -height, platformZ)
-      frame.multiply(toTrack)
-    }
+    roadside(x, time)
   }
   function step(dt: number, carry: (dx: number, dy: number) => void) {
     time += dt
@@ -216,13 +194,24 @@ export function railway(
     const distance = Math.min(s.distance, s.leg.distance - s.distance)
     const a = ramp(distance / 58)
     const clear = ramp(distance / 8) * (1 - a)
+    // Once past the platform, ease around the outside of the consist.
+    // Looking ahead shows the guideway bending into the upper districts.
+    const follow = ramp((distance - 115) / 475)
+    const side = s.leg.dir
+    const sweep = Math.sin(follow * Math.PI)
     camera.position.set(
-      journey.center + 38.5 + 4.7 * a,
-      height + 1.84 + 4.86 * a + 1.46 * clear,
-      platformZ - 5.67 - 12.4 * a,
+      journey.center + side * (38.5 + 4.7 * a - 108 * follow),
+      height + 1.84 + 4.86 * a + 1.46 * clear + 21 * follow + 6.1 * sweep,
+      platformZ - 5.67 - 12.4 * a - 12 * sweep,
     )
-    camera.lookAt(axis.set(journey.center + 19.8, height + 1.37, platformZ + 1.42))
-    camera.fov = 54
+    camera.lookAt(
+      axis.set(
+        journey.center + side * (19.8 - 18 * follow),
+        height + 1.37 + 11.8 * follow,
+        platformZ + 1.42,
+      ),
+    )
+    camera.fov = 54 + 10 * follow
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
   }
@@ -328,8 +317,8 @@ export function railway(
     look,
     light,
     stop: () => motor?.stop(),
-    get remoteFrame() {
-      return blocks.visible ? frame : undefined
+    get frame() {
+      return { ship: space.ship, park: space.park, remote: !apron.visible, overview }
     },
     get overview() {
       return overview

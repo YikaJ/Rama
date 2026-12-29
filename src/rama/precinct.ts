@@ -3,7 +3,7 @@ import * as T from 'three'
 import { Batch, mesh, flat } from './kit'
 import { parkBounds } from './grounds'
 import { finish, softContacts } from './landscape'
-import { random } from './plan'
+import { platformZ, random } from './plan'
 import { groundAt } from './grade'
 
 // Bridge the metre-scale park and the first residential blocks in the
@@ -96,6 +96,8 @@ export function precinct(root: T.Group, leaves: Batch) {
   // wells. Their depth reads in silhouette from more than one direction.
   for (const side of [-1, 1]) {
     for (const z of [-189, -124, -61, 5, 73, 137, 205]) {
+      // Keep the balconies out of the R04 loading gauge.
+      if (Math.abs(z - platformZ) < 39) continue
       const x = side === -1 ? -118 : 392
       const setback = x - side * 25.39
       windows.add(x, 3.51, z, 50, 7, 54, 0x59777a)

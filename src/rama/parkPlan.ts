@@ -3,7 +3,7 @@ import { grove } from './grove.ts'
 import { entrance } from './grounds.ts'
 import { groundAt } from './grade.ts'
 import { fountainZ, memorials, sideWalk, memorialGrid, platformZ, lakeLiftX } from './plan.ts'
-import { ringHeight } from './rail/network.ts'
+import { bayLength, deckX, parkHalfAngle, railRadius, ringHeight } from './rail/network.ts'
 
 // The bake models the solid fraction of each crown, not each moving leaf.
 // Low surfaces sample the deck atlas. Vertical details use directional probes.
@@ -45,7 +45,13 @@ export function parkPlan(): Layout {
   add([184, 5.13, fountainZ], [33.3, 0.67, 40], paving)
   add([183, 0.28, fountainZ], [31, 0.56, 37], paving)
   add([-56, 10.42, fountainZ], [15, 20.8, 30], paving)
-  add([0, 12.5, -304], [440, 1.2, 5.9], paving)
+  // Follow each bay of the occupied R04 deck when baking the park's sky
+  // visibility. A train's shadow and position remain live.
+  for (let i = -5; i <= 14; i++) {
+    const arc = i * bayLength
+    const rise = railRadius * (Math.cos(parkHalfAngle) - Math.cos(arc / railRadius - parkHalfAngle))
+    add([deckX(arc), ringHeight + rise - 1.69, platformZ + 2.67], [bayLength, 1.08, 10.51], paving)
+  }
   for (const { x, z, h, f, blossom, bed } of grove().trees) {
     if (z < -88 || z > 74 || x < -50 || x > 210) continue
     add([x, bed + 0.32 * h, z], [0.041 * f, 0.64 * h, 0.039 * f], [0.12, 0.064, 0.036])

@@ -16,6 +16,7 @@ import { Batch, canvas, flat, group, mesh, texture } from './kit'
 import { ground, type Atlas } from './atlas'
 import { axialHeight, ringHeight, parkStops, type Line } from './rail/network'
 import { districtTransit } from './rail/traffic'
+import { orbitalTracks } from './rail/ring'
 import { sunlight, type Daylight } from './daylight'
 
 // Tangent × axial-directed-toward-bow yields the inward normal.
@@ -365,40 +366,53 @@ function neighbourhood(parent: T.Group, atlas: Atlas, activeLine?: Line) {
   }
   const along = activeLine && !activeLine.ring ? axialLines[activeLine.number - 1] : undefined
   const around = activeLine?.ring ? rings[activeLine.number - 1] : undefined
+  const distant = new T.MeshLambertMaterial()
+  // Only replace the coarse supports and buildings where a more detailed
+  // station is present. Never cut a hole in a line at the active station.
+  distant.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace(
+      '#include <project_vertex>',
+      `
+    #include <project_vertex>
+    vec3 separation = instanceMatrix[3].xyz - cameraPosition;
+    if(dot(separation,separation) < 1080.*1080.)gl_Position=vec4(2.,2.,2.,1.);
+    `,
+    )
+  }
+  const detail = new Batch(undefined, distant)
   for (const s of axialLines) {
-    if (s === along) continue
     put(transit, s, 0, axialHeight - 2.3, 11.2, 2, L, 0x536b78)
     for (const side of [-1, 1])
       put(lamps, s + side * 4.72, 0, axialHeight - 0.69, 1.22, 0.81, L, 0xffcc7b)
     for (let z = -29943; z < 30000; z += 118)
-      if (!rings.some((a) => Math.abs(a - z) < 22)) put(transit, s, z, 26.3, 4.6, 61, 5.4, 0xa6acac)
+      if (!rings.some((a) => Math.abs(a - z) < 22))
+        put(s === along ? detail : transit, s, z, 26.3, 4.6, 61, 5.4, 0xa6acac)
   }
   for (const a of rings) {
-    if (a === around) continue
-    const segments = 320
+    const segments = 640
     for (let i = 0; i < segments; i++) {
       const s = ((i + 0.5) * C) / segments
-      put(transit, s, a, ringHeight - 2.57, C / segments, 2.01, 11.2, 0x596872)
-      for (const side of [-1, 1])
-        put(lamps, s, a + side * 4.72, ringHeight - 0.7, C / segments, 0.79, 1.22, 0xccf1f9)
-      put(transit, s, a, 14, 5.4, 35, 4.6, 0xb6b6af)
+      put(a === around ? detail : transit, s, a, 14, 5.4, 35, 4.6, 0xb6b6af)
     }
   }
   for (const { s, a } of [...interchanges, ...parkStops]) {
-    if (s === along || a === around) continue
+    const localStop = s === along || a === around
+    const body = localStop ? detail : transit
+    const light = localStop ? detail : lamps
     const hub = axialLines.includes(s)
-    put(transit, s, a, 14, 49, 34, 36, 0x304351)
-    put(transit, s, a, ringHeight - 0.7, 94, 1.48, 28, 0xa3abab)
-    put(transit, s, a, ringHeight + 5.1, 92, 0.76, 27, 0xe6e5da)
-    for (const side of [-1, 1]) put(lamps, s, a + side * 13, ringHeight + 4.67, 91, 0.55, 1.8, 0xffe8aa)
+    put(body, s, a, 14, 49, 34, 36, 0x304351)
+    put(body, s, a, ringHeight - 0.7, 94, 1.48, 28, 0xa3abab)
+    put(body, s, a, ringHeight + 5.1, 92, 0.76, 27, 0xe6e5da)
+    for (const side of [-1, 1]) put(light, s, a + side * 13, ringHeight + 4.67, 91, 0.55, 1.8, 0xffe8aa)
     if (hub) {
-      put(transit, s, a, 47, 29, 20, 29, 0x415766)
-      put(transit, s, a, axialHeight - 1, 30, 2.1, 94, 0xbdc4c0)
-      put(transit, s, a, axialHeight + 5.1, 28, 1.5, 92, 0xe6ece7)
+      put(body, s, a, 47, 29, 20, 29, 0x415766)
+      put(body, s, a, axialHeight - 1, 30, 2.1, 94, 0xbdc4c0)
+      put(body, s, a, axialHeight + 5.1, 28, 1.5, 92, 0xe6ece7)
       for (const side of [-1, 1])
-        put(lamps, s + side * 13, a, axialHeight + 4.57, 1.8, 0.74, 91, 0xffd88f)
+        put(light, s + side * 13, a, axialHeight + 4.57, 1.8, 0.74, 91, 0xffd88f)
     }
   }
+  if (activeLine) detail.build(parent)
   city.build(parent)
   transit.build(parent)
   lamps.build(parent)
@@ -413,34 +427,39 @@ export function cylinder(atlas: Atlas, activeLine?: Line) {
   key.position.set(3, 5, 2)
   const ambient = new T.AmbientLight(0xc5d9fa, 1.48)
   world.add(ambient, key)
-  const land=ground(atlas.ctx)
-  shell(root,land)
+  const land = ground(atlas.ctx)
+  shell(root, land)
   const disk = bulkhead()
   const beam = { value: new T.Color() }
   const ends = [end(root, 1, disk, beam), end(root, -1, disk, beam)]
   const axis = spine(root, beam)
   const fog = world.fog.color
   const clouds = cloudBelts(root)
+  const rails = orbitalTracks(root)
   function irradiate(light: Daylight) {
-    clouds.color.value.copy(light.haze).lerp(light.beam,.27).multiplyScalar(light.fill)
+    clouds.color.value.copy(light.haze).lerp(light.beam, 0.27).multiplyScalar(light.fill)
     clouds.key.value.copy(light.direction)
-    land.uniforms.groundLight.value.copy(light.direct).lerp(light.sky,.47).multiplyScalar(light.fill)
-    land.uniforms.mist.value.copy(light.haze).multiplyScalar(.55*light.fill)
-    land.uniforms.night.value=light.lamps
+    land.uniforms.groundLight.value.copy(light.direct).lerp(light.sky, 0.47).multiplyScalar(light.fill)
+    land.uniforms.mist.value.copy(light.haze).multiplyScalar(0.55 * light.fill)
+    land.uniforms.night.value = light.lamps
+    rails.material.color
+      .copy(light.sky)
+      .lerp(light.direct, 0.38)
+      .multiplyScalar(0.54 + 0.84 * light.fill)
     ambient.color.copy(light.sky)
     ambient.intensity = 1.54 * light.fill
     key.color.copy(light.direct)
     key.intensity = 2.18 * light.power
     key.position.copy(light.direction)
-    fog.copy(light.haze).multiplyScalar(.42 + .35 * light.fill)
-    for (const tint of ends) tint.copy(light.cap).multiplyScalar(.38 + .63 * light.fill)
-    beam.value.copy(light.beam).multiplyScalar(.18 + 1.24 * light.power)
+    fog.copy(light.haze).multiplyScalar(0.42 + 0.35 * light.fill)
+    for (const tint of ends) tint.copy(light.cap).multiplyScalar(0.38 + 0.63 * light.fill)
+    beam.value.copy(light.beam).multiplyScalar(0.18 + 1.24 * light.power)
     axis.copy(beam.value).multiplyScalar(3.6)
   }
   irradiate(sunlight(12))
   neighbourhood(root, atlas, activeLine)
   const transit = districtTransit(root, activeLine)
   transit(0)
-  return Object.assign(world, { transit, irradiate })
+  return Object.assign(world, { transit, irradiate, rails })
 }
 export type Cylinder = ReturnType<typeof cylinder>

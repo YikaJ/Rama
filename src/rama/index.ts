@@ -9,7 +9,8 @@ import { createSceneRenderer } from '../rendering/film'
 import { parkMaps } from './ground'
 import { garden, islandSection } from './garden'
 import { districts, mapUV, point, radius, mainView } from './plan'
-import { linkFor, nearestService } from './rail/network'
+import { linkFor, nearestService, ringLines, ringLength, type Line } from './rail/network'
+import { ringInspector } from './rail/inspect'
 import { sunControl } from './sunControl'
 import type { V } from '../models/parts'
 import '../story/story.css'
@@ -37,6 +38,12 @@ export async function startRama() {
     <canvas id="ramaScene" aria-label="罗摩号内部。拖动观察，滚轮调整视场"></canvas>
     <div id="overlay">
       <header><small>01 &nbsp; / &nbsp; RAMA</small><h1>罗摩号<span></span></h1></header>
+      <div id="ringLens" hidden>
+        <select aria-label="环线全景"><option value="">环线全景</option>
+          ${ringLines.map((l) => '<option value="' + l.id + '">' + l.id + '　环线</option>').join('')}
+        </select>
+        <span title="彩色线标注实际轨道，光点表示演示列车"></span><button type="button" hidden></button><output></output>
+      </div>
       <div id="navRama">
         <a id="lift" hidden href="${linkTo('/rama?view=walk&start=park&reveal=1')}">仰望生活筒 <kbd>T</kbd></a>
         <a id="visit" href="${linkTo('/rama?view=walk')}">第三人称漫游 ↗</a>
@@ -77,6 +84,25 @@ export async function startRama() {
   launch.progress(52, '罗摩号', '装配光轴')
   await launch.paint()
   const city = cylinder(atlas)
+  const trace = ringInspector(city)
+  const lens = $('ringLens'),
+    choose = lens.querySelector('select')!
+  const tour = lens.querySelector('button')!,
+    tourState = lens.querySelector('output')!
+  let touring = false,
+    played = 0
+  tour.onclick = () => {
+    if (played >= 30) played = 0
+    touring = !touring
+    tour.textContent = touring ? '暂停演示' : '继续演示'
+    dirty = true
+  }
+  choose.onchange = () =>
+    show(
+      'city',
+      -1,
+      ringLines.find((l) => l.id === choose.value),
+    )
   launch.progress(80, '罗摩号', '准备镜头')
   await launch.paint()
   const quality = readQuality()
@@ -124,7 +150,7 @@ export async function startRama() {
     dirty = true
   }
   let viewRequest = 0
-  async function show(key: string, idx = -1): Promise<void> {
+  async function show(key: string, idx = -1, line?: Line): Promise<void> {
     const request = ++viewRequest
     const district = districts[idx]
     if (district) key = district.s === 0 && district.a === 0 ? 'park' : 'city'
@@ -134,6 +160,18 @@ export async function startRama() {
     }
     toggleMap(false)
     pose = views[key] ?? views.city
+    const sight = trace.select(line)
+    touring = false
+    played = 0
+    tour.hidden = !line
+    tour.textContent = '30 秒看一圈'
+    tourState.textContent = ''
+    choose.value = line?.id ?? ''
+    lens.hidden = key !== 'city'
+    lens.querySelector('span')!.textContent = line
+      ? (ringLength / 1000).toFixed(2) + ' km　·　' + line.stops.length + ' 站'
+      : ''
+    if (sight) pose = { ...sight, name: '环线全景' }
     up.set(0, 1, 0)
     if (district && key === 'city') {
       const { s, a } = district
@@ -148,24 +186,30 @@ export async function startRama() {
     const eye = new T.Vector3(...pose.eye)
     city.traverse((obj) => {
       if (obj.userData.zone)
-        obj.visible = district
-          ? obj.userData.zone.distanceToSquared(eye) < 10000 ** 2
-          : obj.userData.zone.lengthSq() < 8300 ** 2
+        obj.visible = line
+          ? true
+          : district
+            ? obj.userData.zone.distanceToSquared(eye) < 10000 ** 2
+            : obj.userData.zone.lengthSq() < 8300 ** 2
     })
     active = key
-    ;($('metro') as HTMLAnchorElement).href = linkTo(linkFor(nearestService(district, key)))
+    ;($('metro') as HTMLAnchorElement).href = linkTo(
+      line ? '/rama?view=rail&line=' + line.id : linkFor(nearestService(district, key)),
+    )
     $('lift').hidden = active !== 'park'
     const start =
-      (
-        {
-          park: 'park',
-          tower: 'park',
-          verge: 'park',
-          rose: 'rose',
-          lake: 'lake',
-          office: 'plaza',
-        } as Record<string, string>
-      )[key] ?? 'hall'
+      key === 'city'
+        ? 'park'
+        : ((
+            {
+              park: 'park',
+              tower: 'park',
+              verge: 'park',
+              rose: 'rose',
+              lake: 'lake',
+              office: 'plaza',
+            } as Record<string, string>
+          )[key] ?? 'hall')
     ;($('visit') as HTMLAnchorElement).href = linkTo('/rama?view=walk&start=' + start)
     const close = key !== 'city'
     camera.near = close ? 0.17 : 12
@@ -199,7 +243,7 @@ export async function startRama() {
     $('explorer')
       .querySelectorAll<HTMLButtonElement>('[data-view]')
       .forEach((b) => b.setAttribute('aria-pressed', String(key === b.dataset.view)))
-    replacePage('/rama?view=' + key + (district ? '&zone=' + idx : ''))
+    replacePage('/rama?view=' + key + (district ? '&zone=' + idx : '') + (line ? '&line=' + line.id : ''))
     reset()
   }
   const sheet = $('sheet')
@@ -267,6 +311,9 @@ export async function startRama() {
   await show(
     Object.hasOwn(views, opts.get('view') ?? '') ? opts.get('view')! : 'city',
     Number(opts.get('zone') ?? -1),
+    opts.get('view') === 'city' && !opts.has('zone')
+      ? ringLines.find((l) => l.id === opts.get('line'))
+      : undefined,
   )
   if (opts.get('view') === 'map') toggleMap(true)
   resize()
@@ -308,7 +355,7 @@ export async function startRama() {
     dirty = true
   }
   window.addEventListener('keydown', (e) => {
-    if (needsTurn() || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
+    if (needsTurn() || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.target === choose) return
     if (e.code === 'Digit9') {
       $('visit').click()
       return
@@ -343,17 +390,18 @@ export async function startRama() {
   function draw(now: number) {
     const elapsed = now - last
     last = now
-    const light=dial.update(document.hidden || !map.hidden ? 0 : Math.min(.1,elapsed*.001))
-    if(Math.abs(light.hour-lastLight)>.03){
+    const light = dial.update(document.hidden || !map.hidden ? 0 : Math.min(0.1, elapsed * 0.001))
+    if (Math.abs(light.hour - lastLight) > 0.03) {
       city.irradiate(light)
-      lastLight=light.hour
-      dirty=true
+      lastLight = light.hour
+      dirty = true
     }
     if (
       needsTurn() ||
       document.hidden ||
       !map.hidden ||
       (!dirty &&
+        !touring &&
         active === 'city' &&
         $('meter').hidden &&
         radius - Math.hypot(camera.position.x, radius - camera.position.y) > 4600)
@@ -370,7 +418,19 @@ export async function startRama() {
     if (!scene) return
     engine.frame(elapsed, active, () => {
       if (active === 'city') {
-        city.transit(time)
+        let instant = time
+        if (played > 0 || touring) {
+          if (touring) played = Math.min(30, played + Math.min(0.2, elapsed * 0.001))
+          const stop = trace.at(played / 30)
+          instant = stop.instant
+          const status = played >= 30 ? '已回到出发站' : (stop.moving ? '下一站　' : '停靠　') + stop.name
+          if (tourState.textContent !== status) tourState.textContent = status
+          if (played >= 30) {
+            touring = false
+            tour.textContent = '再看一圈'
+          }
+        }
+        city.transit(instant)
         post.lens.daylight = 0
       } else if (active === 'section' && section) {
         section.jets(time, surface.height)
@@ -395,7 +455,8 @@ export async function startRama() {
         r.calls +
         ' calls   ' +
         r.triangles.toLocaleString() +
-        ' tris\n' + engine.description
+        ' tris\n' +
+        engine.description
       ms = frames = 0
     }
   }

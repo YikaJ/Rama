@@ -26,6 +26,8 @@ import { thirdPerson } from '../scene/thirdPerson'
 import { focusClock } from '../scene/focusClock'
 import { advance, walkSpeed, runSpeed } from '../models/ferry/layout'
 import { parkActor } from './wearer'
+import { shoePrints } from './understory'
+import { lawnMargin } from './lawn'
 import { sunControl } from './sunControl'
 import './record.css'
 
@@ -48,6 +50,9 @@ export async function recording() {
     ['flowers', '林间花径'],
     ['metro', '公园站 A 口'],
     ['landing', '调蓄湖站'],
+    ['lawn', '喷泉后草坡'],
+    ['woodland', '西侧树林'],
+    ['viaduct', '高架桥下'],
   ]
   const quality = readQuality()
   const touch = touchGame()
@@ -175,6 +180,7 @@ export async function recording() {
   }
   const focus = focusClock()
   const pos = actor.root.position
+  const contact = shoePrints(actor.root)
   const gates = { outer: true, inner: true, cockpit: true }
   const trains = railway(
     park.scene,
@@ -192,7 +198,7 @@ export async function recording() {
   const map = $('railMap') as HTMLDialogElement
   const openDirectory = directory(map, (k, to) => {
     if (!journey.changeService(k, to)) return false
-    if (to) tell('乘车前往 · ' + to.name + '站')
+    if (to) tell((to === k.start ? '环行一周　·　返回' : '乘车前往 · ') + to.name + '站')
     return true
   })
   const ground = parkSpace(() => door)
@@ -276,8 +282,8 @@ export async function recording() {
     waypoint: () => journey.waypoint(),
     steer: (x, z, yaw) => (journey.guided ? Math.atan2(-x, -z) : yaw),
     interrupt(code) {
-      if (/^(Key[AWSD]|blur|stick)$/.test(code)) {
-        journey.cancel()
+      if (/^(Key[AWSD]|stick)$/.test(code)) {
+        if (!journey.train || journey.guided) journey.cancel()
         trains.look(false)
       }
     },
@@ -338,7 +344,7 @@ export async function recording() {
     // or taking over movement should discard the passenger's itinerary.
     input.enable(false)
     stopAudio()
-    openDirectory(journey.leg, !journey.platform)
+    openDirectory(journey.leg, !journey.platform, journey.service.distance)
   }
   map.onclose = () => {
     input.enable(true)
@@ -582,7 +588,7 @@ export async function recording() {
     if (!opening && door > 0 && atDoor() && Math.abs(pos.x - hallX + gateZ) < 0.6) opening = true
     if (landed && !muted) {
       const p = pos
-      const grass = p.x < 45 && p.y > 0.09
+      const grass = !journey.deck && !journey.lift && lawnMargin(p.x, p.z) > 0
       const gain = speed > 2 ? 0.136 : 0.087
       sound.play(0.156, gain, grass ? 275 : 204, 83)
       sound.play(grass ? 0.214 : 0.086, gain * 0.44, grass ? 3795 : 1445, 452, 0.031)
@@ -604,8 +610,9 @@ export async function recording() {
       check.pressure,
       engine.layout,
       day,
-      trains.remoteFrame,
+      trains.frame,
       journey.deck && !journey.lift,
+      contact(simulation),
     )
     hall.transport.setSun(day.direction, day.direct, day.power)
     optics.u.solarWorld.value.copy(day.direction)
@@ -631,9 +638,15 @@ export async function recording() {
                 ? '月季园'
                 : x > 45
                   ? '调蓄湖'
-                  : x > 18 && pos.z > 3
-                    ? '林间花径'
-                    : '中央公园'
+                  : pos.z > 51
+                    ? '高架桥下'
+                    : pos.z < -53
+                      ? '喷泉后草坡'
+                      : x < -24
+                        ? '西侧树林'
+                        : x > 18 && pos.z > 3
+                          ? '林间花径'
+                          : '中央公园'
     if ($('filmWhere').textContent !== place) $('filmWhere').textContent = place
     if (trainHUD) trains.signs()
     $('toRail').hidden = !!riding || !!lift || journey.guided

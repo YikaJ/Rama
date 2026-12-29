@@ -1,5 +1,13 @@
 import { route, type Leg } from './network.ts'
 
+// Scheduled stop from wheel stop to traction. Passenger obstruction
+// and assisted boarding can extend it without moving the track clock.
+const slideStart = 0.36,
+  slideDuration = 1.38,
+  closingTime = 1.86,
+  throughDwell = 19
+const passFraction = 0.88
+export const stationSeconds = slideStart + slideDuration * passFraction + throughDwell + closingTime
 export const pitch = 16.8
 export const centers = [-1.5, -0.5, 0.5, 1.5].map((i) => i * pitch)
 export const doorSpacing = 4.52
@@ -121,7 +129,7 @@ export class RailService {
     this.trip = schedule(leg.distance)
   }
   get canPass() {
-    return this.phase === 'boarding' && this.door > 0.96
+    return this.phase === 'boarding' && this.door > ramp(passFraction)
   }
   get eta() {
     return this.phase === 'running' ? Math.ceil(this.trip.duration - this.age) : 0
@@ -160,7 +168,7 @@ export class RailService {
       this.speed = 0.96 * remaining
       if (!remaining) this.begin('boarding')
     } else if (this.phase === 'boarding') {
-      this.door = ramp((this.age - 0.36) / 1.38)
+      this.door = ramp((this.age - slideStart) / slideDuration)
       if (!this.canPass) return
       if (gap || guided) {
         this.dwell = Math.max(this.dwell, 3.8)
@@ -188,15 +196,15 @@ export class RailService {
       }
     } else if (this.phase === 'closing') {
       if (gap) {
-        this.age = 0.36 + 1.38 * Math.max(0, 1 - this.age / 1.38)
+        this.age = slideStart + slideDuration * Math.max(0, 1 - this.age / slideDuration)
         this.phase = 'boarding'
         this.dwell = 4.8
         this.warned = false
         this.emit('hold')
         return
       }
-      this.door = 1 - ramp(this.age / 1.38)
-      if (this.age >= 1.86) {
+      this.door = 1 - ramp(this.age / slideDuration)
+      if (this.age >= closingTime) {
         this.door = 0
         this.begin(this.traveller ? 'running' : 'leaving')
         this.emit('depart')
@@ -211,7 +219,7 @@ export class RailService {
         this.begin('boarding')
         this.traveller = false
         this.arrived = true
-        this.dwell = 19
+        this.dwell = throughDwell
         this.emit('arrival')
       }
     } else if (this.phase === 'leaving') {

@@ -36,9 +36,13 @@ bash scripts/cloud-install.sh
 
 站台按 M 打开线路图。同线选站从当前站出发，到站自动下车，方向调整需先下车。其他线路仍是独立预览。中央公园、调蓄湖两站有电梯下到地面。见[城轨设计说明](docs/adr/0017-rama-rail.md)。
 
+环线站台默认显示按实际角度排列的站点，点「全网图」可切回八纵七环展开图。选本站后点「乘一整圈」，列车会逐站停靠，回到起点时自动下车。R04 正常行驶一圈约 35 分钟，可按 E 加速当前区间。也可打开[三维环线](https://galactic-mystery-cradle.y1ka.chatgpt.site/#/rama?view=city&line=R04)，选择线路后点「30 秒看一圈」。这是独立的时刻表演示，不改变角色位置。
+
 ## 罗摩号 · 第三人称漫游
 
 舰内一昼夜约 24 分钟。按 Y 或点击「日照」，可拖动时刻、选择晨曦到夜航的预设、恢复随航行或用两分钟预览一天。[黄昏花径](http://127.0.0.1:5186/?start=flowers&hour=18.3&cycle=1) 从 18 时 18 分开始，移除 cycle 参数可固定时刻。C 单独切换电影调色。
+
+从「地点与操作」可步行到[喷泉后草坡](https://galactic-mystery-cradle.y1ka.chatgpt.site/#/rama?view=walk&start=lawn)、[西侧树林](https://galactic-mystery-cradle.y1ka.chatgpt.site/#/rama?view=walk&start=woodland)和[高架桥下](https://galactic-mystery-cradle.y1ka.chatgpt.site/#/rama?view=walk&start=viaduct)。低头能看到沿坡生长的草叶，脚边的草随步态压低、回弹。按 H 隐藏或恢复界面。
 
 [中央公园](http://127.0.0.1:5186/rama?view=walk&start=park) · [全景运镜](http://127.0.0.1:5186/rama?view=walk&start=park&reveal=1) · [唤醒厅](http://127.0.0.1:5186/rama?view=walk)
 

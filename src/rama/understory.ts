@@ -1,124 +1,332 @@
 import * as T from 'three'
-import { Batch } from './kit'
-import { windGLSL } from './wind'
 import { random, tau } from './plan'
-import { groundAt, plinthDistanceSq } from './grade'
+import { grassRoot } from './lawn'
+import { windGLSL } from './wind'
 import type { Quality } from '../quality'
+import type { Daylight } from './daylight'
 
-// An individual bent blade at close range, then a ribbon of 40 blades,
-// then only the scanned ground. Alpha coverage and root-to-tip shading are
-// integrated into the mip chain. No full-screen shells or sorted quads.
-function sward() {
-  const r = random(244),
-    w = 256,
-    h = 144
-  const field = new Uint8Array(w * h * 4)
-  for (let i = 0; i < 71; i++) {
-    const x = 0.06 * w + 0.88 * r() * w
-    const length = (0.25 + 0.72 * r()) * h * (1 - 1.16 * Math.abs(x / w - 0.5))
-    const lean = (r() - 0.49) * 92
-    const twist = (r() - 0.5) * 62
-    const width = 1.48 + r() * 2.17
-    const hue = 0.839 + 0.149 * r()
-    for (let y = 0; y < length; y++) {
-      const u = y / length
-      const mid = x + u * lean + u * u * twist
-      const half = width * (1 - u ** 2) * 0.78 + 0.22
-      for (let col = Math.max(0, Math.floor(mid - half)); col <= Math.min(w - 1, mid + half); col++) {
-        const t = (col - mid) / half
-        const k = 4 * (w * y + col)
-        const a = Math.min(1, Math.max(0, (1 - Math.abs(t)) * 2.8))
-        if (a * 255 < field[k + 3]) continue
-        const light = (0.492 + 0.449 * u) * hue * (t < 0 ? 0.87 : 1)
-        field[k] = Math.round(245 * light)
-        field[k + 1] = Math.round(255 * light)
-        field[k + 2] = Math.round(168 * light)
-        field[k + 3] = Math.round(255 * a)
+// Each plant has several fans, with offset crowns so that looking down
+// reveals a mix of overlapping blades rather than the edges of a billboard.
+type Cover = 'blade' | 'tuft' | 'clover'
+export function grassShape(kind: Cover) {
+  const r = random(kind === 'blade' ? 752 : 1021)
+  const xyz: number[] = [],
+    rgb: number[] = [],
+    normals: number[] = [],
+    indices: number[] = []
+  const point = (x: number, y: number, z: number, dx: number, dz: number, light: number, tip = 0) => {
+    xyz.push(x, y, z)
+    normals.push(dx, 0.91, dz)
+    rgb.push(light * (0.84 + 0.39 * tip), light, light * (0.81 - 0.25 * tip))
+  }
+  const n = kind === 'clover' ? 4 : kind === 'tuft' ? 14 : 13
+  for (let j = 0; j < n; j++) {
+    const a = j * 2.39996 + r() * 0.71,
+      c = Math.cos(a),
+      s = Math.sin(a)
+    const reach = r() ** 1.3
+    const zone = kind === 'tuft' ? 0.099 : 0.052
+    const x = c * zone * reach,
+      z = s * zone * reach
+    const lean = 0.028 + 0.074 * r() + 0.036 * reach
+    const h = (0.063 + 0.089 * r()) * (1.12 - 0.44 * reach)
+    const w = (0.0025 + 0.0025 * r()) * (kind === 'tuft' ? 1.4 : 1)
+    const curl = (r() - 0.5) * 0.044
+    const value = 0.67 + 0.59 * r()
+    if (kind === 'clover') {
+      const y = 0.041 + h * 0.44
+      const stem = xyz.length / 3
+      for (const t of [0, 1]) {
+        const d = t ? 0.0011 : 0.0019
+        for (const side of [-1, 1])
+          point(
+            x * (0.8 + 0.2 * t) + side * d * s,
+            t * y,
+            z * (0.8 + 0.2 * t) - side * d * c,
+            0.24 * c,
+            0.24 * s,
+            0.31 + t * 0.45,
+          )
+      }
+      indices.push(stem, stem + 1, stem + 2, stem + 1, stem + 3, stem + 2)
+      for (let k = 0; k < 3; k++) {
+        const b = a + (k * tau) / 3,
+          ux = Math.cos(b),
+          uz = Math.sin(b)
+        const size = 0.021 + r() * 0.018
+        const start = xyz.length / 3
+        point(x, y, z, c * 0.08, s * 0.08, 0.54)
+        for (const [d, v] of [
+          [0.74, -0.62],
+          [1.1, -0.37],
+          [1.02, 0],
+          [1.12, 0.35],
+          [0.75, 0.63],
+          [0.37, 0],
+        ]) {
+          point(
+            x + size * (d * ux - v * uz),
+            y + size * (0.26 * d + 0.14 * Math.abs(v)),
+            z + size * (d * uz + v * ux),
+            v * uz * 0.52,
+            -v * ux * 0.52,
+            value * (v === 0 ? 1.18 : 0.94),
+          )
+        }
+        for (let q = 0; q < 6; q++) indices.push(start + 6, start + q, start + ((q + 1) % 6))
+      }
+      continue
+    }
+    const steps = kind === 'blade' && j % 4 === 1 ? 3 : kind === 'tuft' && j % 4 !== 0 ? 1 : 2
+    for (let k = 0; k <= steps; k++) {
+      const t = k === 1 && steps === 2 ? 0.61 : k / steps
+      const d = lean * (0.21 * t + 0.79 * t * t)
+      const y = h * t * (1.19 - 0.19 * t) - 0.24 * lean * t ** 4
+      const twist = curl * t * t
+      const width = w * (1 - t * t)
+      const leafLight = value * (0.23 + 1.05 * t)
+      const u = xyz.length / 3
+      for (const edge of k === steps ? [0] : [-1, 1]) {
+        const off = twist + edge * width
+        point(
+          x + c * d - s * off,
+          y,
+          z + s * d + c * off,
+          0.34 * c - 0.19 * s * edge,
+          0.34 * s + 0.19 * c * edge,
+          leafLight * (1 + 0.162 * edge),
+          t,
+        )
+      }
+      if (k > 0) {
+        indices.push(u - 2, u - 1, u)
+        if (k !== steps) indices.push(u - 1, u + 1, u)
       }
     }
   }
-  const map = new T.DataTexture(field, w, h)
-  map.anisotropy = 4
-  map.generateMipmaps = true
-  map.minFilter = T.LinearMipmapLinearFilter
-  map.magFilter = T.LinearFilter
-  map.needsUpdate = true
-  return map
+  const shape = new T.BufferGeometry()
+  shape.setAttribute('position', new T.Float32BufferAttribute(xyz, 3))
+  shape.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
+  shape.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
+  shape.setIndex(indices)
+  return shape
 }
 
-export function understory(root: T.Group, quality: Quality, sway: { value: number }) {
-  const r = random(562)
-  const shape = new T.PlaneGeometry(1, 1).translate(0, 0.5, 0)
-  const normal = shape.attributes.normal
-  for (let i = 0; i < normal.count; i++) normal.setXYZ(i, 0, 0.94, 0.341)
-  const herb = new T.MeshLambertMaterial({ map: sward(), alphaTest: 0.382, side: T.DoubleSide })
-  herb.onBeforeCompile = (s) => {
-    s.uniforms.weather = sway
-    s.vertexShader =
+// Two live soles, plus a short elastic recovery after a foot lifts.
+// The bones already include the animation, turns and the ground elevation.
+export function shoePrints(root: T.Group) {
+  const feet = ['l', 'r'].map((side) => ({
+    heel: root.getObjectByName('foot_' + side)!,
+    toe: root.getObjectByName('ball_' + side)!,
+  }))
+  const heel = new T.Vector3(),
+    toe = new T.Vector3()
+  const prints = Array.from({ length: 6 }, () => new T.Vector4(0, 0, 0, 0))
+  let last = 0
+  return (time: number) => {
+    const dt = Math.max(0, time - last)
+    last = time
+    for (let i = 2; i < prints.length; i++) prints[i].w *= Math.exp(-4 * dt)
+    for (let i = 0; i < feet.length; i++) {
+      const foot = feet[i]
+      heel.setFromMatrixPosition(foot.heel.matrixWorld)
+      toe.setFromMatrixPosition(foot.toe.matrixWorld)
+      const p = prints[i]
+      const weight = 1 - T.MathUtils.smoothstep(toe.y - root.position.y, 0.066, 0.19)
+      const angle = Math.atan2(toe.x - heel.x, toe.z - heel.z)
+      heel.lerp(toe, 0.57)
+      if (p.w > 0.45 && (weight <= 0.45 || Math.hypot(p.x - heel.x, p.y - heel.z) > 0.088)) {
+        prints[i + 4].copy(prints[i + 2])
+        prints[i + 2].copy(p)
+      }
+      p.set(heel.x, heel.z, angle, weight)
+    }
+    return prints
+  }
+}
+
+function grassMaterial(limit: number) {
+  const material = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })
+  const uniforms = {
+    weather: { value: 0 },
+    grassRange: { value: limit },
+    leafLight: { value: new T.Color() },
+    prints: { value: Array.from({ length: 6 }, () => new T.Vector4(0, 0, 0, 0)) },
+  }
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms)
+    shader.vertexShader =
       windGLSL +
-      s.vertexShader.replace(
+      `
+      uniform float grassRange;
+      uniform vec4 prints[6];
+      varying float tip;
+    ` +
+      shader.vertexShader.replace(
         '#include <begin_vertex>',
         `
       #include <begin_vertex>
-      vec3 pos=instanceMatrix[3].xyz;
-      float a=distance(cameraPosition,pos);
-      float fade=1.-smoothstep(6.,15.,a);
-      float wind=gustAt(pos)+.34*sin(pos.x*1.86+pos.z*.92+weather*1.64);
-      transformed.x+=position.y*.052*wind*dot(normalize(instanceMatrix[0].xz),vec2(.86,.5));
-      transformed.y*=fade;
+      vec3 root=instanceMatrix[3].xyz;
+      float d=length((cameraPosition-root)*vec3(1.,.76,1.));
+      float edge=grassRange*(.84+.16*sin(dot(root.xz,vec2(237.83,103.7))));
+      float growth=1.-smoothstep(.59*edge,edge,d);
+      tip=smoothstep(.0,.117,position.y);
+      vec2 footBend=vec2(0.);
+      float pressed=0.;
+      if(distance(prints[0].xy,root.xz)<3.4){
+        vec2 p=(instanceMatrix*vec4(position,1.)).xz;
+        for(int i=0;i<6;i++){
+          vec4 boot=prints[i];
+          vec2 delta=p-boot.xy;
+          vec2 forward=vec2(sin(boot.z),cos(boot.z));
+          vec2 off=delta-forward*clamp(dot(delta,forward),-.086,.106);
+          float pressure=boot.w*(1.-smoothstep(.038,.156,length(off)));
+          if(pressure>pressed){
+            pressed=pressure;
+            footBend=(off*1.4+.18*forward)*pressed;
+          }
+        }
+      }
+      float gust=gustAt(root)-.52;
+      float flutter=sin(2.44*weather+root.x*2.98+root.z*5.31);
+      vec2 bend=(vec2(.029,.018)*gust+vec2(.007,-.004)*flutter)*(1.-pressed)+footBend*.42;
+      // Transform wind into the local azimuth of this particular tuft.
+      transformed.xz+=vec2(dot(bend,instanceMatrix[0].xz),dot(bend,instanceMatrix[2].xz))*tip*tip;
+      transformed.y*=growth*(1.-.91*pressed);
+      transformed.xz*=sqrt(growth);
+      vColor.rgb*=(1.-.27*pressed)*(1.+.31*(1.-growth));
     `,
       )
-    s.fragmentShader = s.fragmentShader.replace(
-      '#include <normal_fragment_begin>',
-      '#include <normal_fragment_begin>\nnormal=normalize(mat3(viewMatrix)*vec3(.02,1.,.041));',
-    )
-  }
-  const strips: T.InstancedMesh[] = []
-  const pose = new T.Color()
-  const density = { ultra: 234, veryHigh: 195, high: 178, medium: 149, low: 95 }[quality]
-  for (let ix = -2; ix < 2; ix++)
-    for (let iz = -2; iz < 7; iz++) {
-      const patch = new Batch(shape, herb)
-      const width = 5.49,
-        depth = 5.86
-      for (let i = 0; i < width * depth * density; i++) {
-        const x = (ix + r()) * width,
-          z = (iz + r()) * depth
-        if (z > 38.88) continue
-        const contact = plinthDistanceSq(x, z)
-        if (contact < 0.0036) continue
-        const edge = T.MathUtils.smoothstep(Math.abs(x), 0.38, 2.73)
-        const clump = 0.75 + 0.24 * Math.cos(2 * x + 0.74 * z) + 0.18 * Math.sin(4.16 * x - 5.13 * z)
-        const bent = Math.min(1.38, 0.73 + 0.64 * r()) * (0.441 + edge * 0.56) * clump
-        const rim = Math.exp(-contact * 6.3)
-        const high = 0.022 + bent * 0.085 + 0.017 * rim
-        const angle = r() * tau
-        const warm = 0.201 + 0.028 * r() + 0.019 * clump
-        pose.setHSL(warm, 0.37 + r() * 0.23, 0.395 + 0.051 * r() - 0.02 * clump)
-        pose.multiplyScalar(1 - 0.42 * rim)
-        patch.add(
-          x,
-          groundAt(x, z) - 0.003,
-          z,
-          0.061 + r() * 0.083,
-          high,
-          0.14,
-          pose,
-          angle,
-          0.094 * (r() - 0.5),
-          0.91 * (r() - 0.5),
+    shader.fragmentShader =
+      'varying float tip; uniform vec3 leafLight;\n' +
+      shader.fragmentShader
+        .replace(
+          '#include <normal_fragment_begin>',
+          '#include <normal_fragment_begin>\n normal*=faceDirection;',
         )
+        .replace(
+          '#include <opaque_fragment>',
+          `
+        // Transmitted light is strongest at the thin, exposed end.
+        float back=.5+.5*max(0.,dot(normalize(vViewPosition),normal));
+        outgoingLight+=diffuseColor.rgb*leafLight*(.046+.24*tip*back);
+        #include <opaque_fragment>
+      `,
+        )
+  }
+  return { material, uniforms }
+}
+
+// A toroidal pool reuses geometry and instance buffers. Only rows entering
+// the neighbourhood need new roots. A world cell has the same seed on return.
+const side = 3
+export function understory(root: T.Group, quality: Quality) {
+  const density = { low: 0.41, medium: 0.64, high: 1, veryHigh: 1.15, ultra: 1.26 }[quality]
+  const range = quality === 'low' ? 0.76 : quality === 'medium' ? 0.87 : 1
+  function layer(kind: Cover, perMetre: number, extent: number, seed: number) {
+    const radius = range * extent
+    const span = Math.ceil((2 * radius) / side) + 2
+    const count = Math.ceil(perMetre * density * side ** 2)
+    const { material, uniforms } = grassMaterial(radius)
+    const shape = grassShape(kind)
+    const pool = Array.from({ length: span ** 2 }, () => {
+      const mesh = new T.InstancedMesh(shape, material, count)
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      mesh.setColorAt(0, new T.Color())
+      mesh.instanceColor!.setUsage(T.DynamicDrawUsage)
+      mesh.name = 'Grass ' + kind
+      mesh.receiveShadow = true
+      mesh.visible = false
+      mesh.boundingSphere = new T.Sphere()
+      root.add(mesh)
+      return { mesh, cellX: Infinity, cellZ: Infinity }
+    })
+    const m = new T.Matrix4(),
+      rgb = new T.Color()
+    function plant(mesh: T.InstancedMesh, i: number, j: number) {
+      const r = random(Math.imul(i, 0x29a2c7d3) ^ Math.imul(j, 0x16a1813d) ^ seed)
+      let n = 0,
+        min = Infinity,
+        max = -Infinity
+      for (let k = 0; k < count; k++) {
+        const x = (i + r()) * side,
+          z = (j + r()) * side
+        const growth = grassRoot(x, z)
+        if (!growth) continue
+        const { y, height, damp, summer, tuft, tread } = growth
+        if (kind === 'clover' && (damp + 0.44 * tuft < 0.83 || tread > 0.25)) continue
+        const h = height * (0.66 + r() * 0.57) * (kind === 'tuft' ? 9.76 : kind === 'blade' ? 8.47 : 10.2)
+        const width = (0.78 + 0.54 * r()) * (1 + 0.64 * (1 - density)) * (1 - 0.33 * tread)
+        const a = r() * tau,
+          c = Math.cos(a) * width,
+          s = Math.sin(a) * width
+        const lean = (0.14 + 0.34 * tuft) * h
+        m.set(c, lean * 0.63, -s, x, 0, h, 0, y - 0.003, s, lean * 0.39, c, z, 0, 0, 0, 1)
+        const dry = summer * 0.58 + r() ** 5 * 0.39
+        const shade = (0.73 + 0.47 * r()) * (0.87 + 0.32 * tuft)
+        if (kind === 'clover') rgb.setRGB(0.115, 0.306, 0.034)
+        else
+          rgb.setRGB(
+            0.096 + 0.183 * dry + 0.043 * (1 - damp),
+            0.22 + 0.035 * dry + 0.067 * damp,
+            0.034 + 0.042 * dry + 0.013 * damp,
+          )
+        mesh.setColorAt(n, rgb.multiplyScalar(shade))
+        mesh.setMatrixAt(n++, m)
+        min = Math.min(min, y)
+        max = Math.max(max, y)
       }
-      const strip = patch.build(root)
-      strip.name = 'Grass cover'
-      strip.receiveShadow = true
-      strip.computeBoundingSphere()
-      strips.push(strip)
+      mesh.count = n
+      if (!n) return
+      mesh.instanceMatrix.needsUpdate = true
+      mesh.instanceColor!.needsUpdate = true
+      const b = mesh.boundingSphere!
+      b.center.set((i + 0.5) * side, (min + max) * 0.5 + 0.12, (j + 0.5) * side)
+      b.radius = Math.hypot(side * 0.7072 + 0.36, (max - min) * 0.5 + 0.29)
     }
-  return (eye?: T.Vector3) => {
-    for (const strip of strips) {
-      const bound = strip.boundingSphere!
-      strip.visible = !eye || bound.center.distanceToSquared(eye) < (15.2 + bound.radius) ** 2
+    return (t: number, eye: T.Vector3, day: Daylight, prints?: T.Vector4[]) => {
+      uniforms.weather.value = t
+      if (prints) uniforms.prints.value = prints
+      uniforms.leafLight.value
+        .copy(day.sky)
+        .lerp(day.direct, 0.38)
+        .multiplyScalar(0.27 + 0.63 * day.fill)
+      for (const slot of pool) slot.mesh.visible = false
+      if (
+        eye.y > radius * 1.33 + 3 ||
+        eye.x > 248 ||
+        eye.x < -67 - radius ||
+        eye.z < -104 - radius ||
+        eye.z > 79 + radius
+      )
+        return
+      const left = Math.floor((eye.x - radius) / side),
+        right = Math.floor((eye.x + radius) / side)
+      const back = Math.floor((eye.z - radius) / side),
+        front = Math.floor((eye.z + radius) / side)
+      for (let i = left; i <= right; i++) {
+        if (i * side > 238 || (i * side > 46 && (i + 1) * side < 118)) continue
+        for (let j = back; j <= front; j++) {
+          const dx = Math.max(0, Math.abs(eye.x - (i + 0.5) * side) - side * 0.5)
+          const dz = Math.max(0, Math.abs(eye.z - (j + 0.5) * side) - side * 0.5)
+          if (dx * dx + dz * dz > radius ** 2) continue
+          const slot = pool[(((j % span) + span) % span) * span + (((i % span) + span) % span)]
+          if (slot.cellX !== i || slot.cellZ !== j) {
+            slot.cellX = i
+            slot.cellZ = j
+            plant(slot.mesh, i, j)
+          }
+          slot.mesh.visible = slot.mesh.count > 0
+        }
+      }
     }
+  }
+  const near = layer('blade', 129, 8.15, 82173)
+  const accents = layer('clover', 17, 8.4, 178)
+  const far = layer('tuft', 37, 18.8, 86102)
+  return (t: number, eye: T.Vector3, day: Daylight, prints?: T.Vector4[]) => {
+    near(t, eye, day, prints)
+    accents(t, eye, day, prints)
+    far(t, eye, day, prints)
   }
 }

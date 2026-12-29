@@ -1,26 +1,30 @@
 import * as T from 'three'
 import { Batch, flat, group } from '../kit'
-import { random } from '../plan'
+import { radius, random } from '../plan'
 import { streetGlass } from '../quarter'
-import { level, type Leg } from './network'
+import { level, ringLines, ringLength, railRadius, type Leg } from './network'
 import { trackFrame } from './track'
 import { otherTrack } from './service'
-import { softContacts } from '../landscape'
+import { finish } from '../landscape'
 import type { Palette } from './palette'
 
 // The transport easement in the city atlas is 198 m wide. Resolve it in
 // metres under a passing carriage, down to the service lane and garden
 // paths. No changes to the city origin or to the travel distance.
 export function streets(root: T.Group, leg: Leg, m: Palette, leaves: T.Material) {
-  const y = -level(leg.line),
+  const y = -level(leg.line) + 0.295,
     base = otherTrack / 2
-  const side = 112,
-    n = 20,
-    period = n * side
-  const road = new T.MeshLambertMaterial(),
+  const n = 20,
+    ring = leg.line.ring
+  // An integer number of street tiles around the circumference keeps
+  // façades, trees and service traffic continuous at the atlas boundary.
+  const period = ring ? ringLength / Math.round(ringLength / (112 * n)) : 112 * n
+  const side = period / n
+  const park = leg.line === ringLines[3]
+  const reserved = (s: number) => park && s > -1.5 * side && s < 3.5 * side
+  const road = finish('limestone'),
     glass = streetGlass(),
     neon = flat(0xffecbc)
-  const soft = softContacts()
   const pillar = new T.CylinderGeometry(0.7, 1, 1, 7)
   const stone = [0xd4d4c6, 0xbfc8be, 0xbcd1d1, 0xa9babe, 0xdfd7bc]
   const units = Array.from({ length: n }, (_, index) => {
@@ -33,8 +37,8 @@ export function streets(root: T.Group, leg: Leg, m: Palette, leaves: T.Material)
       trees = new Batch(m.sheet, leaves),
       wood = new Batch(pillar, road)
     const center = index - n / 2
-    const w = side + 0.11
-    structures.add(0, y - 0.23, base, w, 0.43, 287, 0x849471)
+    const w = side * (ring ? radius / railRadius : 1) + 0.026
+    structures.add(0, y - 0.23, base, w, 0.43, 287, index % 3 ? 0x667755 : 0x6d7955)
     structures.add(0, y + 0.034, base, w, 0.085, 13.46, 0x415849)
     // Pedestrian walk, maintenance lanes, water recirculation channel.
     for (const s of [-1, 1]) {
@@ -52,6 +56,10 @@ export function streets(root: T.Group, leg: Leg, m: Palette, leaves: T.Material)
           light.add(x, y + 7.35, z(21.6), 0.21, 0.18, 1.44, 0xffe2ab)
         }
       }
+      // Covered crossing street at each block boundary.
+      structures.add(-52, y + 0.056, z(85), 7.4, 0.128, 100, 0x445459)
+      structures.add(-52, y + 0.135, z(88), 0.13, 0.02, 90, 0xc3b67a)
+      structures.add(-15, y + 0.12, z(64), 67.5, 0.265, 54, 0x858c7b)
       if ((index + s * 2) % 5 === 0) {
         structures.add(0, y + 0.213, z(65), w, 0.412, 58, 0x547d71)
         for (let j = 0; j < 18; j++)
@@ -61,7 +69,13 @@ export function streets(root: T.Group, leg: Leg, m: Palette, leaves: T.Material)
         const front = 42 + r() * 5.44,
           depth = 25 + r() * 14,
           centerZ = z(front + 0.5 * depth)
-        faces.add(-15, y + height * 0.5, centerZ, 68, height, depth, 0xc7d3c8)
+        faces.add(-15, y + height * 0.5, centerZ, 68, height, depth, stone[index % stone.length])
+        structures.add(-15, y + 2.84, z(front - 1.1), 68, 0.481, 3.9, 0x899995)
+        for (let k = 0; k < 7; k++) {
+          const x = -43 + 9.4 * k
+          steel.add(x, y + 1.48, z(front - 2.35), 0.32, 2.96, 0.32, 0x395356)
+          light.add(x + 2.05, y + 2.54, z(front - 2.35), 3.4, 0.036, 0.18, 0xffd5a4)
+        }
         structures.add(-15, y + height, centerZ, 70, 0.61, depth + 2.3, 0xe4dbc3)
         for (let i = 1; i <= 4; i++) {
           const f = i / 4
@@ -129,14 +143,9 @@ export function streets(root: T.Group, leg: Leg, m: Palette, leaves: T.Material)
           trees.add(x, y + 1.47, z(4), 9.16, 2.64, 1, 0x92a854, k * 0.366, 0.04, k * 0.49)
       }
     }
-    for (const batch of [structures, steel, light, faces, trees, wood]) batch.build(cell)
+    for (const batch of [structures, steel, light, faces, trees, wood]) batch.build(cell, batch !== light)
     return { cell, center }
   })
-  const shadows = group(root)
-  for (let i = -30; i <= 30; i++) {
-    soft.add(i * 28, y + 0.117, base, 8.18, 1, 7.13, 0xffffff)
-  }
-  soft.build(shadows)
   const movers = [-1, 1].map((s) => {
     const bus = group(root)
     const body = new Batch(m.bar, m.paint),
@@ -153,16 +162,45 @@ export function streets(root: T.Group, leg: Leg, m: Palette, leaves: T.Material)
       body.add(x, y + 2.012, z, len - 0.23, 0.324, 2.49, color)
       lights.add(x + s * 0.5 * len, y + 0.975, z, 0.105, 0.19, 1.86, 0xe5feff)
     }
-    for (const batch of [body, panes, lights]) batch.build(bus)
-    return { s, bus }
+    const parts = [body, panes, lights].map((batch) => {
+      const mesh = batch.build(bus)
+      const local = Array.from({ length: mesh.count }, (_, j) => {
+        const m = new T.Matrix4()
+        mesh.getMatrixAt(j, m)
+        const x = m.elements[12]
+        m.elements[12] = 0
+        return { x, m }
+      })
+      mesh.frustumCulled = false
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      return { mesh, local }
+    })
+    return { s, parts }
   })
+  const aligned = new T.Group(),
+    pose = new T.Matrix4()
+  const flowSpan = ring ? ringLength / Math.round(ringLength / 1545) : 1545
   return (station: number, time: number) => {
-    trackFrame(shadows, station % 28, leg.line.ring)
     for (const { cell, center } of units) {
       const dx =
         T.MathUtils.euclideanModulo(center * side + station + period * 0.5, period) - period * 0.5
-      trackFrame(cell, dx, leg.line.ring)
+      cell.visible = !reserved(station - dx)
+      if (cell.visible) trackFrame(cell, dx, ring)
     }
-    for (const { s, bus } of movers) trackFrame(bus, (station + time * s * 13.17) % 154.5, leg.line.ring)
+    for (const { s, parts } of movers) {
+      const offset = station + time * s * 13.17
+      for (const { mesh, local } of parts) {
+        let i = 0
+        for (const { x, m } of local) {
+          const dx = T.MathUtils.euclideanModulo(x + offset + flowSpan * 0.5, flowSpan) - flowSpan * 0.5
+          if (reserved(station - dx)) continue
+          trackFrame(aligned, dx, ring)
+          aligned.updateMatrix()
+          mesh.setMatrixAt(i++, pose.multiplyMatrices(aligned.matrix, m))
+        }
+        mesh.count = i
+        mesh.instanceMatrix.needsUpdate = true
+      }
+    }
   }
 }

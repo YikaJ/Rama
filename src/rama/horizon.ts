@@ -3,6 +3,7 @@ import { profiles, type Quality } from '../quality'
 import { mesh } from './kit'
 import type { Cylinder } from './hull'
 import type { Daylight } from './daylight'
+import { parkToShip } from './rail/track'
 
 // Keep a separate depth range for the whole 60 km cylinder. Interiors and
 // mirrors can still use the shared reflection probe. For the direct view,
@@ -89,7 +90,7 @@ export function horizon(
       !direct ||
       far.aspect !== camera.aspect ||
       Math.abs(far.fov - camera.fov) > 1.25 ||
-      far.position.distanceToSquared(camera.position) > 0.19
+      lastEye.distanceToSquared(camera.position) > 0.19
     )
       return false
     corners.multiplyMatrices(clip, camera.matrixWorld).multiply(camera.projectionMatrixInverse)
@@ -100,13 +101,16 @@ export function horizon(
       }
     return true
   }
-  const lastFrame = new T.Matrix4()
+  const lastFrame = new T.Matrix4(),
+    lastEye = new T.Vector3()
   let previous: Daylight | undefined
   return (
     camera: T.PerspectiveCamera,
     light: Daylight,
-    frame?: T.Matrix4,
+    frame = parkToShip,
     sceneWidth = renderer.domElement.width,
+    time = 0,
+    elevated = false,
   ) => {
     const u = material.uniforms
     u.beam.value.copy(light.beam).multiplyScalar(0.08 + light.power)
@@ -114,7 +118,7 @@ export function horizon(
     u.lightDir.value.copy(light.direction)
     u.fill.value = light.fill
     const relight = !previous || Math.abs(previous.hour - light.hour) > 0.035
-    material.uniforms.elevated.value = !!frame
+    material.uniforms.elevated.value = elevated
     shell.position.copy(camera.position)
     camera.updateMatrixWorld()
     const aspect = camera.aspect
@@ -135,9 +139,8 @@ export function horizon(
       !relight &&
       w === target.width &&
       height === target.height &&
-      (frame
-        ? lastFrame.equals(frame) && camera.matrixWorld.equals(corners) && camera.fov === far.fov
-        : covered(camera))
+      lastFrame.equals(frame) &&
+      covered(camera)
     ) {
       direct = camera
       return
@@ -148,19 +151,18 @@ export function horizon(
     target.setSize(w, height)
     far.position.copy(camera.position)
     far.quaternion.copy(camera.quaternion)
-    if (frame) {
-      lastFrame.copy(frame)
-      corners.copy(camera.matrixWorld)
-      far.position.applyMatrix4(frame)
-      far.quaternion.premultiply(basis.setFromRotationMatrix(frame))
-    }
+    lastFrame.copy(frame)
+    lastEye.copy(camera.position)
+    far.position.applyMatrix4(frame)
+    far.quaternion.premultiply(basis.setFromRotationMatrix(frame))
+    city.transit(time, far.position)
     far.fov = camera.fov
     far.aspect = aspect
     far.zoom = camera.zoom * 0.88
     far.updateProjectionMatrix()
     far.updateMatrixWorld()
     clip.multiplyMatrices(far.projectionMatrix, far.matrixWorldInverse)
-    if (frame) clip.multiply(frame)
+    clip.multiply(frame)
     const current = renderer.getRenderTarget()
     const redrawShadow = renderer.shadowMap.needsUpdate
     try {

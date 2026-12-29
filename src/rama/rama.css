@@ -244,3 +244,102 @@
     gap: 12px;
   }
 }
+
+#ringLens {
+  position: absolute;
+  top: calc(5vh + 5.9em);
+  left: 4vw;
+  display: grid;
+  grid-template-columns: max-content max-content;
+  align-items: center;
+  gap: 0.56rem;
+  pointer-events: auto;
+  font-size: 14px;
+  text-shadow: 0 1px 4px #000;
+}
+#ringLens select,
+#ringLens button {
+  appearance: auto;
+  color: #ffde96;
+  border: 1px solid #e8d59e80;
+  background: #06171de6;
+  border-radius: 5px;
+  padding: 0.61rem 0.82rem;
+  font: inherit;
+  cursor: pointer;
+}
+#ringLens button {
+  border-color: #85e1d891;
+  color: #baf5ea;
+}
+#ringLens button:hover {
+  background: #193e48;
+}
+#ringLens output:not(:empty),
+#ringLens span:not(:empty) {
+  background: #09151dc2;
+  border-radius: 4px;
+  padding: 0.6rem;
+}
+@media (max-height: 500px) {
+  #ringLens {
+    top: 23vh;
+    font-size: 12px;
+  }
+  #ringLens span {
+    display: none;
+  }
+  #ringLens {
+    grid-template-columns: auto;
+    max-width: 152px;
+  }
+  #ringLens button,
+  #ringLens select {
+    padding: 0.55rem 0.68rem;
+  }
+}
+#ringLens:has(~ #map:not([hidden])) {
+  display: none;
+}
+
+@media (max-width: 1050px) {
+  #ringLens {
+    grid-template-columns: auto;
+  }
+  #ringLens span:not(:empty) {
+    font-size: 12px;
+  }
+}
+@media (max-width: 790px) {
+  #rama #navRama {
+    font-size: 12px;
+    gap: 10px;
+    right: 2.3vw;
+  }
+  #rama #explorer {
+    max-width: 98vw;
+    overflow-x: auto;
+    pointer-events: auto;
+  }
+  #rama #explorer button {
+    font-size: 13px;
+    padding: 0.55rem;
+  }
+  #rama h1 {
+    font-size: 22px;
+  }
+  #rama h1 span {
+    font-size: 14px;
+  }
+}
+@media (max-width: 630px) {
+  #rama #navRama {
+    top: 4vh;
+  }
+  #rama header small {
+    display: none;
+  }
+  #rama h1 span {
+    display: none;
+  }
+}

@@ -200,7 +200,7 @@ export function remembrance(root: T.Group) {
   guide.build(root)
 }
 
-export function parkServices(root: T.Group, sprays: Batch) {
+export function parkServices(root: T.Group, sprays: Batch, connected: boolean) {
   const shell = new Batch(undefined, finish('limestone'))
   const dark = new Batch(undefined, finish('metal'))
   const pipe = new Batch(new T.CylinderGeometry(0.88, 1, 1, 8))
@@ -231,7 +231,14 @@ export function parkServices(root: T.Group, sprays: Batch) {
       pipe.add(x, 0.25, z, 0.068, 0.16, 0.068, 0x9a8865)
     }
   }
-  // The first passenger train crossing the park is timed to the fountain.
+  shell.build(root, true)
+  dark.build(root, true)
+  lit.build(root)
+  pipe.build(root, true)
+  shade.build(root)
+  // Only the authored shots need their original timed background train.
+  // The explorable park already has the actual R04 and both services.
+  if (connected) return
   const trackZ = -304
   for (let k = -15; k <= 15; k++) {
     const x = k * 28
@@ -287,7 +294,6 @@ export function parkServices(root: T.Group, sprays: Batch) {
   dark.build(root, true)
   lit.build(root)
   pipe.build(root, true)
-  shade.build(root)
   for (let j = -2; j <= 2; j++) {
     const x = j * 13.58
     shell.add(x, 0, 0, 13.42, 2.86, 3.4, 0xe5e3d6)

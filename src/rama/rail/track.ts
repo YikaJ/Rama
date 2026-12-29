@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { Batch, group } from '../kit'
-import { point, radius } from '../plan'
-import { level, locationAt, railRadius, type Leg } from './network'
+import { platformZ, point, radius } from '../plan'
+import { bayLength, level, locationAt, parkHalfAngle, railRadius, ringHeight, type Leg } from './network'
 import { otherTrack } from './service'
 import { parts, type Palette, graphite, steel, ivory, white } from './palette'
 
@@ -18,6 +18,42 @@ export function railFrame(leg: Leg, distance: number, out = new T.Matrix4(), fac
   const side = new T.Vector3().crossVectors(tail, normal)
   const center = new T.Vector3(...point(s, a, h)).addScaledVector(side, -otherTrack * 0.5)
   return out.makeBasis(tail, normal, side).setPosition(center)
+}
+
+// The park is a level deck between two lift heads. At the first head the
+// rail slopes down, at the second it slopes up by exactly the same angle.
+function aboutLanding(out: T.Matrix4, x: number, angle: number) {
+  const s = Math.sin(angle),
+    h = 1 - Math.cos(angle)
+  return out.makeRotationZ(angle).setPosition(x * h + ringHeight * s, ringHeight * h - x * s, 0)
+}
+export const parkToShip = aboutLanding(new T.Matrix4(), 0, parkHalfAngle)
+
+// Ground, moving cabin and rail are coordinate frames in the same cylinder.
+// The rider keeps a small, upright space around their feet. Only this basis
+// changes as the cabin rises, so no rig, station or camera must be respawned.
+export function trackSpace() {
+  const ship = new T.Matrix4(),
+    park = new T.Matrix4(),
+    guide = new T.Matrix4()
+  const anchor = new T.Matrix4(),
+    flip = new T.Matrix4().makeScale(-1, 1, -1)
+  const inverse = new T.Matrix4()
+  function update(leg: Leg, distance: number, center: number, lift: number) {
+    railFrame(leg, distance, anchor, 1)
+    const height = level(leg.line)
+    if (lift === 1) {
+      ship.multiplyMatrices(anchor, flip.setPosition(center, -height, platformZ))
+      park.copy(ship).invert().multiply(parkToShip)
+      guide.makeScale(-1, 1, -1).setPosition(center, height, platformZ)
+    } else {
+      const angle = (center === 0 ? -1 : 1) * parkHalfAngle
+      aboutLanding(park, center, -angle * lift)
+      ship.multiplyMatrices(parkToShip, inverse.copy(park).invert())
+      guide.multiplyMatrices(inverse.copy(ship).invert(), anchor)
+    }
+  }
+  return { ship, park, guide, update }
 }
 
 export function trackFrame(group: T.Group, x: number, curved: boolean) {
@@ -37,13 +73,14 @@ export function guideway(root: T.Group, m: Palette, leg: Leg) {
   const skids = new Batch(m.bar, m.dark)
   const concrete = new Batch(m.bar, m.stone)
   for (let i = -45; i <= 45; i++) {
-    const d = i * 28
+    const span = ring ? bayLength : 28
+    const d = i * span
     const angle = ring ? d / railRadius : 0
     const x = ring ? railRadius * Math.sin(angle) : d,
       y = railRadius * (1 - Math.cos(angle))
     // Stagger the piers by half a bay to clear the elevator sightline.
     const below = height * 0.5 + 1.69
-    const pierAngle = ring ? (d + 14) / railRadius : 0
+    const pierAngle = ring ? (d + span / 2) / railRadius : 0
     const px = ring ? railRadius * Math.sin(pierAngle) : d + 14
     const py = ring ? railRadius * (1 - Math.cos(pierAngle)) : 0
     concrete.add(
@@ -107,7 +144,7 @@ export function guideway(root: T.Group, m: Palette, leg: Leg) {
   concrete.build(parent)
   structure.build(parent, false)
   // Repeating tie sections advance in the opposite direction to the car.
-  return (distance: number) => trackFrame(parent, distance % 28, ring)
+  return (distance: number) => trackFrame(parent, distance % (ring ? bayLength : 28), ring)
 }
 
 export function distantStation(parent: T.Group, m: Palette, height: number) {

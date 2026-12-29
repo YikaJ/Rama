@@ -1,13 +1,4 @@
-import {
-  axialLines,
-  atArc,
-  circumference,
-  districts,
-  interchanges,
-  lakeLiftX,
-  radius,
-  rings,
-} from '../plan.ts'
+import { axialLines, atArc, districts, interchanges, lakeLiftX, radius, rings } from '../plan.ts'
 
 export type Stop = {
   id: string
@@ -25,6 +16,19 @@ export const ringHeight = 34,
   axialHeight = 59
 export const railRadius = radius - ringHeight
 export const turnRadius = railRadius / radius
+// Both landing centres lie on the same level park deck (a chord).
+// Stations are surveyed on that deck; timetables measure the longer arc.
+export const parkHalfAngle = Math.asin(lakeLiftX / (2 * railRadius))
+export const parkArc = 2 * railRadius * parkHalfAngle
+export const ringLength = 2 * Math.PI * railRadius
+export const bayCount = Math.round(ringLength / 28)
+export const bayLength = ringLength / bayCount
+
+// Project the tangent origin onto the park's X axis. This coordinate stays
+// bounded and continuous at the border of the unrolled planning sheet.
+export function deckX(distance: number) {
+  return lakeLiftX / 2 + railRadius * Math.sin(distance / railRadius - parkHalfAngle)
+}
 
 // Columns and rows use the actual junctions in plan.ts. Each name pairs
 // with one interchange, even if several stations serve the same district.
@@ -67,7 +71,7 @@ export const parkStops: Stop[] = [
     id: 'lake',
     name: '调蓄湖',
     en: 'Reservoir',
-    s: lakeLiftX / turnRadius,
+    s: parkArc / turnRadius,
     a: rings[3],
     ring: 3,
     axial: -1,
@@ -151,7 +155,6 @@ export function labelOf(line: Line) {
 export function directionOf(leg: Leg) {
   return leg.line.ring ? (leg.dir === 1 ? '顺环' : '逆环') : leg.dir === 1 ? '往舰尾' : '往舰首'
 }
-export const ringLength = circumference * turnRadius
 export function nearestService(place: { s: number; a: number } | undefined, view: string) {
   if (!place) {
     const index = view === 'office' || view === 'tower' ? 0 : view === 'lake' || view === 'rose' ? 2 : 1

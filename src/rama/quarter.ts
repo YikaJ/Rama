@@ -1,7 +1,29 @@
 import * as T from 'three'
 import { Batch, flat, group } from './kit'
-import { random } from './plan'
+import { platformZ, random } from './plan'
 import { grainMap } from '../opening/fabric'
+import { districtBed } from './grade'
+
+// Bake the slope into the instance transforms once. This keeps the floors,
+// façades, gardens and shadow casters in the same frame as the road.
+export function gradeDistrict(district: T.Group) {
+  const m = new T.Matrix4(),
+    tangent = new T.Matrix4()
+  district.traverse((piece) => {
+    if (!(piece instanceof T.InstancedMesh)) return
+    for (let i = 0; i < piece.count; i++) {
+      piece.getMatrixAt(i, m)
+      const x = m.elements[12],
+        y = districtBed(x)
+      if (!y) continue
+      const slope = Math.atan(districtBed(x + 0.5) - districtBed(x - 0.5))
+      tangent.makeRotationZ(slope).setPosition(x * (1 - Math.cos(slope)), y - x * Math.sin(slope), 0)
+      piece.setMatrixAt(i, m.premultiply(tangent))
+    }
+    piece.instanceMatrix.needsUpdate = true
+    piece.boundingSphere = null
+  })
+}
 
 // A module has real roof depth and a much cheaper repeated bay than the
 // two council towers. Material coordinates are metres, not a stretched UV.
@@ -60,7 +82,7 @@ export function streetGlass() {
 const stone = [0xced1c3, 0x8e9ba0, 0xded7c2, 0xa8bab6, 0xb5ab96, 0x86929a]
 const trim = [0xbfa179, 0xe5e7dc, 0x819398, 0xaaa695, 0xf3e8cf]
 
-export function neighbourhood(root: T.Group, foliage: T.Material) {
+export function neighbourhood(root: T.Group, foliage: T.Material, connected = false) {
   const district = group(root)
   const r = random(64604)
   const structures = new Batch(),
@@ -184,13 +206,15 @@ export function neighbourhood(root: T.Group, foliage: T.Material) {
         structures.add(x + j * 3.25, 0.067, 505, 5.21, 0.115, 547, 0x434f50)
       }
     }
-    if (i <= -5 || i >= 3) structures.add(0, 0.086, x, 1580, 0.103, 12, 0x4d585d)
+    if (i <= -5 || i >= 3)
+      for (let q = -780; q <= 780; q += 20) structures.add(q, 0.086, x, 20.02, 0.103, 12, 0x4d585d)
   }
   for (let i = -10; i < 10; i++)
     for (let j = -10; j < 10; j++) {
       const x = (i + 0.5) * pitch,
         z = (j + 0.5) * pitch
       if (z >= -310 && z < 230 && x >= -180 && x < 429) continue
+      if (Math.abs(z - platformZ) < (connected ? 164 : 39)) continue
       if (j === -4 || (z >= -312 && z <= -275 && Math.abs(x) < 418)) continue
       const hash = Math.floor(r() * 30)
       const density = Math.max(Math.abs(x), Math.abs(z))
@@ -228,5 +252,6 @@ export function neighbourhood(root: T.Group, foliage: T.Material) {
   }
   structures.buildTiles(district, 414)
   for (const b of [glazing, rounded, rims, trees, lamps]) b.build(district)
+  gradeDistrict(district)
   return district
 }

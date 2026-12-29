@@ -58,6 +58,10 @@ test('both accessible entrances are connected without walking through railings, 
     ['landing', 'park'],
     ['park', 'flowers'],
     ['park', 'rose'],
+    ['park', 'lawn'],
+    ['lawn', 'woodland'],
+    ['woodland', 'viaduct'],
+    ['viaduct', 'metro'],
   ]) {
     const [x, z] = walks[from],
       [a, b] = walks[to]

@@ -86,6 +86,11 @@ export function river(a: number, side: number) {
   )
 }
 export const fountainZ = -28
+export const waterX = 178
+export const quayOffset = 135,
+  quayWidth = 5.2,
+  quayTop = 0.0745
+export const quayEdge = waterX - quayOffset - quayWidth / 2
 export const sideWalk = 14.75
 export const mainView = { eye: [0, 1.74, 36.93], target: [0, 11.22, fountainZ], fov: 54 } as const
 export const memorialGrid = {

@@ -1,11 +1,22 @@
 // Metres in the park's tangent frame. Paths and the fountain plaza remain
 // on the structural deck; raised soil beds drain towards their edges.
-import { fountainZ, memorialGrid as grid } from './plan.ts'
+import { fountainZ, memorialGrid as grid, lakeLiftX, radius, quayEdge } from './plan.ts'
+import { parkHalfAngle, railRadius, ringHeight } from './rail/network.ts'
 
 const clamp = (v: number) => Math.max(0, Math.min(1, v))
 function smooth(a: number, b: number, v: number) {
   const t = clamp((v - a) / (b - a))
   return t * t * (3 - 2 * t)
+}
+
+// The level public deck carries the lake and two lift landings. Outside
+// its abutments the street foundations meet the actual cylindrical shell.
+const axisY = ringHeight + railRadius * Math.cos(parkHalfAngle)
+export function districtBed(x: number) {
+  const edge = Math.max(-46 - x, x - 310)
+  if (edge <= 0) return 0
+  const rise = axisY - Math.sqrt(radius ** 2 - (x - lakeLiftX / 2) ** 2)
+  return smooth(0, 115, edge) * rise
 }
 
 // Leave a level seat at each of the five grave columns and ten rows.
@@ -18,6 +29,16 @@ export function gradeAt(x: number, z: number) {
   const a = Math.abs(x)
   if (a >= 45.5 || z <= -112 || z >= 102) return 0
   if (a < 12) {
+    // The lawns beyond the formal garden rise between the paved walks.
+    // Taper the south end behind the last row of platform footings.
+    if (z < -42.55 || z > 69) {
+      const ends =
+        z < 0
+          ? smooth(-111, -96, z) * (1 - smooth(-50, -42.95, z))
+          : smooth(69, 79, z) * (1 - smooth(85, 101, z))
+      const roll = 0.34 + 0.17 * Math.cos(0.224 * z + 0.19 * x) + 0.08 * Math.sin(0.37 * z - 0.42 * x)
+      return roll * ends * smooth(z < 0 ? 2.92 : 0, 7.85, a) * (1 - smooth(8.1, 12, a))
+    }
     const end = smooth(-17, -5, z) * (1 - smooth(30, 39.1, z))
     // Four garden beds frame the circular walk. Leave the transverse
     // paths and the line from the approach to the basin unobstructed.
@@ -47,11 +68,12 @@ export function gradeAt(x: number, z: number) {
   }
   if (a < 17.4) return 0
   // Planted berms behind the side walks have gaps at all three crossings.
-  const boundary = smooth(17.4, 22, a) * (1 - smooth(39, 45.5, a))
+  const boundary = smooth(17.4, 22, a) * (1 - smooth(34, quayEdge - 0.83, x)) * (1 - smooth(39, 45.5, a))
   const path = smooth(2.4, 9.5, Math.abs(z - fountainZ)) * smooth(1.9, 9.8, Math.abs(Math.abs(z) - 41))
   const end = smooth(-112, -82, z) * (1 - smooth(78, 102, z))
   const crest =
     1.18 +
+    0.87 * smooth(19, 29, a) * (1 - smooth(32, 41, a)) +
     0.54 * Math.cos(x * 0.32 + z * 0.113) +
     0.35 * Math.sin(z * 0.22 - x * 0.28) +
     0.17 * Math.sin(z * 0.5 + x * 0.21)
@@ -107,6 +129,10 @@ export const northings = samples(
   -112,
 )
 
+// Instance roots and the control mesh must use the same triangle. Avoid
+// evaluating the full earthworks plan three times per blade cluster.
+const heights = northings.map((z) => eastings.map((x) => gradeAt(x, z)))
+
 // Ground cover must touch the actual triangulated surface, including on a
 // slope. This interpolates on the same diagonal used by PlaneGeometry.
 function interval(samples: number[], n: number) {
@@ -129,8 +155,10 @@ export function groundAt(x: number, z: number) {
     z1 = northings[j + 1]
   const a = (x - x0) / (x1 - x0),
     b = (z - z0) / (z1 - z0)
-  if (a + b <= 1) return (1 - a - b) * gradeAt(x0, z0) + a * gradeAt(x1, z0) + b * gradeAt(x0, z1)
-  return (a + b - 1) * gradeAt(x1, z1) + (1 - a) * gradeAt(x0, z1) + (1 - b) * gradeAt(x1, z0)
+  const row = heights[j],
+    next = heights[j + 1]
+  if (a + b <= 1) return (1 - a - b) * row[i] + a * row[i + 1] + b * next[i]
+  return (a + b - 1) * next[i + 1] + (1 - a) * next[i] + (1 - b) * row[i + 1]
 }
 
 export const walkHalf = 1.18

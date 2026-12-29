@@ -1,7 +1,7 @@
 import type { CameraSpace } from '../boardingCamera'
 import { flowerPath } from './flowerPlan.ts'
 import { parkBounds, lawnClear, islandPath } from './grounds.ts'
-import { fountainZ, lakeLiftX, liftZ, sideWalk } from './plan.ts'
+import { fountainZ, lakeLiftX, liftZ, sideWalk, quayEdge, quayWidth, quayTop } from './plan.ts'
 import { groundAt, pathHeight, walkBack, walkFront, walkHalf } from './grade.ts'
 import {
   clockRadius,
@@ -20,6 +20,7 @@ export function stairAt(x: number, z = hallZ) {
 }
 const doorX = hallX - gateZ
 export function floorAt(x: number, z: number) {
+  if (x >= quayEdge && x < quayEdge + quayWidth) return quayTop
   if (z >= liftZ - 5.25 && z <= liftZ + 2) {
     if (Math.abs(x) < 3.05) return 0.074
     if (Math.abs(x - lakeLiftX) < 3.05) return 0.035
@@ -60,6 +61,9 @@ export const walks: Record<string, [number, number, number, number]> = {
   flowers: [flowerPath(28), 28, -0.034, -0.255],
   plaza: [-10.93, -25.99, -1.382, -0.18],
   lake: [76, hallZ, -Math.PI / 2, 0.0],
+  lawn: [7.6, -71.5, -0.073, 0.48],
+  woodland: [-39.05, 23, 0.17, 0.39],
+  viaduct: [9.45, 65, -0.16, 0.57],
 }
 const radius = 0.374
 const hallSolids = hallBlocks.filter(
