@@ -6,6 +6,18 @@
 
 执行 `npm ci`、`npm run dev -- --port 5186`，使用支持 WebGL 2 的桌面浏览器。执行 `npm run build` 检查 TypeScript 并输出静态站点到 dist。静态部署时将 `/opening` 与 `/preview/*` 回退到 index.html。
 
+## Codex Cloud
+
+仓库目录名为 `Rama`。安装脚本从工作区或仓库根目录运行。
+
+```sh
+set -e
+if [ -f Rama/scripts/cloud-install.sh ]; then cd Rama; fi
+bash scripts/cloud-install.sh
+```
+
+在仓库根目录运行 `npm run dev -- --port 3000 --strictPort`，用同一环境里的浏览器访问[公园漫游](http://127.0.0.1:3000/rama?view=walk&start=park)。若 3000 已被其他项目占用，可另选端口。启动后检查 `/rama/park.rgi`、`/rama/hall.rgi`、`/characters/mannequin.glb` 都返回非空文件。可通过 `npm test` 运行自动化测试。默认只监听本机，运行时无需访问外部服务。
+
 ## 罗摩号 · 第三人称漫游
 
 [中央公园](http://127.0.0.1:5186/rama?view=walk&start=park) · [全景运镜](http://127.0.0.1:5186/rama?view=walk&start=park&reveal=1) · [唤醒厅](http://127.0.0.1:5186/rama?view=walk)
