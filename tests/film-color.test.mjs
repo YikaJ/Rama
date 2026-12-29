@@ -36,7 +36,9 @@ test('colour runs once at display time across film, recorder and station, never 
   let target
   const renderer = {
     extensions: { has: () => true },
-    setSize() {},
+    setSize(width, height) {
+      this.resolution = [width, height]
+    },
     setRenderTarget(next) {
       target = next
     },
@@ -55,6 +57,9 @@ test('colour runs once at display time across film, recorder and station, never 
     passes.length = 0
   }
   const pipeline = film(renderer)
+  pipeline.resize(1809, 1017, 0.625)
+  assert.deepEqual(renderer.resolution, [1809, 1017])
+  assert.deepEqual([pipeline.width, pipeline.height], [1131, 636])
   pipeline.resize(1280, 720)
   pipeline.lens.daylight = 1
   pipeline.draw(scene, camera, 0)

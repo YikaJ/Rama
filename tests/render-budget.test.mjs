@@ -97,3 +97,19 @@ test('GPU queries are bounded, non-blocking and discard disjoint timings', () =>
   unsupported.end()
   assert.equal(unsupported.read(), undefined)
 })
+
+test('60 Hz callback jitter must not step the story down to 62.5 percent', () => {
+  const b = new RenderBudget()
+  for (let i = 0; i < 1200; i++) {
+    const ms = 1000 / 60 + [0.92, -0.39, -0.53, 0][i % 4]
+    b.add(ms, undefined, true)
+  }
+  assert.equal(b.scale, 1)
+  for (let i = 0; i < 210; i++) b.add(22, 2.7, true)
+  assert.equal(b.scale, 1)
+  for (let i = 0; i < 160; i++) b.add(23, 19, true)
+  assert.ok(b.scale < 1)
+  for (let i = 0; i < 1800; i++)
+    b.add(1000 / 60 + (i % 2 ? -0.93 : 0.93), 3, true)
+  assert.equal(b.scale, 1)
+})

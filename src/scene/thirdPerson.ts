@@ -12,6 +12,9 @@ type Route = {
   pace: (fast: boolean) => number
   floor: (p: Vector3) => number
   steer?: (vx: number, vz: number, yaw: number) => number
+  // A short assisted walk (e.g. through a train threshold) uses the same
+  // collision, pace and gait as direct movement. Manual input takes priority.
+  waypoint?: () => { x: number; z: number } | undefined
   advance: (vx: number, vz: number, distance: number) => void
   action: (code: 'KeyQ' | 'KeyE') => void
   escape: () => boolean
@@ -267,24 +270,31 @@ export function thirdPerson(
       if (!steering) moveYaw = aim
       previous = command
     }
-    const norm = Math.hypot(side, forward),
-      x = p.x,
+    const x = p.x,
       z = p.z
+    const goal = !cinema && !side && !forward ? route.waypoint?.() : undefined
+    const norm = goal
+      ? Math.hypot(goal.x - x, goal.z - z)
+      : Math.hypot(side, forward)
     const fast = usingStick
       ? stick.fast
       : keys.has('ShiftLeft') || keys.has('ShiftRight')
-    const step = norm && !cinema ? route.pace(fast) : 0
+    const step = norm && !cinema ? route.pace(fast && !goal) : 0
     speed = damp(speed, step, norm ? 14 : 25, dt)
     if (norm && !cinema) {
       const sin = Math.sin(moveYaw),
         cos = Math.cos(moveYaw)
-      const vx = (side * cos - forward * sin) / norm,
-        vz = (-side * sin - forward * cos) / norm
+      const vx = (goal ? goal.x - x : side * cos - forward * sin) / norm,
+        vz = (goal ? goal.z - z : -side * sin - forward * cos) / norm
       // Automatic framing never steers a held input. Only pace and actual
       // contact with the world may reduce ground speed during a turn.
       if (!manual && !drag && !steering && route.steer)
         aim = route.steer(vx, vz, aim)
-      route.advance(vx, vz, dt * Math.min(speed, step))
+      route.advance(
+        vx,
+        vz,
+        Math.min(goal ? norm : Infinity, dt * Math.min(speed, step)),
+      )
       const heading =
         Math.hypot(p.x - x, p.z - z) > 0.0001
           ? Math.atan2(x - p.x, z - p.z)

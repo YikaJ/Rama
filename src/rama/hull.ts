@@ -14,6 +14,8 @@ import {
 } from './plan'
 import { Batch, canvas, flat, group, mesh, texture } from './kit'
 import { ground, type Atlas } from './atlas'
+import { axialHeight, ringHeight, parkStops, type Line } from './rail/network'
+import { districtTransit } from './rail/traffic'
 
 // Tangent × axial-directed-toward-bow yields the inward normal.
 // A small offset below the park leaves room for a separate metre-scale pass.
@@ -230,7 +232,7 @@ function spine(parent: T.Group) {
   halo.forceSinglePass = true
 }
 
-function neighbourhood(parent: T.Group, atlas: Atlas) {
+function neighbourhood(parent: T.Group, atlas: Atlas, activeLine?: Line) {
   const facades = new T.MeshLambertMaterial()
   facades.onBeforeCompile = (shader) => {
     shader.vertexShader =
@@ -355,29 +357,48 @@ function neighbourhood(parent: T.Group, atlas: Atlas) {
     detail.visible = center.lengthSq() < 8300 ** 2
     detail.userData.zone = center
   }
+  const along = activeLine && !activeLine.ring ? axialLines[activeLine.number - 1] : undefined
+  const around = activeLine?.ring ? rings[activeLine.number - 1] : undefined
   for (const s of axialLines) {
-    put(transit, s, 0, 31, 60, 47, L, 0x56616a)
-    put(lamps, s, 0, 56, 13, 4, L, 0xf2cb8b)
+    if (s === along) continue
+    put(transit, s, 0, axialHeight - 2.3, 11.2, 2, L, 0x536b78)
+    for (const side of [-1, 1])
+      put(lamps, s + side * 4.72, 0, axialHeight - 0.69, 1.22, 0.81, L, 0xffcc7b)
+    for (let z = -29943; z < 30000; z += 118)
+      if (!rings.some((a) => Math.abs(a - z) < 22)) put(transit, s, z, 26.3, 4.6, 61, 5.4, 0xa6acac)
   }
   for (const a of rings) {
-    const segments = 144
+    if (a === around) continue
+    const segments = 320
     for (let i = 0; i < segments; i++) {
       const s = ((i + 0.5) * C) / segments
-      put(transit, s, a, 14, C / segments + 1, 37, 64, 0x78858a)
-      put(lamps, s, a, 36, C / segments + 1, 4, 12, 0xc0e2ed)
+      put(transit, s, a, ringHeight - 2.57, C / segments, 2.01, 11.2, 0x596872)
+      for (const side of [-1, 1])
+        put(lamps, s, a + side * 4.72, ringHeight - 0.7, C / segments, 0.79, 1.22, 0xccf1f9)
+      put(transit, s, a, 14, 5.4, 35, 4.6, 0xb6b6af)
     }
   }
-  for (const { s, a } of interchanges) {
-    put(transit, s, a, 39, 350, 100, 300, 0x304351)
-    put(transit, s, a, 100, 264, 39, 212, 0xadb3ad)
-    put(lamps, s, a, 84, 360, 15, 310, 0xffd88f)
+  for (const { s, a } of [...interchanges, ...parkStops]) {
+    if (s === along || a === around) continue
+    const hub = axialLines.includes(s)
+    put(transit, s, a, 14, 49, 34, 36, 0x304351)
+    put(transit, s, a, ringHeight - 0.7, 94, 1.48, 28, 0xa3abab)
+    put(transit, s, a, ringHeight + 5.1, 92, 0.76, 27, 0xe6e5da)
+    for (const side of [-1, 1]) put(lamps, s, a + side * 13, ringHeight + 4.67, 91, 0.55, 1.8, 0xffe8aa)
+    if (hub) {
+      put(transit, s, a, 47, 29, 20, 29, 0x415766)
+      put(transit, s, a, axialHeight - 1, 30, 2.1, 94, 0xbdc4c0)
+      put(transit, s, a, axialHeight + 5.1, 28, 1.5, 92, 0xe6ece7)
+      for (const side of [-1, 1])
+        put(lamps, s + side * 13, a, axialHeight + 4.57, 1.8, 0.74, 91, 0xffd88f)
+    }
   }
   city.build(parent)
   transit.build(parent)
   lamps.build(parent)
 }
 
-export function cylinder(atlas: Atlas) {
+export function cylinder(atlas: Atlas, activeLine?: Line) {
   const world = new T.Scene(),
     root = group(world)
   world.background = new T.Color(0x8ba5b4)
@@ -390,7 +411,9 @@ export function cylinder(atlas: Atlas) {
   end(root, 1, disk)
   end(root, -1, disk)
   spine(root)
-  neighbourhood(root, atlas)
+  neighbourhood(root, atlas, activeLine)
   cloudBelts(root)
-  return world
+  const transit = districtTransit(root, activeLine)
+  transit(0)
+  return Object.assign(world, { transit })
 }

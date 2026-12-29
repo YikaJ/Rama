@@ -43,6 +43,7 @@ export function floorAt(x: number, z: number) {
   return groundAt(x, z)
 }
 export const walks: Record<string, [number, number, number, number]> = {
+  metro: [0, 42.26, 0, -0.22],
   hall: [175.64, hallZ - 0.16, -1.31, -0.035],
   back: [hallX + 5.54, hallZ - 2.06, 2.11, -0.068],
   desk: [hallX - 2.85, hallZ + 4.36, 1.61, 0.141],

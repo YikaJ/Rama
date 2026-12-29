@@ -1,3 +1,5 @@
+import { leafCards } from './plantAsset'
+import { parkStation } from './rail/access'
 import { forestFloor } from './forestFloor'
 import { swifts } from './swifts'
 import { bridges } from './bridge'
@@ -14,8 +16,7 @@ import { grove } from './grove'
 import * as T from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { canvas, texture, Batch, group, mesh, stone, flat, ring } from './kit'
-import { random, tau, fountainZ, cells } from './plan'
-import { groundAt } from './grade'
+import { random, fountainZ, cells } from './plan'
 import { turf, promenade, meadow, islandGeometry, parkMaps } from './ground'
 import { siteLight } from '../lighting/exterior'
 import type { Uniforms } from '../lighting/surfaces'
@@ -27,42 +28,6 @@ import { finish, remembrance, softContacts, parkServices, basinRim } from './lan
 
 const waterX = 178
 const sides = [-1, 1]
-// Garden terraces and street medians occupy a few pixels in the distance.
-// Reuse a projection of the actual crown there, including the skylight at
-// each spray. Keep foreground trees fully three-dimensional.
-function leaves() {
-  const c = canvas(256, 256),
-    r = random(280)
-  const { position, uv } = parkMaps().plants.leaves0.attributes
-  for (let i = 0; i < position.count; i += 2) {
-    const u = 135 + 189 * position.getX(i),
-      v = 7 + 266 * (1 - position.getY(i))
-    const brightness = Math.round(73 + 107 * Math.sqrt(uv.getX(i)) + 57 * r() + 30 * position.getZ(i))
-    c.beginPath()
-    c.ellipse(u, v, 1.51 + r() * 2.27, 0.85 + r() * 1.47, r() * Math.PI, 0, tau)
-    c.fillStyle = 'rgb(' + brightness + ',' + brightness + ',' + brightness + ')'
-    c.fill()
-  }
-  const map = texture(c)
-  map.anisotropy = 1
-  const mat = new T.MeshLambertMaterial({ map, side: T.DoubleSide, alphaTest: 0.38 })
-  mat.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader
-      .replace(
-        '#include <normal_fragment_begin>',
-        `
-      #include <normal_fragment_begin>
-      normal=normalize(normal*.27+mat3(viewMatrix)*vec3(.0,.72,.0));
-    `,
-      )
-      .replace(
-        '#include <opaque_fragment>',
-        'outgoingLight+=diffuseColor.rgb*.5;\n#include <opaque_fragment>',
-      )
-  }
-  return mat
-}
-
 function orchards(root: T.Group, shadeTree: ReturnType<typeof turf>['shadeTree'], quality: Quality) {
   const { trees } = grove()
   const contacts = softContacts()
@@ -278,13 +243,14 @@ export function garden(renderer: T.WebGLRenderer, city: T.Scene, quality: Qualit
   scene.add(ambient, sun, sun.target)
   const { grass, shadeTree } = turf(root)
   promenade(root)
+  parkStation(root)
   const inlays = new Batch(undefined, finish('metal'))
   for (const side of sides) {
     for (let i = 0; i < 32; i++)
       inlays.add(118 + i * 1.575, 0.079, -28 + side * 2.06, 1.564, 0.037, 0.083, 0xb39567)
   }
   inlays.build(root, true)
-  const foliage = leaves()
+  const foliage = leafCards(parkMaps().plants.leaves0)
   const buildings = group(root)
   const lifts = architecture(buildings, grass, sky.texture, foliage)
   neighbourhood(buildings, foliage)
@@ -317,6 +283,7 @@ export function garden(renderer: T.WebGLRenderer, city: T.Scene, quality: Qualit
     gi = true,
     beam?: Uniforms,
     waterPressure = 1,
+    renderHeight = renderer.domElement.height,
   ) {
     const lightMap = parkMaps().light
     if (!illuminate && lightMap) illuminate = siteLight(root, lightMap, shade, beam)
@@ -379,13 +346,13 @@ export function garden(renderer: T.WebGLRenderer, city: T.Scene, quality: Qualit
     ambient.intensity = morning ? 0.63 + 0.53 * light : 1.18
     foreground.visible = camera.position.x < 70
     lifts(t)
-    wind(t, camera, renderer.domElement.height, renderer.shadowMap.needsUpdate)
-    shadeBeds(t, camera, renderer.domElement.height * camera.projectionMatrix.elements[5] * 0.5)
+    wind(t, camera, renderHeight, renderer.shadowMap.needsUpdate)
+    shadeBeds(t, camera, renderHeight * camera.projectionMatrix.elements[5] * 0.5)
     flock(t)
     train(t)
     jets(
       t,
-      renderer.domElement.height,
+      renderHeight,
       beat === 'briefing' ? T.MathUtils.smoothstep(phase, 0.05, 0.6) : waterPressure,
       camera,
     )

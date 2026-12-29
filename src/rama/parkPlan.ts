@@ -1,5 +1,6 @@
 import type { Layout, Solid, Vec } from '../lighting/layout.ts'
 import { grove } from './grove.ts'
+import { entrance } from './grounds.ts'
 import { groundAt } from './grade.ts'
 import { fountainZ, memorials, sideWalk, memorialGrid } from './plan.ts'
 
@@ -13,6 +14,11 @@ export function parkPlan(): Layout {
   const add = (p: Vec, size: Vec, diffuse: Vec, faces = '') =>
     solids.push({ p, size, diffuse, faces, radiance: [0, 0, 0] })
   add([0, -0.25, 0], [92, 0.5, 112], lawn, 'Y')
+  add(
+    [entrance.x, entrance.h / 2, entrance.z],
+    [entrance.w, entrance.h, entrance.d],
+    [0.185, 0.232, 0.221],
+  )
   add([159, -0.25, fountainZ], [84, 0.5, 64], lawn, 'Y')
   add([80, -1, fountainZ], [68, 0.6, 180], [0.044, 0.132, 0.128])
   add([81.57, -0.22, fountainZ], [71, 0.38, 4.2], paving)

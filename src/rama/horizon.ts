@@ -28,6 +28,7 @@ export function horizon(
       farFrame: { value: target.texture },
       toFrame: { value: clip },
       directView: { value: false },
+      elevated: { value: false },
     },
     vertexShader: `varying vec3 ray; varying vec3 anchor; uniform mat4 toFrame;
       void main(){
@@ -40,6 +41,7 @@ export function horizon(
     fragmentShader: `uniform samplerCube cylinderSky;
       uniform sampler2D farFrame;
       uniform bool directView;
+      uniform bool elevated;
       varying vec3 ray;
       varying vec3 anchor;
       void main(){
@@ -49,6 +51,7 @@ export function horizon(
         // traverse the entire layer. Falloff keeps the opposite shore visible.
         float altitude=max(0.,cameraPosition.y);
         float depth=.078+.77*exp(-max(0.,d.y)*9.34)*exp(-altitude*.0093);
+        if(elevated)depth*=.36+.64*smoothstep(.0,.26,d.y);
         district=mix(vec3(luminance(district)),district,.818);
         float light=max(0.,dot(d,normalize(vec3(-.326,.517,-1.))));
         vec3 air=mix(vec3(.288,.437,.547),vec3(.72,.694,.596),pow(light,11.));
@@ -67,6 +70,7 @@ export function horizon(
   // covered sky fragments inside the hall.
   shell.renderOrder = 2
   let direct: T.Camera | undefined
+  const basis = new T.Quaternion()
   shell.onBeforeRender = (_r, _world, camera) => {
     material.uniforms.directView.value = camera === direct
     material.uniformsNeedUpdate = true
@@ -87,13 +91,21 @@ export function horizon(
       }
     return true
   }
-  return (camera: T.PerspectiveCamera) => {
+  const lastFrame = new T.Matrix4()
+  return (camera: T.PerspectiveCamera, frame?: T.Matrix4) => {
+    material.uniforms.elevated.value = !!frame
     shell.position.copy(camera.position)
     camera.updateMatrixWorld()
     const aspect = camera.aspect
     const w = Math.round(Math.min(cap, Math.max(320, renderer.domElement.width) * 1.16))
     const height = Math.round(w / aspect)
-    if (w === target.width && height === target.height && covered(camera)) {
+    if (
+      w === target.width &&
+      height === target.height &&
+      (frame
+        ? lastFrame.equals(frame) && camera.matrixWorld.equals(corners) && camera.fov === far.fov
+        : covered(camera))
+    ) {
       direct = camera
       return
     }
@@ -101,12 +113,19 @@ export function horizon(
     target.setSize(w, height)
     far.position.copy(camera.position)
     far.quaternion.copy(camera.quaternion)
+    if (frame) {
+      lastFrame.copy(frame)
+      corners.copy(camera.matrixWorld)
+      far.position.applyMatrix4(frame)
+      far.quaternion.premultiply(basis.setFromRotationMatrix(frame))
+    }
     far.fov = camera.fov
     far.aspect = aspect
     far.zoom = camera.zoom * 0.88
     far.updateProjectionMatrix()
     far.updateMatrixWorld()
     clip.multiplyMatrices(far.projectionMatrix, far.matrixWorldInverse)
+    if (frame) clip.multiply(frame)
     const current = renderer.getRenderTarget()
     const redrawShadow = renderer.shadowMap.needsUpdate
     try {

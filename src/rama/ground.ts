@@ -1,3 +1,4 @@
+import { plantsForScene } from './plantAsset'
 import { understory } from './understory'
 import { windGLSL } from './wind'
 import * as T from 'three'
@@ -82,16 +83,8 @@ function loadMaps() {
     ashNormal = read('park/trunk_nor_gl', '#8080ff')
   const plants: Record<string, T.BufferGeometry> = {}
   requests.push(
-    Promise.all([
-      import('three/addons/loaders/GLTFLoader.js'),
-      import('three/addons/libs/meshopt_decoder.module.js'),
-    ]).then(async ([{ GLTFLoader }, { MeshoptDecoder }]) => {
-      const gltf = await new GLTFLoader()
-        .setMeshoptDecoder(MeshoptDecoder)
-        .loadAsync(asset('/rama/park/grove.glb'))
-      gltf.scene.traverse((o) => {
-        if (o instanceof T.Mesh || o instanceof T.Points) plants[o.name] = o.geometry
-      })
+    plantsForScene().then((source) => {
+      Object.assign(plants, source)
     }),
   )
   let light: Bake | undefined

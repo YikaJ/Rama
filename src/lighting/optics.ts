@@ -104,9 +104,9 @@ void main(){
  vec2 q=v-.5,r=q*2.;
  float d=dot(r,r);
  // Map onto a wide-angle action lens with a slightly cropped sensor.
- vec2 uv=.5+q*(1.+lens*(.106*d-.195));
+ vec2 uv=.5+q*(1.+lens*(.055*d-.109));
  float z0=texture2D(z,uv).r;
- vec3 scene=texture2D(src,uv).rgb;
+ vec3 scene=textureLod(src,uv,0.).rgb;
  vec3 col=scene;
  float l=luminance(scene);
  vec2 px=texel*.79;
@@ -116,19 +116,20 @@ void main(){
  vec3 right=texture2D(src,uv+vec2(px.x,.0)).rgb;
  float ax=abs(luminance(left-right)),ay=abs(luminance(top-bottom));
  vec3 blend=mix((left+right)*.5,(top+bottom)*.5,(ax+.0001)/(ax+ay+.0002));
- col=mix(col,blend,smoothstep(.043,.83,(ax+ay)/(.056+l))*.48);
- col+=clamp(scene-(top+bottom+left+right)*.25,vec3(-.047),vec3(.047))*.118;
- vec2 shift=texel*r*d*lens*.74;
+ float edge=smoothstep(.049,.83,(ax+ay)/(.056+l));
+ col=mix(col,blend,edge*.31);
+ col+=clamp(scene-(top+bottom+left+right)*.25,-.22*scene,min(.37*scene,vec3(.081)))*(.42-.29*edge);
+ vec2 shift=texel*r*d*lens*.24;
  col.r=mix(col.r,texture2D(src,uv+shift).r,.61*lens);
  col.b=mix(col.b,texture2D(src,uv-shift).b,.61*lens);
  vec3 pos=unproject(uv,z0);
  vec4 prev=oldProjection*vec4(pos,1.);
- vec2 drift=(prev.xy/prev.w*.5+.5-uv)*.27*lens;
+ vec2 drift=(prev.xy/prev.w*.5+.5-uv)*.12*lens;
  float speed=length(drift/texel);
  if(speed>.82&&first<.5){
-    drift*=min(1.,7.5/speed);
+    drift*=min(1.,2.2/speed);
     vec3 motion=col*.4+texture2D(src,uv+drift*.29).rgb*.26+texture2D(src,uv+drift*.66).rgb*.2+texture2D(src,uv+drift).rgb*.14;
-    col=mix(col,motion,smoothstep(.82,2.15,speed));
+    col=mix(col,motion,.43*smoothstep(.82,2.15,speed));
  }
  float dist=range(uv);
  if(dist<46.){

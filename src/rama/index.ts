@@ -5,11 +5,12 @@ import { pageURL, linkTo, replacePage } from '../scene/paths'
 import { paintAtlas } from './atlas'
 import { cylinder } from './hull'
 import { dimensions, readQuality } from '../quality'
-import { RenderBudget } from '../renderBudget'
+import { GpuTimer, RenderBudget } from '../renderBudget'
 import { film } from '../opening/film'
 import { parkMaps } from './ground'
 import { garden, islandSection } from './garden'
 import { districts, mapUV, point, radius, mainView } from './plan'
+import { linkFor, nearestService } from './rail/network'
 import type { V } from '../models/parts'
 import '../story/story.css'
 import './rama.css'
@@ -27,6 +28,7 @@ const views: Record<string, View> = {
 }
 const $ = (id: string) => document.getElementById(id)!
 export async function startRama() {
+  if (pageURL().searchParams.get('view') === 'rail') return (await import('./rail')).urbanRail()
   if (pageURL().searchParams.get('view') === 'walk') return (await import('./record')).recording()
   document.title = '罗摩号 · 生活筒 ｜ 星际谜案'
   document.body.insertAdjacentHTML(
@@ -38,6 +40,7 @@ export async function startRama() {
       <div id="navRama">
         <a id="lift" hidden href="${linkTo('/rama?view=walk&start=park&reveal=1')}">仰望生活筒 <kbd>T</kbd></a>
         <a id="visit" href="${linkTo('/rama?view=walk')}">第三人称漫游 ↗</a>
+        <a id="metro" href="${linkTo('/rama?view=rail')}">城内轨道</a>
         <a href="${linkTo('/story')}">进入剧情 ↗</a>
         <button id="chart">全城展开图 <kbd>M</kbd></button>
       </div>
@@ -93,6 +96,7 @@ export async function startRama() {
     basis = new T.Quaternion(),
     dir = new T.Vector3()
   const budget = new RenderBudget()
+  const gpu = new GpuTimer(renderer.getContext() as WebGL2RenderingContext)
   let dirty = true,
     last = 0,
     time = 0,
@@ -100,7 +104,7 @@ export async function startRama() {
     frames = 0
   function resize() {
     const [w, h] = dimensions(innerWidth, innerHeight, devicePixelRatio, quality)
-    post.resize(Math.round(w * budget.scale), Math.round(h * budget.scale))
+    post.resize(w, h, budget.scale)
     camera.aspect = innerWidth / innerHeight
     dirty = true
     if (!map.hidden) arrange()
@@ -159,6 +163,7 @@ export async function startRama() {
           : obj.userData.zone.lengthSq() < 8300 ** 2
     })
     active = key
+    ;($('metro') as HTMLAnchorElement).href = linkTo(linkFor(nearestService(district, key)))
     $('lift').hidden = active !== 'park'
     const start =
       (
@@ -351,10 +356,15 @@ export async function startRama() {
       needsTurn() ||
       document.hidden ||
       !map.hidden ||
-      (!dirty && active === 'city' && $('meter').hidden)
+      (!dirty &&
+        active === 'city' &&
+        $('meter').hidden &&
+        radius - Math.hypot(camera.position.x, radius - camera.position.y) > 4600)
     )
       return
-    if (active !== 'city' && budget.add(elapsed, undefined, true)) resize()
+    const sample = gpu.read()
+    if (active !== 'city' && budget.add(elapsed, sample?.ms, true)) resize()
+    gpu.begin(active)
     if (dirty) {
       camera.lookAt(dir.setFromSpherical(angles).applyQuaternion(basis).add(camera.position))
       camera.updateProjectionMatrix()
@@ -364,18 +374,24 @@ export async function startRama() {
     time += Math.min(0.1, elapsed / 1000)
     renderer.toneMapping = active === 'city' ? T.NoToneMapping : T.ACESFilmicToneMapping
     const scene = active === 'city' ? city : active === 'section' ? section?.scene : park?.scene
-    if (!scene) return
-    if (active === 'city') post.lens.daylight = 0
-    else if (active === 'section' && section) {
+    if (!scene) {
+      gpu.end()
+      return
+    }
+    if (active === 'city') {
+      city.transit(time)
+      post.lens.daylight = 0
+    } else if (active === 'section' && section) {
       section.jets(time, surface.height)
       post.lens.daylight = 0
     } else if (park) {
-      park.update(time, camera)
+      park.update(time, camera, '', 1, true, undefined, 1, post.height)
       post.lens.daylight = 1
     }
     post.lens.exposure = post.lens.daylight ? 0.9 : 1
     if (post.amount.value) post.draw(scene, camera, time)
     else renderer.render(scene, camera)
+    gpu.end()
     if (elapsed > 0 && elapsed < 500) {
       ms += elapsed
       frames++

@@ -4,6 +4,10 @@ import { grove, trunkWidth } from './grove.ts'
 import { fountainZ, memorialGrid, memorials } from './plan.ts'
 
 export const parkBounds = { west: -45.4, east: 45.14, north: -103, south: 78 }
+export const entrance = { x: 0, z: 47, w: 6.94, d: 3.91, h: 3.87 }
+export function atStation(x: number, z: number) {
+  return Math.abs(x - entrance.x) < 3.34 && z > 41.68 && z < entrance.z - 1.86
+}
 export const benches = [-1, 1].flatMap((side) =>
   Array.from({ length: 14 }, (_, i) => ({
     side,
@@ -28,6 +32,7 @@ function add(x: number, z: number, w: number, d: number, h: number) {
   const item = { x, z, w, d, top: groundAt(x, z) + h }
   garden.set(item, item)
 }
+add(entrance.x, entrance.z, entrance.w, entrance.d, entrance.h)
 for (const { x, z } of memorials)
   add(x, z, 2 * memorialGrid.halfWidth, 2 * memorialGrid.halfDepth, memorialGrid.height)
 for (const t of grove().trees) {

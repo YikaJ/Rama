@@ -16,6 +16,7 @@ import { parkMaps } from './ground'
 import { buildHall, hallAssets } from './hall'
 import { hallZ, hallX, gateZ } from './hall/plan'
 import { floorAt, walks, parkSpace, stairAt } from './walk'
+import { atStation } from './grounds'
 import { thirdPerson } from '../scene/thirdPerson'
 import { focusClock } from '../scene/focusClock'
 import { advance, walkSpeed, runSpeed } from '../models/ferry/layout'
@@ -46,7 +47,7 @@ export async function recording() {
  <canvas id="filmback" aria-label="罗摩号白模第三人称自由行走" tabindex="0"></canvas>
  <div id="walkHud">
    <div id="filmTag"><span></span> RAMA　/　03 <b id="filmWhere"></b></div>
-   <div id="filmBack"><button id="fieldGuide">位置与操作${touch ? '' : '　Esc'}</button><a href="${linkTo(here === 'park' || here === 'plaza' ? '/rama?view=park' : '/rama?view=rose')}">返回全景 ↗</a></div>
+   <div id="filmBack"><a id="toRail" href="${linkTo('/rama?view=rail')}">R04 城轨</a><button id="fieldGuide">位置与操作${touch ? '' : '　Esc'}</button><a href="${linkTo(here === 'park' || here === 'metro' || here === 'plaza' ? '/rama?view=park' : '/rama?view=rose')}">返回全景 ↗</a></div>
    <div id="walkControls">
      <button id="eyes" type="button"><kbd>V</kbd><span id="eyeName">近过肩</span></button>
      <button id="activateFocus" type="button" aria-pressed="false"><kbd>Q</kbd>聚焦</button>
@@ -125,7 +126,7 @@ export async function recording() {
     moving = 0
   function size() {
     const [w, h] = dimensions(innerWidth, innerHeight, devicePixelRatio, quality)
-    post.resize(Math.round(w * budget.scale), Math.round(h * budget.scale))
+    post.resize(w, h, budget.scale)
     camera.aspect = innerWidth / innerHeight
     camera.updateProjectionMatrix()
   }
@@ -295,6 +296,7 @@ export async function recording() {
   }
   function activate() {
     if (!muted) enableAudio()
+    if (atStation(pos.x, pos.z)) return $('toRail').click()
     if (check.prompt(pos)) return check.act(pos)
     if (atLawn()) return reveal()
     if (!atDoor()) return
@@ -436,11 +438,12 @@ export async function recording() {
     }
     look(camera, dt, watching)
     light(camera)
-    park.update(simulation, camera, '', 1, gi, hall.transport.u, check.pressure)
+    park.update(simulation, camera, '', 1, gi, hall.transport.u, check.pressure, post.height)
     door = hall.update(camera, simulation, dt, opening, flash && !watching, gi, reflections)
     const x = pos.x
-    const place =
-      x > 238
+    const place = atStation(pos.x, pos.z)
+      ? '城轨 A 口'
+      : x > 238
         ? '调蓄湖'
         : x > 116 && Math.hypot(x - 178, (pos.z - hallZ) / 0.52) > 53.5
           ? '环岛步道'
@@ -452,15 +455,22 @@ export async function recording() {
                 ? '调蓄湖'
                 : '中央公园'
     if ($('filmWhere').textContent !== place) $('filmWhere').textContent = place
+    const boardingPoint = pos.x > 45 ? 'lake' : 'park'
+    if ($('toRail').dataset.stop !== boardingPoint) {
+      $('toRail').dataset.stop = boardingPoint
+      ;($('toRail') as HTMLAnchorElement).href = linkTo('/rama?view=rail&stop=' + boardingPoint)
+    }
     if (hold > 0 && (hold -= dt) <= 0) $('notify').textContent = ''
     help.hidden = time > 7
-    const action = atLawn()
-      ? 'E　仰望生活筒'
-      : atDoor() && !(door > 0 && door < 1)
-        ? opening
-          ? 'E　关门'
-          : 'E　开门'
-        : check.prompt(pos)
+    const action = atStation(pos.x, pos.z)
+      ? 'E　进入中央公园站'
+      : atLawn()
+        ? 'E　仰望生活筒'
+        : atDoor() && !(door > 0 && door < 1)
+          ? opening
+            ? 'E　关门'
+            : 'E　开门'
+          : check.prompt(pos)
     near.hidden = watching || !action
     if (!near.hidden) {
       const label = touch ? action.replace(/^E　/, '') : action
@@ -507,9 +517,9 @@ export async function recording() {
         ' calls   ' +
         r.triangles.toLocaleString() +
         ' tris\n' +
-        surface.width +
+        post.width +
         ' × ' +
-        surface.height +
+        post.height +
         '    ' +
         hall.bake.samples +
         ' spp · ' +

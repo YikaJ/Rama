@@ -51,7 +51,9 @@ export class RenderBudget {
     }
     this.frames++
     this.elapsed += ms
-    if (ms > frameBudget * (strict ? 1.02 : 1.4)) this.slow++
+    // Adjacent callbacks can straddle vsync by a millisecond even at 60 Hz.
+    // Count an actual late frame, not the positive half of scheduler jitter.
+    if (ms > frameBudget * (strict ? 1.1 : 1.4)) this.slow++
     this.severe = ms > frameBudget * 1.8 ? this.severe + 1 : 0
     if (gpuMs !== undefined && gpuMs > 0) {
       this.gpu += gpuMs
@@ -63,8 +65,9 @@ export class RenderBudget {
     const late = this.slow / this.frames
     const gpu = this.gpuCount >= 3 ? this.gpu / this.gpuCount : undefined
     const overloaded =
-      (avg > frameBudget * (strict ? 1.015 : 1.14) ||
-        late > (strict ? 0.045 : 0.19) ||
+      (avg > frameBudget * (strict ? 1.025 : 1.14) ||
+        (late > (strict ? 0.045 : 0.19) &&
+          (gpu !== undefined || avg > frameBudget * 1.007)) ||
         panic) &&
       (gpu === undefined || gpu > frameBudget * 0.72)
     const headroom =

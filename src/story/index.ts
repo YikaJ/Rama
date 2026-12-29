@@ -12,7 +12,7 @@ import { linkTo, pageURL, replacePage } from '../scene/paths'
 import { loadSurfaces, vec } from '../opening/fabric'
 import { film, reflections } from '../opening/film'
 import { dimensions, readQuality, isQuality } from '../quality'
-import { RenderBudget } from '../renderBudget'
+import { GpuTimer, RenderBudget } from '../renderBudget'
 import { cylinder } from '../rama/hull'
 import { paintAtlas } from '../rama/atlas'
 import { garden } from '../rama/garden'
@@ -89,10 +89,12 @@ export async function playStory() {
   world.environment = reflections(renderer)
   world.environmentIntensity = 0.51
   const budget = new RenderBudget()
+  const gpu = new GpuTimer(renderer.getContext() as WebGL2RenderingContext)
+  let lastGpu=0
   let quality = readQuality()
   function resize() {
     const [w, h] = dimensions(innerWidth, innerHeight, devicePixelRatio, quality)
-    post.resize(Math.round(w * budget.scale), Math.round(h * budget.scale))
+    post.resize(w,h,budget.scale)
     camera.aspect = innerWidth / innerHeight
     camera.updateProjectionMatrix()
   }
@@ -396,6 +398,13 @@ export async function playStory() {
   }
   function setRoom(next: Room) {
     if (room === next) return
+    if (room && !params.has('review')) {
+      gpu.reset()
+      lastGpu=0
+      const reduced=budget.scale<1
+      budget.reset()
+      if(reduced)resize()
+    }
     sum = count = 0
     intervals.length = 0
     if (current) current.root.visible = false
@@ -722,7 +731,7 @@ export async function playStory() {
     post.lens.exposure = room === 'office' && angle !== 'express' ? 0.85 : 1
 
     post.lens.focus = subject[angle] ?? 3
-    post.lens.dof = subject[angle] ? 2.7 : 0
+    post.lens.dof = subject[angle] && game.dataset.mode!=='walk' ? 1.52 : 0
     renderer.info.reset()
     post.output()
     if (room === 'office' && park) {
@@ -761,8 +770,12 @@ export async function playStory() {
       el('meter').hidden
     )
       return
-    if (budget.add(ms, undefined, true)) resize()
+    const sample=gpu.read()
+    if(sample)lastGpu=sample.ms
+    if (budget.add(ms, sample?.ms, true)) resize()
+    gpu.begin(room??'story')
     tick(Math.min(0.08, ms / 1000))
+    gpu.end()
     sum += ms
     count++
     intervals.push(ms)
@@ -782,9 +795,9 @@ export async function playStory() {
         ' calls    ' +
         r.triangles.toLocaleString() +
         ' tris\n' +
-        canvas.width +
+        post.width +
         ' × ' +
-        canvas.height
+        post.height + '  ' + Math.round(100*budget.scale)+'%'+(lastGpu?'  GPU '+lastGpu.toFixed(1)+' ms':'')
       sum = count = 0
     }
   }

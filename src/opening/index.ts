@@ -107,7 +107,7 @@ function report() {
     time: clock.timecode,
     actions: clock.progress + clock.serviceStage,
     viewport: [ui.stage.clientWidth, ui.stage.clientHeight],
-    buffer: [ui.canvas.width, ui.canvas.height],
+    buffer: [post.width, post.height],
     quality,
     minScale: budget.minScale,
     changes: budget.changes,
@@ -137,7 +137,8 @@ function resize() {
   camera.aspect = css.width / css.height
   const width = Math.max(1, Math.round(w * budget.scale))
   const height = Math.max(1, Math.round(h * budget.scale))
-  if (ui.canvas.width !== width || ui.canvas.height !== height) post.resize(width, height)
+  if (ui.canvas.width !== w || ui.canvas.height !== h || post.width !== width || post.height !== height)
+    post.resize(w, h, budget.scale)
   camera.updateProjectionMatrix()
   needsSize = false
 }
@@ -149,8 +150,8 @@ function drawPose(clock: OpeningClock) {
   if (workers.stage.visible) {
     visibleHardware(camera)
     workers.hero.frameArms(camera)
-    workers.rope.resolve(camera, ui.canvas.height)
-    workers.line.resolve(camera, ui.canvas.height)
+    workers.rope.resolve(camera, post.height)
+    workers.line.resolve(camera, post.height)
   }
   const close = (t >= 11.17 && t < 17) || (t >= 20 && t < 22)
   cooling.visible = clock.shot !== 14 && !close
@@ -302,9 +303,9 @@ function advance(ms: number) {
       spike
         ? spike.area + '  ' + spike.atSeconds.toFixed(2) + ' s  提交 ' + spike.submitMs.toFixed(2) + ' ms'
         : '等待首帧',
-      ui.canvas.width +
+      post.width +
         ' × ' +
-        ui.canvas.height +
+        post.height +
         '    ' +
         Math.round(budget.scale * 100) +
         '%    ' +

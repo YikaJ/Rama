@@ -39,8 +39,13 @@ export type Optics = {
   lampY: number
   streak: number
 }
-export type Develop = (hdr:T.WebGLRenderTarget, highlights:T.Texture,camera:T.PerspectiveCamera,time:number)=>void
-export function film(renderer: T.WebGLRenderer, develop?:Develop) {
+export type Develop = (
+  hdr: T.WebGLRenderTarget,
+  highlights: T.Texture,
+  camera: T.PerspectiveCamera,
+  time: number,
+) => void
+export function film(renderer: T.WebGLRenderer, develop?: Develop) {
   const float = renderer.extensions.has('EXT_color_buffer_float')
   const target = new T.WebGLRenderTarget(1, 1, {
     type: float ? T.HalfFloatType : T.UnsignedByteType,
@@ -164,7 +169,12 @@ export function film(renderer: T.WebGLRenderer, develop?:Develop) {
       vec3 a=texture2D(src,uv-vec2(0.,texel.y)*.68).rgb;
       vec3 b=texture2D(src,uv+vec2(0.,texel.y)*.68).rgb;
       float x=abs(luma(l)-luma(r)),y=abs(luma(a)-luma(b));
-      c=mix(c,mix((l+r)*.5,(a+b)*.5,(x+.001)/(x+y+.002)),smoothstep(.035,.38,(x+y)/(luma(c)+.23))*.42);
+      vec3 residual=c-.25*(l+r+a+b);
+      float edge=smoothstep(.045,.47,(x+y)/(luma(c)+.19));
+      c=mix(c,mix((l+r)*.5,(a+b)*.5,(x+.001)/(x+y+.002)),edge*.31);
+      // Restore fine texture away from silhouettes, bounded in linear light.
+      vec3 detail=clamp(residual,-.26*c,min(.34*c,vec3(.085)));
+      c+=detail*(.31-.24*edge);
     }
     vec3 shine=textureLod(light,uv,0.).rgb*.116+textureLod(light,uv,2.).rgb*.114+textureLod(light,uv,4.).rgb*.116;
     vec2 dist=vec2(.012,0.);
@@ -181,7 +191,7 @@ export function film(renderer: T.WebGLRenderer, develop?:Develop) {
       ao+=recess(wh*vec2(.136,.147),depth,span*.42);
       c*=max(.21,1.-ao*.142);
     }
-    c+=(shine+glare*vec3(.016,.019,.025))*(1.-.54*daylight*filmAmount);
+    c+=(shine+glare*vec3(.016,.019,.025))*(1.-.54*daylight*filmAmount)*.76;
     if(filmAmount>0.){
       vec3 halo=textureLod(light,uv,4.72).rgb;
       c=gmDiffusion(c,halo,daylight);
@@ -231,8 +241,12 @@ export function film(renderer: T.WebGLRenderer, develop?:Develop) {
    }`,
   })
   const quad = new FullScreenQuad(pre)
-  function resize(w: number, h: number) {
+  function resize(w: number, h: number, scale = 1) {
+    // Preserve the presentation canvas and resolve into it like the GM407
+    // compositor. Only the scene, depth and bloom buffers change density.
     renderer.setSize(w, h, false)
+    w = Math.max(1, Math.round(w * scale))
+    h = Math.max(1, Math.round(h * scale))
     target.setSize(w, h)
     spread.setSize(Math.ceil(w / 4), Math.ceil(h / 4))
     u.texel.value.set(1 / w, 1 / h)
@@ -259,7 +273,7 @@ export function film(renderer: T.WebGLRenderer, develop?:Develop) {
     u.daylight.value = lens.daylight
     if (lens.daylight) {
       camera.updateMatrixWorld()
-      u.sunView.value.set(-.326,.517,-1).transformDirection(camera.matrixWorldInverse)
+      u.sunView.value.set(-0.326, 0.517, -1).transformDirection(camera.matrixWorldInverse)
     }
     u.planes.value.set(camera.near, camera.far)
     if (lens.black >= 1) {
@@ -294,10 +308,24 @@ export function film(renderer: T.WebGLRenderer, develop?:Develop) {
     renderer.setRenderTarget(spread)
     quad.material = pre
     quad.render(renderer)
-    if(develop)return develop(target,spread.texture,camera,time)
+    if (develop) return develop(target, spread.texture, camera, time)
     renderer.setRenderTarget(null)
     quad.material = post
     quad.render(renderer)
   }
-  return { lens, draw, resize, amount: u.filmAmount, output(fn?:Develop){develop=fn} }
+  return {
+    lens,
+    draw,
+    resize,
+    amount: u.filmAmount,
+    get width() {
+      return target.width
+    },
+    get height() {
+      return target.height
+    },
+    output(fn?: Develop) {
+      develop = fn
+    },
+  }
 }
