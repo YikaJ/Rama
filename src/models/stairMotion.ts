@@ -1,8 +1,11 @@
 import { MathUtils } from 'three'
 import { gaitAt } from './ferry/layout'
 
-export type DeckTravel = { dx: number; dz: number }
+// Local flights specify the coordinate increasing towards the top landing.
+export type Flight = ({ bottomZ:number } | { bottomX:number }) & { base:number; steps:number; stride:number; rise:number }
+export type DeckTravel = { dx: number; dz: number; flight?:Flight }
 export type StairPose = ReturnType<typeof gaitAt> & {
+  flight?:Flight
   crossBlend: number
   crossIndex: number
   crossDirection: number
@@ -34,11 +37,17 @@ export function stairMotion() {
     z: number,
     travel: DeckTravel,
   ): StairPose {
-    const gait = gaitAt(x, z)
+    const flight=travel.flight
+    const alongX=flight && 'bottomX' in flight
+    const run=flight ? (alongX ? x-flight.bottomX : z-flight.bottomZ):0
+    const gait = flight ? {
+      stride:flight.stride,index:run/flight.stride,
+      exterior:false,weight:MathUtils.smoothstep(Math.min(run,flight.steps*flight.stride-run),-flight.stride*2.5,0)
+    } : gaitAt(x, z)
     if (!gait.weight || outer !== gait.exterior) reset()
     outer = gait.exterior
-    const rise = outer ? -travel.dx : -travel.dz
-    const lateral = outer ? travel.dz : travel.dx
+    const rise = alongX ? travel.dx : flight ? travel.dz : outer ? -travel.dx : -travel.dz
+    const lateral = outer||alongX ? travel.dz : travel.dx
     const length = Math.hypot(rise, lateral)
     if (gait.weight && length > 1e-6) {
       const fraction = Math.abs(lateral) / length
@@ -57,6 +66,7 @@ export function stairMotion() {
     blend = MathUtils.clamp(blend + ((across ? 1 : -1) * dt) / 0.16, 0, 1)
     return {
       ...gait,
+      flight,
       crossBlend: MathUtils.smoothstep(blend, 0, 1),
       crossIndex: phase,
       crossDirection: direction,

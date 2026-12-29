@@ -1,11 +1,12 @@
 import * as T from 'three'
+import { asset as resource } from '../scene/paths'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { vec, grainMap } from './fabric'
 
 // Bind both performers to one immutable suit mesh. The source is a CC0
 // 24-joint skin. Work in metres, centred between the hip sockets, facing -Z.
 export async function loadSuit() {
-  const asset = await new GLTFLoader().loadAsync('/characters/maintenance-eva.glb')
+  const asset = await new GLTFLoader().loadAsync(resource('/characters/maintenance-eva.glb'))
   asset.scene.updateMatrixWorld(true)
   const original = asset.scene.getObjectByProperty('isSkinnedMesh', true) as T.SkinnedMesh<
     T.BufferGeometry,

@@ -7,7 +7,11 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "bench:motion": "node --experimental-strip-types scripts/benchmark-motion.mjs"
+    "bench:motion": "node --experimental-strip-types scripts/benchmark-motion.mjs",
+    "bake:light": "node --experimental-strip-types scripts/bake-light.mjs",
+    "build:html": "tsc --noEmit && node scripts/build-html.mjs",
+    "build:recorder": "tsc --noEmit && node scripts/build-html.mjs --recorder",
+    "build:sites": "tsc --noEmit && node scripts/build-sites.mjs"
   },
   "dependencies": {
     "mediabunny": "1.66.8",
@@ -15,6 +19,7 @@
   },
   "devDependencies": {
     "@types/three": "0.180.0",
+    "esbuild": "0.28.2",
     "meshoptimizer": "0.22.0",
     "typescript": "5.9.3",
     "vite": "7.3.8"

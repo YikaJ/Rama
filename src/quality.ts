@@ -1,3 +1,4 @@
+import { pageURL } from './scene/paths.ts'
 // Locked per view, independent of playback or camera motion.
 export const profiles = {
   ultra: {
@@ -51,7 +52,7 @@ export function isQuality(q: unknown): q is Quality {
   return typeof q === 'string' && Object.hasOwn(profiles, q)
 }
 export function readQuality() {
-  const url = new URLSearchParams(location.search).get('quality')
+  const url = pageURL().searchParams.get('quality')
   if (isQuality(url)) return url
   try {
     const saved = localStorage.getItem('gm407-quality')

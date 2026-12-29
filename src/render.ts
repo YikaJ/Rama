@@ -1,3 +1,4 @@
+import { pageURL } from './scene/paths.ts'
 import { residentialCamera } from './scene/residentialCamera'
 import { SceneSlot } from './scene/residency'
 import { stationOperations } from './stationOperations'
@@ -768,7 +769,7 @@ export function build(key: string, p: Params, reset = true) {
   if (
     import.meta.env.DEV &&
     key === 'station' &&
-    new URLSearchParams(location.search).get('compare') === '1'
+    pageURL().searchParams.get('compare') === '1'
   )
     comparison = renderComparison(scene)
   adjustQuality()
@@ -1232,7 +1233,7 @@ export function enterWalk(on: boolean, entering = performance.now()) {
       residence.pin(0)
       onboard = routes.require()
     }
-    const query = new URLSearchParams(location.search)
+    const query = pageURL().searchParams
     onboard?.set(
       model,
       on,

@@ -1,3 +1,5 @@
+import { linkTo, pageURL } from '../scene/paths.ts'
+import { launch } from '../scene/launch'
 import { serviceVisibility } from './visibility'
 import { FerryStats } from '../ferryStats'
 import { heatExchange } from './manifold'
@@ -26,7 +28,7 @@ import { readQuality, dimensions, profiles } from '../quality'
 import { previewActivity } from '../scene/previewActivity'
 import { RenderBudget, GpuTimer } from '../renderBudget'
 
-const url = new URL(location.href),
+const url = pageURL(),
   options = url.searchParams
 const ui = screen(),
   $ = ui.$
@@ -379,6 +381,8 @@ async function exportMovie() {
 }
 function bind() {
   $('#start').onclick = () => play(true)
+  const story = document.getElementById('watchStory')
+  if (story) story.onclick = () => play(true, true)
   $('#resume').onclick = () => play()
   $('#replay').onclick = () => play(true, rehearsal)
   $('#returnCut').hidden = !['at', 'review', 'shot'].some((k) => options.has(k))
@@ -442,6 +446,11 @@ function bind() {
       return
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
     if (e.target instanceof HTMLButtonElement && (e.code === 'Enter' || e.code === 'Space')) return
+    if (e.target instanceof HTMLAnchorElement && e.code === 'Enter') return
+    if (ui.mode === 'intro' && e.code === 'KeyB' && !e.repeat) {
+      $('#boardShip').click()
+      return
+    }
     const code = e.code
     if (
       ![
@@ -480,7 +489,7 @@ function bind() {
     if (code === 'Escape' || code === 'Space') {
       if (ui.mode === 'playing') pause()
       else if (ui.mode === 'paused' || ui.mode === 'review' || code === 'Space') play()
-      else location.href = '/preview/station'
+      else location.href = linkTo('/preview/station')
       return
     }
     if (ui.mode === 'review' && code === 'ArrowLeft') {
@@ -563,6 +572,8 @@ async function start() {
       ui.sound.title = '部分音频载入失败'
     }),
   ])
+  launch.progress(87, '正在组装检修现场', '舱外服与机械装置')
+  await launch.paint()
   workers = cast(source)
   visibleHardware = serviceVisibility(workers.rib.detail, cooling, manifold)
   workers.stage.add(cooling, manifold)
@@ -573,7 +584,7 @@ async function start() {
   post.resize(128, 58)
   needsSize = false
   ui.canvas.style.visibility = 'hidden'
-  for (const t of [
+  const poses = [
     0.611,
     shotMiddle(1),
     5,
@@ -598,10 +609,15 @@ async function start() {
     42.4,
     46.8,
     50.9,
-  ]) {
+  ]
+  for (const [i,t] of poses.entries()) {
     clock.seek(t)
     render()
+    launch.progress(89 + 9*(i+1)/poses.length,'正在准备镜头', (i+1)+' / '+poses.length+' 个机位')
+    if (i%6===0) await launch.paint()
   }
+  launch.progress(99,'正在生成首帧','工业一号舰')
+  await launch.paint()
   await primeFramebuffers()
   ui.canvas.style.visibility = ''
   needsSize = true
@@ -627,7 +643,4 @@ async function start() {
   render()
   renderer.setAnimationLoop(drawLoop)
 }
-start().catch((error) => {
-  console.error(error)
-  $('#loading').textContent = '开场加载失败，请重新载入'
-})
+export const sceneReady = start()

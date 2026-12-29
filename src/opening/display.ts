@@ -1,3 +1,4 @@
+import { linkTo, shared } from '../scene/paths.ts'
 import './opening.css'
 import { clamp, cuts, dialogue, ease, type OpeningClock } from './sequence'
 import { vec } from './fabric'
@@ -7,11 +8,16 @@ import type { PerspectiveCamera } from 'three'
 export type Mode = 'loading' | 'intro' | 'playing' | 'paused' | 'ended' | 'review'
 export function screen() {
   document.title = '摇篮 · 工业一号舰 | 星际谜案'
-  document.body.innerHTML = `<main class="cinema" data-mode="loading">
+  document.body.insertAdjacentHTML('beforeend', `<main class="cinema" data-mode="loading">
  <div class="stage"><canvas tabindex="0" aria-label="工业一号舰互动开场"></canvas>
  <div class="title"><div class="brand"><i></i>星际谜案</div>
  <h1>摇篮</h1><div class="roman">CRADLE</div>
- <button class="start" id="start"><kbd>E</kbd>开始序章<span>⟶</span></button>
+ <div class="experiences">
+   <button class="start" id="start" aria-keyshortcuts="E"><kbd>E</kbd>开始序章</button>
+   <a class="start" id="boardShip" aria-keyshortcuts="B" href="${linkTo('/preview/shuttle?view=walk')}"><kbd>B</kbd>登艇体验</a>
+ </div>
+ ${shared ? '<div class="offlineLinks"><button id="watchStory" type="button">自动连看</button><a href="#/preview/station">模型工坊</a><a href="#/opening?review">分镜审阅</a></div>' : ''}
+ <div class="offlineLinks"><a href="${linkTo('/story')}">新千年游牧</a><a href="${linkTo('/rama')}">罗摩号</a><a href="${linkTo('/rama?view=walk')}">唤醒厅 · 第三人称</a></div>
  <div id="loading" role="status">正在准备开场</div></div>
  <div class="chapter" hidden><div>CHAPTER 1</div><strong>工业一号舰</strong></div>
  <div class="words" hidden><b></b><span></span></div>
@@ -22,8 +28,8 @@ export function screen() {
  <span class="alignment" hidden><i></i><em></em></span></button>
  <div class="pause">
  <div class="pausebox"><div class="cut"></div><h2>已暂停</h2>
- <button id="resume">继续</button><button id="replay">从头播放</button><button id="returnCut" hidden>返回分镜</button>
- <a id="back" href="/preview/station">回到模型工坊</a></div></div>
+ <a id="storyLink" hidden href="${linkTo('/story')}">进入正篇 · 新千年游牧</a><button id="resume">继续</button><button id="replay">从头播放</button><button id="returnCut" hidden>返回分镜</button>
+ <a id="back" href="${linkTo('/preview/station')}">回到模型工坊</a></div></div>
  </div>
  <div class="controls"><button id="sound" title="声音 M" aria-label="静音"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z M15.5 8Q19 12 15.5 16 M18.5 5Q25 12 18.5 19"/></svg></button>
  <button id="fullscreen" aria-label="全屏" title="全屏 F"><svg viewBox="0 0 24 24"><path d="M4 10V4H10M14 4H20V10 M20 14V20H14M10 20H4V14"/></svg></button>
@@ -36,7 +42,7 @@ export function screen() {
  <div class="review" hidden><button id="before" aria-label="上一镜">‹</button><select aria-label="选择分镜"></select><button id="after" aria-label="下一镜">›</button>
  <input type="range" aria-label="时间" min="0" max="110" step=".01" value="0">
  <output></output><button id="watch">从此处游玩</button><button id="demo">自动连看</button><button id="frame">保存画面</button><button id="printFilm">导出审片</button></div>
- </main>`
+ </main>`)
   const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!
   const main = $('main'),
     stage = $('.stage'),
@@ -75,10 +81,11 @@ export function screen() {
     main.dataset.mode = m
     $('#pause').hidden = m !== 'playing'
     $('#resume').hidden = m === 'ended'
+    $('#storyLink').hidden = m !== 'ended'
     $('.pause h2').textContent = m === 'ended' ? '工业一号舰' : '已暂停'
     $('.cut').textContent = m === 'ended' ? 'CHAPTER 1' : 'CRADLE'
     $('.review').hidden = m !== 'review'
-    $('#start').hidden = m === 'loading'
+    $('.experiences').hidden = m === 'loading'
     $('#loading').hidden = m !== 'loading'
     if (m === 'playing') hideAt = 0
     else visible()

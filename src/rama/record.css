@@ -1,0 +1,244 @@
+#walkHud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  text-shadow: 0 1px 5px #000b;
+  font:
+    500 13px/1.45 'PingFang SC',
+    system-ui;
+  letter-spacing: 0.09em;
+}
+#filmTag,
+#filmBack,
+#hint,
+#nearAction,
+#notify {
+  position: absolute;
+}
+#filmTag {
+  top: 5%;
+  left: 3.9%;
+  font: 500 12px monospace;
+  letter-spacing: 0.12em;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+#filmTag span {
+  display: block;
+  width: 6px;
+  height: 6px;
+  background: #e3613d;
+  border-radius: 50%;
+  box-shadow: 0 0 10px #fe744f77;
+}
+#filmTag b {
+  font:
+    400 13px 'Songti SC',
+    serif;
+  letter-spacing: 0.22em;
+}
+#filmBack {
+  right: 3.9%;
+  top: 4.6%;
+  opacity: 0.84;
+  pointer-events: auto;
+}
+#hint,
+#notify,
+#nearAction {
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+#hint {
+  left: 4%;
+  transform: none;
+  bottom: 5.4%;
+  display: grid;
+  grid-template-columns: max-content max-content;
+  font-size: 11px;
+  gap: 6px 14px;
+  padding: 9px 16px;
+  border-radius: 5px;
+  background: #0c1217ac;
+}
+#notify {
+  top: 11%;
+  color: #fff3d8;
+}
+#rama #nearAction {
+  bottom: 8%;
+  left: 56%;
+  color: #f8ecce;
+  font-size: 13px;
+  border: 1px solid #f9f2e193;
+  background: #0c1821de;
+  padding: 8px 18px;
+  border-radius: 3px;
+}
+#walkHud #meter {
+  white-space: pre-line;
+  font: 12px/1.7 monospace;
+}
+@media (max-width: 710px) {
+  #hint {
+    font-size: 11px;
+    gap: 6px 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+    width: 90%;
+  }
+}
+
+#filmBack {
+  display: flex;
+  gap: 25px;
+  align-items: center;
+}
+#rama #guide {
+  margin: auto;
+  width: min(560px, 94vw);
+  max-height: 91vh;
+  overflow: auto;
+  padding: clamp(20px, 4vw, 34px);
+  border-radius: 8px;
+  color: #f6ecda;
+  background: linear-gradient(152deg, #182a2aef, #0e1619f7);
+  border: 1px solid #e3d0a151;
+  box-shadow: 0 18px 90px #0008;
+}
+#guide::backdrop {
+  background: #0306079e;
+  backdrop-filter: blur(4px);
+}
+#guide > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+}
+#guide h2 {
+  font:
+    500 28px 'Songti SC',
+    serif;
+  letter-spacing: 0.12em;
+  margin: 17px 0;
+}
+#guide p {
+  font-size: 13px;
+  line-height: 1.9;
+  color: #c2c9c2;
+}
+#guide nav,
+#lightSwitches {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+#lightSwitches {
+  grid-template-columns: repeat(4, 1fr);
+}
+#rama #guide :is(nav, #lightSwitches) button {
+  font-size: 13px;
+  text-align: left;
+  letter-spacing: 0.045em;
+  padding: 10px;
+  background: #55696330;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+#guide button b {
+  color: #e6c697;
+  font: 13px monospace;
+  padding-right: 10px;
+}
+#rama #guide button[aria-pressed='true'],
+#rama #guide :is(nav, #lightSwitches) button:hover {
+  background: #a9beac47;
+}
+#guide button[aria-pressed='false'] {
+  opacity: 0.61;
+}
+@media (max-width: 550px) {
+  #guide nav,
+  #lightSwitches {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  #filmBack {
+    gap: 12px;
+    font-size: 11px;
+  }
+  #filmTag b {
+    display: none;
+  }
+}
+
+#walkControls {
+  position: absolute;
+  right: 3.9%;
+  bottom: 5.4%;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  pointer-events: auto;
+}
+#rama #walkControls button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.62em;
+  border-radius: 4px;
+  padding: 0.34em 0.56em;
+  background: #081117a6;
+}
+#rama #walkControls kbd {
+  margin: 0;
+  padding: 2px 5px;
+  border: 1px solid #dae6ec80;
+  border-radius: 3px;
+}
+#rama #walkControls button[aria-pressed='true'] {
+  color: #a6e9ff;
+  background: #143946c9;
+}
+
+#rama.watching #walkHud > :not(#crane, #meter) {
+  display: none;
+}
+#crane {
+  position: absolute;
+  right: 4%;
+  bottom: 6%;
+  color: white;
+  font-size: 12px;
+  padding: 9px 16px;
+  background: #0c1821b3;
+  border-radius: 4px;
+  animation: craneOut 4s forwards;
+}
+#crane.held,
+#crane:hover,
+#crane:focus-within {
+  animation: none;
+}
+#crane button + button {
+  margin-left: 23px;
+}
+@keyframes craneOut {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (max-width: 880px) {
+  #rama #hint {
+    display: none;
+  }
+  #rama #nearAction {
+    left: 25%;
+    bottom: 5.4%;
+  }
+}

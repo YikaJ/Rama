@@ -37,7 +37,8 @@ export type Optics = {
   lampY: number
   streak: number
 }
-export function film(renderer: T.WebGLRenderer) {
+export type Develop = (hdr:T.WebGLRenderTarget, highlights:T.Texture,camera:T.PerspectiveCamera,time:number)=>void
+export function film(renderer: T.WebGLRenderer, develop?:Develop) {
   const float = renderer.extensions.has('EXT_color_buffer_float')
   const target = new T.WebGLRenderTarget(1, 1, {
     type: float ? T.HalfFloatType : T.UnsignedByteType,
@@ -222,9 +223,9 @@ export function film(renderer: T.WebGLRenderer) {
     scene: T.Scene,
     camera: T.PerspectiveCamera,
     time: number,
-    far: T.Group,
-    local: T.Group,
-    sky: T.Mesh,
+    far?: T.Group,
+    local?: T.Group,
+    sky?: T.Mesh,
   ) {
     u.lamp.value.set(lens.lampX, lens.lampY, lens.lampPower, lens.streak)
     u.scan.value = lens.scan
@@ -243,7 +244,7 @@ export function film(renderer: T.WebGLRenderer) {
       return
     }
     renderer.setRenderTarget(target)
-    if (far.visible && local.visible) {
+    if (far?.visible && local?.visible && sky) {
       // The three mixed-scale inserts share optics but never share a
       // depth interval. Keep the orbit and the hands accurate with early Z.
       const near = camera.near,
@@ -269,9 +270,10 @@ export function film(renderer: T.WebGLRenderer) {
     renderer.setRenderTarget(spread)
     quad.material = pre
     quad.render(renderer)
+    if(develop)return develop(target,spread.texture,camera,time)
     renderer.setRenderTarget(null)
     quad.material = post
     quad.render(renderer)
   }
-  return { lens, draw, resize }
+  return { lens, draw, resize,output(fn?:Develop){develop=fn} }
 }

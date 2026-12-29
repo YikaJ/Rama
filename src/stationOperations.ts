@@ -1,3 +1,4 @@
+import { pageURL } from './scene/paths.ts'
 import * as T from 'three'
 import { framePlan } from './scene/framePlan'
 import { portTraffic } from './scene/portTraffic'
@@ -41,7 +42,7 @@ export function stationOperations(
   bounce: T.PointLight,
 ) {
   if (!initialized) {
-    const params = new URLSearchParams(location.search)
+    const params = pageURL().searchParams
     const start = Number(params.get('at'))
     if (Number.isFinite(start) && start > 0 && start <= 720) seconds = start
     paused = params.get('paused') === '1'

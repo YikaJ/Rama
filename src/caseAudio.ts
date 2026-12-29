@@ -7,7 +7,7 @@ export function caseAudio() {
   let ctx: AudioContext | undefined, noise: AudioBuffer | undefined
   const armed = new Set<CaseCycle | DoorActuator>()
   const playing = new Set<AudioBufferSourceNode>()
-  function enable(cycle: CaseCycle | DoorActuator) {
+  function enable(cycle?: CaseCycle | DoorActuator) {
     if (typeof AudioContext === 'undefined') return
     try {
       ctx ??= new AudioContext()
@@ -21,8 +21,8 @@ export function caseAudio() {
         for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
       }
       if (ctx.state === 'suspended')
-        void ctx.resume().catch(() => armed.delete(cycle))
-      armed.add(cycle)
+        void ctx.resume().catch(() => cycle && armed.delete(cycle))
+      if (cycle) armed.add(cycle)
     } catch {
       // Game actions remain available if this browser has no audio output.
     }
@@ -116,5 +116,5 @@ export function caseAudio() {
     if (ctx) void ctx.close()
     ctx = noise = undefined
   }
-  return { enable, step, doorCue, stop, dispose }
+  return { enable, step, doorCue, stop, dispose, play, catchSound }
 }

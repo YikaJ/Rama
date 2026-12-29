@@ -113,17 +113,21 @@ h1 {
   padding-left: 0.39em;
   color: #ece2d1e3;
 }
-.start,
+.experiences,
 #loading {
   margin-top: 6.1cqw;
   display: flex;
   align-items: center;
-  gap: 1.32em;
+  gap: 3em;
   letter-spacing: 0.21em;
   font-size: clamp(11px, 1.13cqw, 23px);
   font-weight: 460;
 }
 .start {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  white-space: nowrap;
   padding: 0.3em 0;
 }
 .start kbd,
@@ -140,13 +144,9 @@ h1 {
   width: 2.45em;
   box-shadow: 0 0 19px #bddff233;
 }
-.start span {
-  font-size: 1.4em;
-  color: #ffc481;
-  transition: transform 0.23s;
-}
-.start:hover span {
-  transform: translateX(0.32em);
+.start:hover kbd {
+  background: #cfeeff21;
+  border-color: #ffce89;
 }
 #loading {
   opacity: 0.75;
@@ -618,4 +618,57 @@ h2 {
   max-width: 90vw;
   max-height: 75vh;
   background: black;
+}
+[data-mode='loading'] .offlineLinks {
+  display: none;
+}
+.offlineLinks {
+  display: flex;
+  align-items: center;
+  gap: clamp(.8rem,1.8cqw,2rem);
+  margin-top: clamp(1rem,2cqw,2.4rem);
+  font-size: clamp(.875rem, 1.06cqw, 1.2rem);
+  color: #d0dce7;
+}
+.offlineLinks > * {
+  line-height: 2;
+  letter-spacing: .09em;
+}
+.offlineLinks button {
+  display: inline-flex;
+  align-items:center;
+  gap: .58em;
+}
+.offlineLinks button::before {
+  content:'';
+  width: .6em;
+  height: .72em;
+  background: #efc691;
+  clip-path: polygon(0 0,100% 50%,0 100%);
+}
+.offlineLinks a {
+  position: relative;
+}
+.offlineLinks a:not(:first-child)::before {
+  content:'';
+  position: absolute;
+  top: .54em;
+  height: .86em;
+  left: clamp(-1rem,-.9cqw,-.4rem);
+  border-left:1px solid #b9d2ec5e;
+}
+@media (max-aspect-ratio: 6/5) {
+  [data-mode='intro'] .stage {width:100vw;height:100dvh}
+  [data-mode='intro'] .stage canvas {object-fit:cover;object-position:62% center}
+  [data-mode='intro'] .title {
+    justify-content:flex-end;
+    padding-left:7.5vw;
+    padding-bottom:11vh;
+    background:linear-gradient(0deg,#01050efa 0%,#01050ecf 21%,#01050e44 72%);
+  }
+  [data-mode='intro'] h1{font-size:clamp(4.2rem,14vw,8rem);margin:1rem 0}
+  [data-mode='intro'] .brand,[data-mode='intro'] .roman{font-size:.875rem}
+  [data-mode='intro'] .roman{letter-spacing:1.22em}
+  [data-mode='intro'] .experiences{font-size:clamp(.8rem,4vw,1rem);margin-top:2.4rem;gap:6vw}
+  [data-mode='intro'] .start{gap:.65em}
 }

@@ -22,7 +22,7 @@ const rotate = new Quaternion(),
   world = new Quaternion(),
   parent = new Quaternion()
 
-function pointBone(
+export function pointBone(
   bone: Object3D,
   child: Object3D,
   origin: Vector3,
@@ -80,13 +80,15 @@ export function footing(body: Group, root: Group) {
     } = motion ?? gaitAt(p.x, p.z)
     const cross = motion?.crossBlend ?? 0,
       sideIndex = motion?.crossIndex ?? 0
-    const { steps } = outside ? gangway : companionway
+    const flight=motion?.flight
+    const { steps } = flight ?? (outside ? gangway : companionway)
     if (!weight) return
     applied = true
-    const base = outside ? deck.apron : deck.main
-    const rise = ((outside ? deck.main : deck.flight) - base) / steps
-    axis.set(outside ? -1 : 0, 0, outside ? 0 : -1)
-    across.set(outside ? 0 : 1, 0, outside ? 1 : 0)
+    const base = flight?.base ?? (outside ? deck.apron : deck.main)
+    const rise = flight?.rise ?? ((outside ? deck.main : deck.flight) - base) / steps
+    if(flight && 'bottomX' in flight)axis.set(1,0,0)
+    else axis.set(outside ? -1 : 0, 0, flight ? 1 : outside ? 0 : -1)
+    across.set(Math.abs(axis.z),0,Math.abs(axis.x))
     forward.set(0, 0, -1).applyQuaternion(root.quaternion)
     side.set(-forward.z, 0, forward.x)
     // Plant alternate feet on even and odd treads. The swing clears the lip
@@ -110,7 +112,9 @@ export function footing(body: Group, root: Group) {
       lateral = side.dot(axis)
     const toeReach =
       Math.max(0.245 * facing, -0.064 * facing) + 0.068 * Math.abs(lateral)
-    root.updateMatrixWorld(true)
+    // The flight's tangent parent may still hold the previous rendered
+    // transform. Read the hip only after refreshing its full ancestor chain.
+    root.updateWorldMatrix(true,true)
     for (let i = 0; i < 2; i++) {
       const { save } = legs[i]
       for (const { bone, q } of save) q.copy(bone.quaternion)

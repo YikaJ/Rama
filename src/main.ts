@@ -1,3 +1,4 @@
+import { asset, linkTo, pageURL, pushPage, replacePage } from './scene/paths.ts'
 import { mountMonitor, showMonitor } from './monitor'
 import { readQuality } from './quality'
 import { doors } from './models/ferry/doors'
@@ -27,6 +28,8 @@ import config from './station.json'
 
 const el = <T extends HTMLElement = HTMLElement>(selector: string) =>
   document.querySelector<T>(selector)!
+el<HTMLAnchorElement>('#opening').href = linkTo('/opening')
+el<HTMLAnchorElement>('#rama').href = linkTo('/rama')
 const icons: Record<string, string> = {
   tune: 'M3 7h4m4 0h10M3 17h10m4 0h4M7 4h4v6H7zM13 14h4v6h-4z',
   photo: 'M3 7h4l2-3h6l2 3h4v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
@@ -142,14 +145,14 @@ function stopShot() {
   if (playing) toggleShot()
 }
 function view(v: string) {
-  const u = new URL(location.href)
+  const u = pageURL()
   if (
     v !== 'perspective' &&
     (cameraModes.includes(v) || markingViews.includes(v))
   )
     u.searchParams.set('view', v)
   else u.searchParams.delete('view')
-  history.replaceState({}, '', u.pathname + u.search)
+  replacePage(u.pathname + u.search)
   stopShot()
   rotate(false)
   setMode(v)
@@ -160,10 +163,10 @@ function view(v: string) {
   setView(berth ? 'berthOverview' : v)
 }
 function urlFor(key: string) {
-  const u = new URL('/preview/' + key, location.origin)
+  const u = pageURL('/preview/' + key)
   if (
     ['shuttle', 'station', 'ring'].includes(key) &&
-    new URLSearchParams(location.search).has('quality')
+    pageURL().searchParams.has('quality')
   )
     u.searchParams.set('quality', readQuality())
   for (const k of keys)
@@ -186,7 +189,7 @@ function redraw(reset = false) {
         Math.round(count).toLocaleString('en-US') +
         ' 三角面'
   for (const key of ids)
-    el<HTMLAnchorElement>('#link-' + key).href = urlFor(key)
+    el<HTMLAnchorElement>('#link-' + key).href = linkTo(urlFor(key))
 }
 document.addEventListener('modeldetail', (e) => {
   if (current === 'shuttle')
@@ -221,10 +224,10 @@ function controls() {
     input.oninput = () => {
       params[k] = input.valueAsNumber
       label.querySelector('b')!.textContent = input.value
-      const angle = new URLSearchParams(location.search).get('view')
-      const u = new URL(urlFor(current), location.origin)
+      const angle = pageURL().searchParams.get('view')
+      const u = pageURL(urlFor(current))
       if (angle) u.searchParams.set('view', angle)
-      history.replaceState({}, '', u.pathname + u.search)
+      replacePage(u.pathname + u.search)
       cancelAnimationFrame(pending)
       pending = requestAnimationFrame(() => redraw())
     }
@@ -267,9 +270,9 @@ function changeWalk(on: boolean) {
     return
   }
   const key = current === 'shuttle' ? 'shuttle' : 'station'
-  const u = new URL(urlFor(key), location.origin)
+  const u = pageURL(urlFor(key))
   if (on) u.searchParams.set('view', 'walk')
-  history.pushState(on ? { fromWorkshop: true } : {}, '', u.pathname + u.search)
+  pushPage(u.pathname + u.search, on ? { fromWorkshop: true } : {})
   open()
 }
 el('#enter').onclick = () => changeWalk(true)
@@ -277,7 +280,7 @@ el('#leave').onclick = () => changeWalk(false)
 function open() {
   const entering = performance.now()
   if (walking) setWalking(false)
-  const url = new URL(location.href)
+  const url = pageURL()
   const slug = url.pathname.split('/')[2] || ''
   current = ids.includes(slug) ? slug : 'station'
   document.body.dataset.model = current
@@ -313,7 +316,7 @@ function open() {
   el('#service').hidden = el('#harbor').hidden =
     current !== 'dock' && current !== 'station'
   if (!walk && !angle && !['shuttle', 'station', 'ring'].includes(current))
-    history.replaceState({}, '', urlFor(current))
+    replacePage(urlFor(current))
   rotate(false)
   setMode('perspective')
   el('#enter').hidden = !['station', 'gallery', 'shuttle'].includes(current)
@@ -365,7 +368,7 @@ function open() {
 }
 const bake =
   import.meta.env.DEV &&
-  new URLSearchParams(location.search).get('bake') === 'thumbnails'
+  pageURL().searchParams.get('bake') === 'thumbnails'
 for (const key of ids) {
   const a = document.createElement('a')
   a.id = 'link-' + key
@@ -373,12 +376,12 @@ for (const key of ids) {
     '<img draggable="false" alt=""><span>' + catalog[key].name + '</span>'
   a.querySelector('img')!.src = bake
     ? thumbnail(key)
-    : '/previews/' + key + '.png'
+    : asset('/previews/' + key + '.png')
   a.onclick = (e) => {
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
     e.preventDefault()
     if (key !== current) {
-      history.pushState({}, '', urlFor(key))
+      pushPage(urlFor(key))
       open()
     }
   }
@@ -418,15 +421,15 @@ for (const v of cameraModes)
       (v === 'harbor' || v === 'service' || v === 'apron') &&
       current === 'dock'
     ) {
-      const target = new URL(urlFor('station'), location.origin)
+      const target = pageURL(urlFor('station'))
       target.searchParams.set('view', v)
-      history.pushState({}, '', target.pathname + target.search)
+      pushPage(target.pathname + target.search)
       open()
     } else view(v)
   }
 // The boarding stairs are on the starboard side of the 07 berth.
 el('#voyage').addEventListener('click', () => {
-  if (!new URLSearchParams(location.search).has('view')) view('perspective')
+  if (!pageURL().searchParams.has('view')) view('perspective')
 })
 el('#reset').onclick = () => view('perspective')
 el('#rotate').onclick = () => {
@@ -451,7 +454,7 @@ function togglePanel() {
 el('#tune').onclick = togglePanel
 el('#defaults').onclick = () => {
   for (const k of catalog[current].keys) params[k] = defaults[k]
-  history.replaceState({}, '', urlFor(current))
+  replacePage(urlFor(current))
   controls()
   redraw(true)
   view('perspective')

@@ -1,3 +1,4 @@
+import { pageURL, replacePage } from './scene/paths.ts'
 import {
   doors,
   doorView,
@@ -125,7 +126,7 @@ function draw() {
   apply(sample.pose, seconds, sample.distance)
 }
 function save(name: string, side?: DoorSide, other = 0) {
-  const u = new URL(location.href)
+  const u = pageURL()
   u.searchParams.delete('stage')
   u.searchParams.delete('at')
   u.searchParams.set('state', name)
@@ -138,7 +139,7 @@ function save(name: string, side?: DoorSide, other = 0) {
   } else u.searchParams.delete('side')
   if (other > 0) u.searchParams.set('other', String(other))
   else u.searchParams.delete('other')
-  history.replaceState({}, '', u.pathname + u.search)
+  replacePage(u.pathname + u.search)
 }
 export function runScript(
   cues: readonly Cue[],
@@ -196,7 +197,7 @@ export function loadPlayer(
     // Persist the clip target independently of later camera-only changes.
     if (!isDoorSide(requested)) {
       url.searchParams.set('side', side)
-      history.replaceState({}, '', url.pathname + url.search)
+      replacePage(url.pathname + url.search)
     }
     const other = Number(url.searchParams.get('other'))
     const rest = { port: 0, starboard: 0 }
@@ -237,10 +238,10 @@ play.onclick = () => {
     active = -1
   }
   run = !run
-  const url = new URL(location.href)
+  const url = pageURL()
   if (run) url.searchParams.delete('at')
   else url.searchParams.set('at', seconds.toFixed(4))
-  history.replaceState({}, '', url.pathname + url.search)
+  replacePage(url.pathname + url.search)
   draw()
 }
 slider.oninput = () => {
@@ -249,9 +250,9 @@ slider.oninput = () => {
   draw()
 }
 slider.onchange = () => {
-  const u = new URL(location.href)
+  const u = pageURL()
   u.searchParams.set('at', String(seconds))
-  history.replaceState({}, '', u.pathname + u.search)
+  replacePage(u.pathname + u.search)
 }
 
 export function tickPlayer(dt: number) {

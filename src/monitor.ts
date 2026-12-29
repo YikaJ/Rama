@@ -1,3 +1,4 @@
+import { pageURL, replacePage } from './scene/paths.ts'
 import type { boarding } from './boarding'
 import type { WebGLInfo } from 'three'
 import { FerryStats, type Metrics } from './ferryStats'
@@ -285,9 +286,9 @@ export function mountMonitor(change: (q: Quality) => void) {
   parent.insertBefore(button, document.getElementById('photo'))
   select.onchange = () => {
     quality = select.value as Quality
-    const u = new URL(location.href)
+    const u = pageURL()
     u.searchParams.set('quality', quality)
-    history.replaceState(history.state, '', u.pathname + u.search)
+    replacePage(u.pathname + u.search, history.state)
     try {
       localStorage.setItem('gm407-quality', quality)
     } catch {}
@@ -295,9 +296,9 @@ export function mountMonitor(change: (q: Quality) => void) {
     select.blur()
   }
   adaptive.onchange = () => {
-    const u = new URL(location.href)
+    const u = pageURL()
     u.searchParams.set('adaptive', adaptive.checked ? '1' : '0')
-    history.replaceState(history.state, '', u.pathname + u.search)
+    replacePage(u.pathname + u.search, history.state)
     document.dispatchEvent(new Event('resetscale'))
     adaptive.blur()
   }
@@ -418,13 +419,13 @@ export function showMonitor(on: boolean, walking = false, city = false) {
     : 'GM–407 性能'
   item('cargoTest').hidden = !onboard || testing
   adaptive.checked =
-    new URLSearchParams(location.search).get('adaptive') !== '0'
+    pageURL().searchParams.get('adaptive') !== '0'
   select.hidden = !(on || city)
   button.hidden = !on || onboard
   quality = readQuality()
   select.value = quality
   toggle(
-    (on || city) && new URLSearchParams(location.search).get('stats') === '1',
+    (on || city) && pageURL().searchParams.get('stats') === '1',
   )
 }
 export function isTesting() {

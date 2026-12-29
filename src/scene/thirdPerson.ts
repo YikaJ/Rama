@@ -2,9 +2,11 @@ import { MathUtils, type PerspectiveCamera, type Vector3 } from 'three'
 import { followCamera, radians, type CameraSpace } from '../boardingCamera'
 import type { Protagonist } from '../models/mannequin'
 import type { Clearances } from '../models/ferry/layout'
+import type { DeckTravel,Flight } from '../models/stairMotion'
 
 type Route = {
   space?: CameraSpace
+  stairs?: () => Flight | undefined
   gates: () => Clearances
   pace: (fast: boolean) => number
   floor: (p: Vector3) => number
@@ -45,7 +47,7 @@ export function thirdPerson(
     tilt = 0,
     speed = 0,
     previous = ''
-  const travel = { dx: 0, dz: 0 }
+  const travel: DeckTravel = { dx: 0, dz: 0 }
   let actual = 0
   function release() {
     keys.clear()
@@ -78,7 +80,8 @@ export function thirdPerson(
     awake = 3
     aim -= x
     moveYaw -= x
-    tilt = clamp(tilt + y, -0.56, 0.81)
+    const sky = route.space?.openSky?.(p.x,p.z)
+    tilt = clamp(tilt + y, sky ? -1.352 : -0.56, sky ? 1.164 : 0.81)
     manual = 1.1
   }
   function activate(code: 'KeyQ' | 'KeyE') {
@@ -233,11 +236,13 @@ export function thirdPerson(
     }
     travel.dx = p.x - x
     travel.dz = p.z - z
+    travel.flight = route.stairs?.()
     actual = dt ? Math.hypot(travel.dx, travel.dz) / dt : 0
     if (actual < 0.05) speed = 0
     p.y = route.floor(p)
   }
   function cameraStep(dt: number, amount: number) {
+    if (route.space?.openSky && !route.space.openSky(p.x,p.z)) tilt=clamp(tilt,-.56,.81)
     const opacity = lens.frame(p, route.gates(), aim, tilt, close, dt)
     actor.fade(opacity)
     const fov = 62 - 5 * amount
@@ -258,7 +263,7 @@ export function thirdPerson(
     move,
     cameraStep,
     animate: (dt: number) =>
-      actor.update(dt, actual, route.space ? undefined : travel),
+      actor.update(dt, actual, route.space && !travel.flight ? undefined : travel),
     heading: lens.heading,
     get mode() {
       return cinema ? 'cinematic' : 'thirdPerson'

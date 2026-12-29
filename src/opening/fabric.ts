@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { asset as resource } from '../scene/paths'
 import { Parts, tau, type V } from '../models/parts'
 import { random } from '../models/structure'
 
@@ -57,7 +58,7 @@ export function loadSurfaces() {
       if (library.has(key)) continue
       pending.push(
         new Promise((ok, fail) => {
-          const tex = loader.load('/opening/' + key + '_1k.jpg', ok, undefined, fail)
+          const tex = loader.load(resource('/opening/' + key + '_1k.jpg'), ok, undefined, fail)
           tex.wrapT = tex.wrapS = T.RepeatWrapping
           tex.anisotropy = 4
           library.set(key, tex)

@@ -174,5 +174,27 @@ test('sideways stair travel alternates planted soles, keeps knees apart and surv
           for (let i = 0; i < Math.round((length / speed) * hz); i++)
             move(up, across, speed)
       }
+  // The pressure shaft moves the renderer's parent after each solver tick.
+  // A stale parent transform here twists the legs on the very next frame.
+  const {spiral,stairs,ramp}=await import('../src/story/floor.ts')
+  for (const dir of [-1,1]){
+    actor.root.rotation.y=dir<0?0:Math.PI
+    actor.update(0,0)
+    for(let i=0;i<550;i++){
+      const z=(dir<0?4:-8)+dir*Math.min(12,i*.024)
+      parent.position.set(0,0,0)
+      parent.rotation.y=0
+      position.set(0,-ramp(z)*stairs.rise,z)
+      actor.update(1/60,i<500?1.44:0,{dx:0,dz:i<500?dir*.024:0,flight:stairs})
+      const f=spiral(z)
+      parent.position.set(f.x,0,f.z)
+      parent.rotation.y=f.yaw
+      parent.updateMatrixWorld(true)
+      side.set(1,0,0).applyQuaternion(actor.root.quaternion).applyQuaternion(parent.quaternion)
+      assert.ok(gap(knees)>.12 && gap(feet)>.06,'spiral crossover '+z)
+      const low=Math.min(...feet.map(foot=>foot.getWorldPosition(point).y-position.y))
+      assert.ok(low>-.18&&low<.31,'spiral unsupported ankle '+low+' at '+z)
+    }
+  }
   actor.dispose()
 })

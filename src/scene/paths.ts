@@ -1,0 +1,35 @@
+// The standalone build supplies a private, lazy URL resolver. The normal
+// Vite site continues to use its public files and history paths unchanged.
+declare const __GM_ASSET__: (path: string) => string
+export const portable = typeof __GM_ASSET__ === 'function'
+export const hosted = typeof document !== 'undefined' && document.documentElement?.dataset?.cradle === 'site'
+export const shared = portable || hosted
+const prepared = new Map<string, string>()
+
+export function rememberAsset(path: string, data: Blob) {
+  if (!prepared.has(path)) prepared.set(path, URL.createObjectURL(data))
+}
+
+export function asset(path: string) {
+  return portable ? __GM_ASSET__(path) : (prepared.get(path) ?? path)
+}
+
+export function pageURL(path?: string) {
+  if (!shared) return new URL(path ?? location.href, location.href)
+  // Keep the real filename out of scene URLs, even after renaming the HTML.
+  const route = location.hash.slice(1)
+  const current = route.startsWith('/') ? route : '/opening' + location.search
+  return new URL(path ?? current, portable ? 'file:///' : location.href)
+}
+
+export function linkTo(route: string) {
+  return shared ? '#' + route : route
+}
+
+export function replacePage(route: string, state: unknown = {}) {
+  history.replaceState(state, '', linkTo(route))
+}
+
+export function pushPage(route: string, state: unknown = {}) {
+  history.pushState(state, '', linkTo(route))
+}

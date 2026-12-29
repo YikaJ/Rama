@@ -6,6 +6,38 @@
 
 执行 `npm ci`、`npm run dev -- --port 5186`，使用支持 WebGL 2 的桌面浏览器。执行 `npm run build` 检查 TypeScript 并输出静态站点到 dist。静态部署时将 `/opening` 与 `/preview/*` 回退到 index.html。
 
+## 罗摩号 · 第三人称漫游
+
+[中央公园](http://127.0.0.1:5186/rama?view=walk&start=park) · [全景运镜](http://127.0.0.1:5186/rama?view=walk&start=park&reveal=1) · [唤醒厅](http://127.0.0.1:5186/rama?view=walk)
+
+WASD 移动，Shift 加速，鼠标拖动或方向键环顾，V 切换过肩远近，Q 聚焦。在入口草坪按 E 观看生活筒，空格暂停，左右方向键每次调 3 秒，Esc 返回原站位。沿喷泉东侧跨湖，走到玻璃门旁按 E 开门。Esc 打开位置与操作，1 至 9 是漫游位置快捷键，9 回到中央公园。F 开关手电，G 对照反弹光，R 切换室内倒影，P 显示性能，H 隐藏界面。
+
+版本库已包括两处场景的光照缓存。更改遮挡几何、材质或灯光布局后，使用带 C++17 编译器和 Node.js 22.22 的环境执行 `npm run bake:light -- 768 park` 或 `npm run bake:light -- 768 hall`。运行 `npm run build:recorder` 可生成本地单文件试玩包。
+
+## 本地正篇 · 新千年游牧
+
+[从主线开始或继续](http://127.0.0.1:5186/story) · [从第三章独立试演](http://127.0.0.1:5186/story?chapter=3) · [第四章内磁层](http://127.0.0.1:5186/story?chapter=4) · [罗摩号生活筒](http://127.0.0.1:5186/rama)
+
+正篇是第一至四章与第五章开头的可玩改编。WASD 移动，Shift 加速，拖动观察，V 切换过肩，Q 聚焦，靠近目标按 E。CG 中按提示操作，方向键选择、E 确认，回车跳到下一句。Esc 暂停后可回溯、分章试演或切换画质。P 查看性能。存档和分支规则见 [ADR-0015](docs/adr/0015-story-path.md)。
+
+[分镜试演](http://127.0.0.1:5186/story?review=arrival)可直接打开，也能在正篇暂停菜单中进入当前段落。选中时间线上的一句，修改台词、机位或时长，拖动时间条或点播放。可切换到[罗摩号唤醒前夕](http://127.0.0.1:5186/story?review=briefing)或[次日清晨](http://127.0.0.1:5186/story?review=dawn)。草稿单独存在当前浏览器，可还原此句、导出本段 JSON。不会自动写入游戏正篇。
+
+罗摩号模型用 1 至 8 切换机位，拖动观察，滚轮变焦，M 展开地图，点击地名切换到该地点，R 复位，H 隐藏界面，P 查看帧率。[中央公园](http://127.0.0.1:5186/rama?view=park)与[步道近景](http://127.0.0.1:5186/rama?view=verge)共用剧情中的地形和[地面材质](public/rama/CREDITS.md)。墓园原址和湖心白色别墅按正篇布置。备选剖面单独预览。[政务双塔近景](http://127.0.0.1:5186/rama?view=tower)可用滚轮放大。部署静态站时还需要让 `/story` 和 `/rama` 回退到 index.html。
+
+## 在线试玩
+
+[《星际谜案 · 摇篮》](https://galactic-mystery-cradle.y1ka.chatgpt.site) 默认进入序章。首页按 E 开始序章，按 B 直接进入 GM-407 登艇体验，也可点击「自动连看」。[分镜审阅](https://galactic-mystery-cradle.y1ka.chatgpt.site/#/opening?review) 和 [GM-407 登艇](https://galactic-mystery-cradle.y1ka.chatgpt.site/#/preview/shuttle?view=walk) 也可以直接打开。可访问范围由 Sites 的站点权限决定。
+
+`npm run build:sites` 生成 `sites/cradle/dist`。用 `npm run preview -- --outDir sites/cradle/dist` 在本地检查实际发布包。构建只更新本地文件，发布时复用现有 Sites 项目。场景路径保存在网址的 `#` 之后，刷新不需要服务端路由回退。
+
+加载页按当前场景下载资源并统计实际接收的字节数。资源不完整或请求失败时自动重试一次。模型、材质和首帧准备完成后进入游戏。异常时可重新加载，或复制链接到支持 WebGL 2 的电脑浏览器。
+
+## 分享单个 HTML
+
+运行 `npm run build:html` 生成 `release/Cradle.html`。接收方将文件完整下载到电脑后，用支持 WebGL 2 的桌面浏览器打开，无需安装项目依赖。聊天应用的附件预览可能无法运行脚本。首页默认进入《摇篮》，也可以直接打开登艇体验、模型工坊或分镜审阅。
+
+单文件版保留项目原始 GLB、贴图、缩略图和 WAV，构建时逐一解码比对。路径使用文件名后面的 `#` 保存场景与视角，改名和移动文件不影响资源定位。普通网页部署仍用 `npm run build`。
+
 ## 第一章 · 工业一号舰
 
 从[互动序章《摇篮》](http://127.0.0.1:5186/opening)开始。20 个镜头共约 110 秒，等待玩家的时间另计。Q 聚焦，E 测试压差并压紧卡箍，W 或 ↑ 连续爬梯。出事后按 E 托住搭档，A / D 转肩对准红绳，再按 E 抓住。逐次按 E 换手，搭档最后会来接你。空格或 Esc 暂停，M 静音，F 全屏。

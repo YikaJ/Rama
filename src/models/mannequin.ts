@@ -2,6 +2,7 @@ import * as T from 'three'
 import { footing } from './footing'
 import { stairMotion, type DeckTravel } from './stairMotion'
 import { quay } from './structure'
+import { asset } from '../scene/paths.ts'
 
 // One reusable avatar. Keep the loader, mesh and animation buffers out of the
 // workshop until someone actually starts walking. Source in characters/CREDITS.txt.
@@ -47,7 +48,7 @@ export function mannequin() {
   const load = async () => {
     const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js')
     const { scene, animations } = await new GLTFLoader().loadAsync(
-      '/characters/mannequin.glb',
+      asset('/characters/mannequin.glb'),
     )
     scene.scale.setScalar(quay.person / 1.784)
     // The armature was authored facing +Z. The game looks down -Z.
@@ -122,8 +123,9 @@ export function mannequin() {
         // The upper-body clip starts on the left heel strike. Match it to
         // the leg solver on ascent and descent without wrapping backwards.
         const yaw = root.rotation.y
-        const direction =
-          (exterior ? Math.sin(yaw) : Math.cos(yaw)) < 0 ? -1 : 1
+        const forward = gait.flight && 'bottomX' in gait.flight ? -Math.sin(yaw) :
+          exterior ? Math.sin(yaw) : (gait.flight ? -1 : 1)*Math.cos(yaw)
+        const direction = forward < 0 ? -1 : 1
         const stepPhase = 0.25 + 0.5 * direction * index
         const sidePhase = 0.25 + 0.5 * gait.crossDirection * gait.crossIndex
         const error = sidePhase - stepPhase

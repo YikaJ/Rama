@@ -9,6 +9,11 @@ import {
 export type CameraSpace = {
   floorAt: typeof ferryFloor
   clearAt: typeof ferryClear
+  // A room can allow a lateral orbit when a wall closes the whole boom.
+  minimumOrbit?: number
+  // An open sky can be above the player. Keep the boom short and on
+  // the shoulder side when orbiting towards the floor or the zenith.
+  openSky?: (x: number, z: number) => boolean
 }
 
 const { clamp, damp, lerp, smoothstep } = MathUtils
@@ -31,12 +36,14 @@ export function followCamera(camera: PerspectiveCamera, space?: CameraSpace) {
     last = new Vector3(),
     goal = new Vector3(),
     travel = new Vector3()
+  let orbitSide = 0
   function reset(start: number, tilt = 0) {
     yaw = start
     omega = slope = 0
     angle = tilt
     nearMix = 0
     range = 2.25
+    orbitSide = 0
     shoulder = 0.48
   }
   function frame(
@@ -74,7 +81,7 @@ export function followCamera(camera: PerspectiveCamera, space?: CameraSpace) {
       : smoothstep(-p.z, 10.32, 11.34) * (1 - smoothstep(-p.z, 12.03, 13.21))
     nearMix = damp(nearMix, close ? 1 : 0, 12, dt)
     const boom = 2.79 - 0.86 * front - 0.51 * lobby - 0.795 * lintel
-    const length = lerp(boom, Math.min(1.53, boom * 0.74), nearMix)
+    const normalLength = lerp(boom, Math.min(1.53, boom * 0.74), nearMix)
     const turn = smoothstep(Math.abs(omega), 0.18, 2.52)
     shoulder = damp(
       shoulder,
@@ -92,10 +99,13 @@ export function followCamera(camera: PerspectiveCamera, space?: CameraSpace) {
     )
     angle = damp(angle, tilt, 13, dt)
     const pitch = angle + 0.128 - 0.44 * slope
+    const orbit = space?.openSky ? smoothstep(Math.abs(pitch),.37,1.18) : 0
+    const length = lerp(normalLength,pitch<0?.89-.18*nearMix:.63-.12*nearMix,orbit)
     const h = 1.226 + 0.14 * front + 0.136 * nearMix
-    const dy = Math.sin(pitch)
-    const dx = s + (c * shoulder) / length,
-      dz = c - (s * shoulder) / length
+    const dy = lerp(Math.sin(pitch), (pitch<0?.299-h+.13*nearMix:normalLength)/length,orbit)
+    const offset = lerp(shoulder,.61,orbit)
+    const dx = s + (c * offset) / length,
+      dz = c - (s * offset) / length
 
     // Probe a tapered volume, including a soft margin *before* a corner.
     // The margin influences only the lens. It never changes player collision.
@@ -156,8 +166,8 @@ export function followCamera(camera: PerspectiveCamera, space?: CameraSpace) {
           Math.sign(omega) * Math.min(Math.abs(error), Math.abs(omega) * ahead)
         const sx = Math.sin(ang),
           cz = Math.cos(ang)
-        const nx = sx + (cz * shoulder) / length,
-          nz = cz - (sx * shoulder) / length
+        const nx = sx + (cz * offset) / length,
+          nz = cz - (sx * offset) / length
         const startY = floorAt(px, pz) + h
         for (let d = 0.16; d < limit; d += 0.092) {
           if (
@@ -208,9 +218,52 @@ export function followCamera(camera: PerspectiveCamera, space?: CameraSpace) {
       else if (clearSight(start.x, z)) goal.set(start.x, start.y + travel.y, z)
       else if (clearSight(x, start.z)) goal.set(x, start.y + travel.y, start.z)
     }
+    // A fully contracted boom points through the head. Try adjacent angles
+    // on the same collision-tested arc, starting on the previous clear side.
+    // Keep yaw as the player's intent so walking clear restores the shoulder.
+    const radius = lerp(space?.minimumOrbit ?? 0,.816,orbit)
+    let lookYaw = yaw, lookPitch = pitch
+    if(radius>0){
+      const arm=Math.hypot(goal.x-p.x,goal.z-p.z)
+      if(arm<radius){
+        const baseAngle=yaw+Math.atan2(offset,length)
+        const facing = orbitSide || 1
+        function place(angle:number,dist:number) {
+          const x=dist*Math.sin(angle),z=dist*Math.cos(angle)
+          for(let j=1;j<=14;j++){
+            const f=j/14
+            if(!clearAt(p.x+f*x,p.z+f*z,.094,gates,p.y+h+f*dy*dist))return false
+          }
+          goal.set(p.x+x,p.y+h+dy*dist,p.z+z)
+          return true
+        }
+        search: for(const dist of [radius,radius*.82,radius*.65]){
+          for(let j=0;j<=24;j++){
+            for(const sign of [facing,-facing]){
+              const offset=j*Math.PI/24
+              const angle=baseAngle+sign*offset
+              if(!place(angle,dist))continue
+              let lo=Math.max(0,offset-Math.PI/24),hi=offset
+              for(let k=0;k<4;k++){
+                const mid=(lo+hi)*.5
+                if(place(baseAngle+sign*mid,dist))hi=mid
+                else lo=mid
+              }
+              if(j)orbitSide=sign
+              break search
+            }
+          }
+        }
+      }else if(arm>radius+.20)orbitSide=0
+      const bearing = radians(Math.atan2(goal.x-p.x,goal.z-p.z)-yaw)
+      const margin=.285+.12*orbit
+      lookYaw+=bearing-clamp(bearing,-margin,margin)
+      const distance=Math.hypot(goal.x-p.x,goal.z-p.z)
+      const toBody=Math.atan2(goal.y-p.y-1.24,distance)
+      lookPitch=clamp(pitch,toBody-.35-.104*orbit,toBody+.35)
+    }
     camera.position.copy(goal)
-    const lookPitch = pitch
-    focus.set(-s, -Math.tan(lookPitch), -c).add(camera.position)
+    focus.set(-Math.sin(lookYaw), -Math.tan(lookPitch), -Math.cos(lookYaw)).add(camera.position)
     camera.lookAt(focus)
     // Tight corners can bring the lens close. Preserve the over-shoulder
     // silhouette and never hand control to a first-person camera.

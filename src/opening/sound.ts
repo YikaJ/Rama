@@ -1,4 +1,5 @@
 import type { Gesture, OpeningClock } from './sequence'
+import { asset } from '../scene/paths'
 import { ease, dialogue, duration, openingSequence, rehearse, toTimecode } from './sequence'
 type Stem = 'ignition' | 'zhu' | 'tools' | 'shift'
 // Audio sprites are indexed in seconds. Mechanical foley follows actual
@@ -35,7 +36,7 @@ export function soundtrack(offline?: OfflineAudioContext, prepared?: Map<Stem, A
   const ready = Promise.all(
     (['zhu', 'tools', 'ignition', 'shift'] as Stem[]).map(async (id) => {
       if (buffers.has(id)) return
-      const response = await fetch('/opening/' + id + '.wav')
+      const response = await fetch(asset('/opening/' + id + '.wav'))
       if (!response.ok) throw Error(id + ' failed to load')
       buffers.set(id, await ctx.decodeAudioData(await response.arrayBuffer()))
     }),

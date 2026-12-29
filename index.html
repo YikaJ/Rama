@@ -7,9 +7,68 @@
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
     <meta name="theme-color" content="#080d16" />
+    <meta name="description" content="《星际谜案》互动序章。跟随祝影登上工业一号舰的外壁，完成一趟舱外检修。" />
+    <link rel="icon" href="data:," />
     <title>星际谜案 · 模型工坊</title>
+    <style>
+      html,body{margin:0;background:#03050a}
+      body.booting>main{visibility:hidden}
+      #launch{position:fixed;inset:0;z-index:10000;background:#03050a;color:#f2efe7;overflow:hidden;
+        font:400 16px/1.55 "PingFang SC","Microsoft YaHei",sans-serif;opacity:1;transition:opacity .38s ease}
+      #launch[hidden],#launch [hidden]{display:none!important}
+      #launch img,#launch::after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+      #launch img{object-position:44% 50%}
+      #launch::after{content:"";background:linear-gradient(90deg,#01040bf5 0%,#01050dc7 25%,#02070f2b 62%,#02060b14),
+         linear-gradient(0deg,#01061085,transparent 24%,transparent 78%,#01061047)}
+      #launchContent{position:absolute;left:9vw;top:50%;transform:translateY(-50%);width:min(26rem,83vw);z-index:1}
+      #launch .imprint{display:flex;align-items:center;font-size:clamp(.875rem,1.12vw,1.25rem);letter-spacing:.39em}
+      #launch .imprint::before{content:"";width:3rem;height:1px;margin-right:1.12rem;background:#d8b380}
+      #launch .name{display:block;font:600 clamp(4.2rem,8.5vw,10rem)/1.1 "Songti SC","Noto Serif SC",serif;
+        margin:clamp(1.18rem,3.3vh,3rem) 0 .16em;letter-spacing:.23em}
+      #launch .latin{display:block;font:400 clamp(.86rem,1.19vw,1.38rem) ui-monospace,monospace;letter-spacing:1.68em;margin-left:.23em}
+      #launchMeter{width:min(100%,22rem);margin-top:clamp(2.5rem,10vh,7rem)}
+      #launchHint{display:flex;align-items:baseline;justify-content:space-between;gap:.5em;
+        color:#f3f2ed;font-size:.94rem;letter-spacing:.09em}
+      #launchValue{color:#a7e6ff;font:500 1rem ui-monospace,monospace;font-variant-numeric:tabular-nums}
+      #launchBar{height:3px;background:#ccdbe536;position:relative;margin:1rem 0 .83rem;overflow:hidden;border-radius:3px}
+      #launchBar i{display:block;height:100%;background:#a0e8fa;transform:scaleX(0);transform-origin:0 0;transition:transform .15s linear}
+      #launchBar::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,#fff8,transparent);
+        transform:translateX(-100%);animation:loadingSweep 2.4s linear infinite}
+      @keyframes loadingSweep{to{transform:translateX(100%)}}
+      #launchDetail{color:#c5d1dc;font:400 .875rem/1.5 ui-monospace,"PingFang SC",sans-serif;letter-spacing:.045em}
+      #launchActions{display:flex;gap:.75rem;flex-wrap:wrap;margin-top:1.4rem}
+      #launchActions button{font:inherit;background:#102335bb;border:1px solid #a4d5ec70;color:#eaf7fa;
+        padding:.52em 1.22em;cursor:pointer;border-radius:5px}
+      #launchActions button:hover{background:#24506c}
+      #launch.ending{opacity:0;pointer-events:none}
+      #launch.failed #launchHint{font-weight:600;font-size:1.25rem;margin-bottom:.45rem}
+      #launch.failed #launchDetail{font:400 1rem/1.7 "PingFang SC","Microsoft YaHei",sans-serif}
+      @media(max-height:500px){#launch .name{font-size:3.7rem;margin-top:1rem}#launchMeter{margin-top:1.4rem}}
+      @media(max-width:600px){#launch img{object-position:57% 50%}#launchContent{top:60%}#launch .latin{letter-spacing:1.23em}}
+      @media(prefers-reduced-motion:reduce){#launchBar::after{animation:none}#launch{transition:none}}
+    </style>
   </head>
-  <body style="visibility: hidden; background: #05080d">
+  <body class="booting">
+    <div id="launch">
+      <img src="/art/cradle.webp" fetchpriority="high" alt="" />
+      <div id="launchContent">
+        <div class="imprint">星际谜案</div>
+        <strong class="name">摇篮</strong><span class="latin">CRADLE</span>
+        <div id="launchMeter">
+          <div id="launchHint">
+            <span role="status" id="launchStatus">正在启动</span>
+            <span id="launchValue">0%</span>
+          </div>
+          <div id="launchBar" role="progressbar" aria-label="加载进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+          <div id="launchDetail">正在连接工业一号舰</div>
+          <div id="launchActions" hidden>
+            <button id="launchRetry" type="button">重新加载</button>
+            <button id="launchCopy" type="button" hidden>复制链接</button>
+          </div>
+          <noscript>请在启用 JavaScript 的桌面浏览器中打开，应用内文件预览可能无法运行游戏。</noscript>
+        </div>
+      </div>
+    </div>
     <main>
       <canvas id="view" aria-label="三维模型，拖动旋转，滚轮缩放"></canvas>
       <header>
@@ -61,6 +120,7 @@
             </svg>
             开场 CG
           </a>
+          <a id="rama" href="/rama">罗摩号</a>
         </div>
         <h1></h1>
         <div id="stats"></div>

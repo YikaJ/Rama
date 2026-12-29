@@ -165,13 +165,13 @@ export function clearAt(
 export type Walker = { x: number; z: number }
 // Resolve along each axis in short substeps so running, diagonals and a slow
 // frame cannot jump a door jamb. Preserve movement parallel to a blocked face.
-export function advance(p: Walker, dx: number, dz: number, gates: Clearances) {
+export function advance(p: Walker, dx: number, dz: number, gates: Clearances, canStep = clearAt) {
   const n = Math.ceil(Math.hypot(dx, dz) / 0.045)
   for (let i = 0; i < n; i++) {
     const x = p.x + dx / n,
       z = p.z + dz / n
-    if (clearAt(x, p.z, radius, gates)) p.x = x
-    if (clearAt(p.x, z, radius, gates)) p.z = z
+    if (canStep(x, p.z, radius, gates)) p.x = x
+    if (canStep(p.x, z, radius, gates)) p.z = z
   }
 }
 

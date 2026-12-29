@@ -1,0 +1,163 @@
+#story[data-mode='review'] > :not(#rehearsal) {
+  display: none;
+}
+#rehearsal {
+  height: 100%;
+  background: #050a10;
+  color: #d9e5ef;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(310px, 24vw, 420px);
+  overflow: auto;
+  color-scheme: dark;
+}
+#rehearsal .timeline {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  align-content: center;
+  gap: 1.3em;
+  padding: 2.6vw;
+  min-width: 0;
+}
+#story #rehearsal header {
+  display: flex;
+  position: static;
+  background: none;
+  border: none;
+  padding: 0;
+  justify-content: space-between;
+  align-items: center;
+  pointer-events: auto;
+}
+#rehearsal #monitorFrame {
+  align-self: center;
+  position: relative;
+  aspect-ratio: 16/9;
+  max-width: 100%;
+  max-height: 100%;
+  background: #000;
+  overflow: hidden;
+}
+#monitorFrame::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-block: 5.6cqw solid black;
+}
+#monitorFrame {
+  container-type: inline-size;
+}
+#story #monitorFrame #captions {
+  bottom: 13%;
+  font-size: clamp(13px, 1.57cqw, 21px);
+  max-width: 86%;
+  white-space: pre-line;
+}
+#rehearsal .scrub,
+#sceneStrip,
+#rehearsal .editActions {
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+}
+#sceneStrip {
+  flex-wrap: wrap;
+  gap: 0.35em;
+}
+#story #rehearsal button {
+  padding: 0.63em 1em;
+  background: #172738;
+  border: 1px solid #344552;
+  font-size: 0.9em;
+  border-radius: 4px;
+}
+#story #rehearsal #reviewPlay,
+#story #rehearsal #exportTake {
+  background: #bee7f2;
+  color: #0a1b25;
+  font-weight: 600;
+}
+#story #sceneStrip button {
+  padding: 0.8em 0.5em;
+  white-space: nowrap;
+  font-size: 0.8em;
+  border-bottom: 2px solid #344552;
+}
+#story #sceneStrip button[aria-pressed='true'] {
+  background: #213e50;
+  color: #b6edff;
+  border-bottom-color: #8ed2ec;
+}
+#story #rehearsal button:hover {
+  filter: brightness(1.22);
+}
+#scrubber {
+  flex: 1;
+  min-width: 64px;
+  accent-color: #82cee4;
+  cursor: pointer;
+}
+#reviewTime {
+  font: 14px monospace;
+}
+#rehearsal aside {
+  background: #0e1823;
+  border-left: 1px solid #293a4b;
+  padding: 2.6vw 1.55em;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25em;
+  overflow: auto;
+}
+#rehearsal label {
+  display: grid;
+  gap: 0.4em;
+  color: #a4b5c3;
+  font-size: 0.92em;
+}
+#story #rehearsal aside :is(select, textarea, input) {
+  width: 100%;
+  min-width: 0;
+  background: #07111c;
+  border: 1px solid #2c4256;
+  border-radius: 4px;
+  padding: 0.72em;
+  font: inherit;
+  letter-spacing: 0.04em;
+  color: #f2f6f9;
+  resize: vertical;
+}
+#story #rehearsal aside label {
+  min-width: 0;
+}
+#takeNo {
+  padding-top: 1.35em;
+  border-top: 1px solid #334452;
+}
+#rehearsal .editActions button {
+  flex: 1;
+}
+#draftNotice {
+  font-size: 0.83em;
+  line-height: 1.75;
+  color: #99adbe;
+  margin: 0;
+}
+@media (max-width: 860px) {
+  #rehearsal {
+    grid-template-columns: 100%;
+    grid-template-rows: auto auto;
+  }
+  #rehearsal .timeline {
+    display: flex;
+    flex-direction: column;
+    padding: 1.3em;
+    gap: 0.75em;
+  }
+  #monitorFrame {
+    width: 100%;
+  }
+  #rehearsal aside {
+    overflow: visible;
+  }
+}
