@@ -324,6 +324,11 @@ export function thirdPerson(
   }
   return {
     keys,
+    carry(dx: number, dy: number) {
+      p.x += dx
+      p.y += dy
+      lens.carry(dx, dy)
+    },
     release,
     enable,
     reset,

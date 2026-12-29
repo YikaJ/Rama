@@ -1,11 +1,12 @@
 import { pageURL } from './scene/paths.ts'
 import { touchGame } from './scene/phone.ts'
-// Locked per view, independent of playback or camera motion.
+// Upper bounds for the 3D scene only. The display does not change size when
+// the player changes quality or the frame budget reduces the internal image.
 export const profiles = {
   ultra: {
     name: '极致',
-    pixels: 5300000,
-    dpr: 2,
+    pixels: 4096 * 4096,
+    dpr: 4,
     shadow: 4096,
     reflection: 1280,
     occlusion: 24,
@@ -13,8 +14,8 @@ export const profiles = {
   },
   veryHigh: {
     name: '超高',
-    pixels: 3300000,
-    dpr: 1.75,
+    pixels: 5120 * 2880,
+    dpr: 3.5,
     shadow: 3072,
     reflection: 960,
     occlusion: 16,
@@ -22,8 +23,8 @@ export const profiles = {
   },
   high: {
     name: '高',
-    pixels: 1840000,
-    dpr: 1.45,
+    pixels: 3840 * 2160,
+    dpr: 3,
     shadow: 2048,
     reflection: 704,
     occlusion: 10,
@@ -31,8 +32,8 @@ export const profiles = {
   },
   medium: {
     name: '中',
-    pixels: 1320000,
-    dpr: 1.16,
+    pixels: 2560 * 1440,
+    dpr: 2.5,
     shadow: 1536,
     reflection: 512,
     occlusion: 7,
@@ -40,8 +41,8 @@ export const profiles = {
   },
   low: {
     name: '低',
-    pixels: 880000,
-    dpr: 1,
+    pixels: 1920 * 1080,
+    dpr: 1.5,
     shadow: 1024,
     reflection: 320,
     occlusion: 4,
@@ -61,6 +62,12 @@ export function readQuality() {
   } catch {}
   return touchGame() ? 'medium' : 'high'
 }
+type Size = [number, number]
+const pixels = (width: number, height: number, scale: number): Size => [
+  Math.max(1, Math.round(width * scale)),
+  Math.max(1, Math.round(height * scale)),
+]
+
 export function dimensions(
   width: number,
   height: number,
@@ -73,5 +80,54 @@ export function dimensions(
     p.dpr,
     Math.sqrt(p.pixels / (width * height)),
   )
-  return [Math.round(width * ratio), Math.round(height * ratio)]
+  return pixels(width, height, ratio)
+}
+
+export function frameSize(
+  cssWidth: number,
+  cssHeight: number,
+  dpr: number,
+  quality: Quality,
+  scale: number,
+  maxSide = 8192,
+  handheld = false,
+) {
+  const screen = pixels(cssWidth, cssHeight, dpr)
+  // A large external monitor or browser zoom can exceed a WebGL surface.
+  // Cap both axes together, with a smaller memory budget for a phone.
+  const maxArea = handheld ? 4194304 : 16777216
+  const output = pixels(
+    ...screen,
+    Math.min(
+      1,
+      maxSide / Math.max(...screen),
+      Math.sqrt(maxArea / (screen[0] * screen[1])),
+    ),
+  )
+  const base = dimensions(cssWidth, cssHeight, dpr, quality)
+  const nominal = pixels(
+    ...base,
+    Math.min(1, output[0] / base[0], output[1] / base[1]),
+  )
+  const scene = pixels(...nominal, Math.min(1, scale))
+  const viewport: Size = [cssWidth, cssHeight]
+  return { viewport, screen, output, scene }
+}
+export type FrameSize = ReturnType<typeof frameSize>
+
+export function resolutionText({ screen, output, scene }: FrameSize) {
+  const native = output[0] === screen[0] && output[1] === screen[1]
+  const full = scene[0] === screen[0] && scene[1] === screen[1]
+  const percent = full
+    ? 100
+    : Math.min(99, Math.round((100 * scene[0]) / screen[0]))
+  return (
+    '场景 ' +
+    scene.join(' × ') +
+    '  ' +
+    percent +
+    '%\n输出 ' +
+    output.join(' × ') +
+    (native ? '  原生' : '  屏幕 ' + screen.join(' × '))
+  )
 }

@@ -2,8 +2,8 @@ import { pageURL, replacePage } from './scene/paths.ts'
 import type { boarding } from './boarding'
 import type { WebGLInfo } from 'three'
 import { FerryStats, type Metrics } from './ferryStats'
-import { profiles, readQuality, type Quality } from './quality'
-import { GpuTimer, RenderBudget } from './renderBudget'
+import { profiles, readQuality, resolutionText, type Quality } from './quality'
+import type { RenderEngine } from './rendering/engine'
 import { actions, isAction } from './models/ferry/sequence'
 
 const meter = new FerryStats(),
@@ -54,41 +54,25 @@ export function bindResources(read: typeof resources) {
 }
 export const monitoring = () => !hud.hidden && !finished
 const adaptive = item<HTMLInputElement>('adaptive')
-const budget = new RenderBudget()
-let gpu: GpuTimer,
-  previous = 0,
-  internal = [0, 0]
-export function bindPerformance(gl: WebGL2RenderingContext) {
-  gpu = new GpuTimer(gl)
-}
-export function internalSize(w: number, h: number) {
-  return (internal = [
-    Math.round(w * budget.scale),
-    Math.round(h * budget.scale),
-  ])
+let engine: RenderEngine
+let previous = 0
+export function bindPerformance(owner: RenderEngine) {
+  engine = owner
 }
 export function resetBudget() {
   previous = 0
-  budget.reset()
-  gpu.reset()
+  engine.reset()
 }
 export function suspendMeter() {
   meter.suspend()
   previous = 0
 }
-export function beforeDraw(time: number, area: string, walking: boolean) {
-  const sample = gpu.read()
-  if (sample && (!hud.hidden || testing) && !finished)
-    meter.recordGpu(sample.area, sample.ms)
+export function measureDraw(time: number, area: string, walking: boolean, draw: () => void) {
   const dt = previous ? time - previous : 0
   previous = time
-  const resize =
-    walking && adaptive.checked && dt > 0 && budget.add(dt, sample?.ms, station)
-  if (walking || !hud.hidden || testing) gpu.begin(area)
-  return resize
-}
-export function afterDraw() {
-  gpu.end()
+  const sample = engine.frame(dt, area, draw, walking && adaptive.checked ? 'adaptive' : 'fixed')
+  if (sample && (!hud.hidden || testing) && !finished)
+    meter.recordGpu(sample.area, sample.ms)
 }
 
 let completed: ReturnType<typeof snapshot> | undefined
@@ -104,18 +88,19 @@ function snapshot() {
     dpr: devicePixelRatio,
     resolution: [canvas.width, canvas.height],
     finished,
-    gpuTimer: gpu.supported,
+    gpuTimer: engine.gpu.supported,
+    layout: engine.layout,
     resources: resources(),
     slowest: meter.slowest(),
     ...(station ? { station: true, current: frameNow } : {}),
     ...(onboard || station
       ? {
           route,
-          internalResolution: internal,
+          internalResolution: engine.layout?.scene,
           adaptive: adaptive.checked,
-          scale: budget.scale,
-          minScale: budget.minScale,
-          scaleChanges: budget.changes,
+          scale: engine.budget.scale,
+          minScale: engine.budget.minScale,
+          scaleChanges: engine.budget.changes,
         }
       : {}),
     ...meter.summary(),
@@ -128,10 +113,7 @@ function present() {
   item('resolution').textContent =
     profiles[result.quality].name +
     '　' +
-    (result.internalResolution ?? result.resolution).join(' × ') +
-    (onboard || station
-      ? '　' + Math.round((result.scale ?? 1) * 100) + '%'
-      : '　WebGL 2')
+    (result.layout ? resolutionText(result.layout) : result.resolution.join(' × '))
   const value = (name: string, v: string) =>
     '<div><span>' + name + '</span><b>' + v + '</b></div>'
   item('rates').innerHTML =
@@ -145,7 +127,7 @@ function present() {
       'GPU P95',
       m.gpuP95
         ? fmt(m.gpuP95) + ' ms'
-        : gpu.supported
+        : engine.gpu.supported
           ? '采样中'
           : '浏览器未提供',
     ) +
@@ -275,7 +257,7 @@ export function resetStats() {
   testing = finished = requestedEnd = false
   select.disabled = adaptive.disabled = false
   meter.reset()
-  gpu?.reset()
+  engine?.resetTiming()
   last = lastDraw = 0
   if (!hud.hidden) present()
 }

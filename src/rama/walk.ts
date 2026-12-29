@@ -1,6 +1,7 @@
 import type { CameraSpace } from '../boardingCamera'
+import { flowerPath } from './flowerPlan.ts'
 import { parkBounds, lawnClear, islandPath } from './grounds.ts'
-import { fountainZ, sideWalk } from './plan.ts'
+import { fountainZ, lakeLiftX, liftZ, sideWalk } from './plan.ts'
 import { groundAt, pathHeight, walkBack, walkFront, walkHalf } from './grade.ts'
 import {
   clockRadius,
@@ -19,6 +20,10 @@ export function stairAt(x: number, z = hallZ) {
 }
 const doorX = hallX - gateZ
 export function floorAt(x: number, z: number) {
+  if (z >= liftZ - 5.25 && z <= liftZ + 2) {
+    if (Math.abs(x) < 3.05) return 0.074
+    if (Math.abs(x - lakeLiftX) < 3.05) return 0.035
+  }
   const lateral = Math.abs(z - hallZ)
   if (x > 117.22 && x < 240 && lateral > 2.15 && islandPath(x, z)) {
     const R = Math.hypot(x - 178, lateral / 0.52)
@@ -43,7 +48,8 @@ export function floorAt(x: number, z: number) {
   return groundAt(x, z)
 }
 export const walks: Record<string, [number, number, number, number]> = {
-  metro: [0, 42.26, 0, -0.22],
+  metro: [0, 42.26, Math.PI, -0.12],
+  landing: [lakeLiftX, 40.9, 0, -0.13],
   hall: [175.64, hallZ - 0.16, -1.31, -0.035],
   back: [hallX + 5.54, hallZ - 2.06, 2.11, -0.068],
   desk: [hallX - 2.85, hallZ + 4.36, 1.61, 0.141],
@@ -51,6 +57,7 @@ export const walks: Record<string, [number, number, number, number]> = {
   door: [167.95, hallZ, -Math.PI / 2, 0.03],
   rose: [142.65, hallZ - 0.51, -Math.PI / 2, -0.034],
   park: [0, 34.8, 0, -0.289],
+  flowers: [flowerPath(28), 28, -0.034, -0.255],
   plaza: [-10.93, -25.99, -1.382, -0.18],
   lake: [76, hallZ, -Math.PI / 2, 0.0],
 }
@@ -63,6 +70,7 @@ export function mayWalk(x: number, z: number, door: number, r = radius, eye?: nu
     dz = hallX - x,
     side = Math.abs(dx)
   if (eye !== undefined && eye < floorAt(x, z) + r) return false
+  if (Math.abs(x - lakeLiftX) < 2.13 - r && z >= fountainZ && z < liftZ - 2 - r) return true
   if (x < parkBounds.east) return lawnClear(x, z, r, eye)
   if (x > 117.25 && x < 241 && islandPath(x, z, r, eye)) return true
   if (x <= 117.25 || x > 235) return x < 309.23 && side < (eye && eye > 1.46 ? 4.7 : 1.925 - r)

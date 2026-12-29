@@ -1,0 +1,133 @@
+#rama .sunTime {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.48em;
+  font:
+    500 13px/1.5 system-ui,
+    sans-serif;
+  letter-spacing: 0.055em;
+  color: #fff3d7;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.sunTime svg {
+  width: 18px;
+  height: 18px;
+}
+#rama #sunMenu {
+  position: absolute;
+  z-index: 20;
+  top: max(11%, 72px);
+  right: max(3.9%, var(--phoneRight, 0px));
+  width: min(356px, 90vw);
+  padding: 16px 20px 18px;
+  box-sizing: border-box;
+  color: #fff4df;
+  background: linear-gradient(120deg, #171d29f5, #17232ff2);
+  border: 1px solid #ffe5bc45;
+  box-shadow: 0 16px 60px #09132145;
+  border-radius: 9px;
+  pointer-events: auto;
+  text-shadow: none;
+  letter-spacing: 0.04em;
+  font:
+    500 14px/1.5 system-ui,
+    sans-serif;
+}
+#rama #sunMenu header {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  position: static;
+  padding: 0;
+  width: auto;
+  color: inherit;
+}
+#sunMenu strong {
+  font-size: 15px;
+  letter-spacing: 0.14em;
+  font-weight: 500;
+}
+#sunMenu output {
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  color: #ffdaaf;
+}
+#rama #sunMenu button {
+  padding: 7px 6px;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  color: #e1e5ec;
+  font: inherit;
+  white-space: nowrap;
+}
+#rama #sunMenu header button {
+  font: 21px/1 system-ui;
+  margin-left: auto;
+  padding: 3px 7px;
+}
+#rama #sunMenu button[aria-pressed='true'],
+#rama #sunMenu button:hover {
+  background: #ffe2ba20;
+  color: #ffe2ba;
+}
+#sunMenu input {
+  display: block;
+  appearance: none;
+  box-sizing: border-box;
+  width: 100%;
+  height: 9px;
+  border: 0;
+  border-radius: 6px;
+  margin: 20px 0 14px;
+  cursor: pointer;
+  touch-action: none;
+  background: linear-gradient(
+    90deg,
+    #465085,
+    #8270a5 18%,
+    #ffb194 26%,
+    #fff5da 44%,
+    #f8e6cc 59%,
+    #ffb376 71%,
+    #ea8693 78%,
+    #635689 87%,
+    #465085
+  );
+}
+#sunMenu input::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 20px;
+  background: #fff6dc;
+  border: 2px solid #3c3437;
+  border-radius: 5px;
+  box-shadow: 0 1px 3px #0005;
+}
+.sunModes,
+.sunPresets {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.sunModes {
+  margin-top: 8px;
+  padding-top: 9px;
+  border-top: 1px solid #c8d9e82e;
+}
+@media (max-height: 545px), (max-width: 860px) {
+  #rama .sunTime time {
+    display: none;
+  }
+  #rama #sunMenu {
+    top: 60px;
+    right: 5%;
+    padding: 10px 16px;
+  }
+  #rama .sunTime {
+    font-size: 12px;
+  }
+}

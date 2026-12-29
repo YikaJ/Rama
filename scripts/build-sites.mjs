@@ -48,7 +48,6 @@ for (const file of [
 const index = join(outDir, 'index.html')
 const html = (await readFile(index, 'utf8'))
   .replace('<html lang="zh-CN">', '<html lang="zh-CN" data-cradle="site">')
-  .replace('星际谜案 · 模型工坊', '星际谜案 · 摇篮')
   .replace('href="/opening"', 'href="#/opening"')
   .replace(
     '</head>',

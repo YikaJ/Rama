@@ -1,6 +1,8 @@
-# 星际谜案 · 轨道城模型工坊
+# 星际谜案 · 罗摩号
 
-**后续资产按剧本需要制作。** GM-407 用于验证品质上限和性能。开工时先看[制作决策索引与本次经验](docs/adr/README.md)，按问题找到原因、取舍和测试。
+[公开漫游](https://galactic-mystery-cradle.y1ka.chatgpt.site/) · [本机首页](http://127.0.0.1:5186/) · [统一渲染](docs/adr/0018-unified-renderer.md) · [日照与连续世界](docs/adr/0019-rama-exploration.md)
+
+首页直接进中央公园。按 Esc 打开「地点与操作」，可沿路走到花径、车站和湖边。菜单也保留模型工坊、登艇、全城俯瞰与已有剧情入口。
 
 [建模精度](docs/adr/0001-script-driven-modeling.md) · [结构与质感](docs/adr/0002-materials-and-storytelling.md) · [画质与性能验收](docs/adr/0003-rendering-and-performance.md) · [加载与帧预算](docs/adr/0004-gm407-scene-detail-and-frame-budget.md) · [角色与镜头](docs/adr/0005-character-and-camera.md) · [货舱交互](docs/adr/0006-cargo-interaction.md) · [子弹时间](docs/adr/0007-focus-and-time.md) · [舱门与防夹](docs/adr/0008-manual-passage-doors.md) · [运动调度](docs/adr/0009-motion-scheduling.md) · [空间查询](docs/adr/0010-scene-queries.md)
 
@@ -30,17 +32,17 @@ bash scripts/cloud-install.sh
 
 [公开试乘 R04](https://galactic-mystery-cradle.y1ka.chatgpt.site/#/rama?view=rail) · [本机中央公园站](http://127.0.0.1:5186/rama?view=rail) · [中央商务区换乘站](http://127.0.0.1:5186/rama?view=rail&line=R04&stop=R04L05)
 
-从首页点「城内轨道」，也可从公园草坪回身走到 A 口进站。R04 默认从中央公园开往调蓄湖。列车停稳后可以走进打开的车门，或按 E 走向最近的车门。WASD 或手机摇杆可以接管移动。G 在车外观景和第三人称之间切换。区间行驶时按 E 可快进至进站前，开门后按 E 下车。手机端直接点对应按钮。
+从公园草坪转身沿花带走到中央公园站 A 口，或点「步行去车站」。门口按 E，角色走入轿厢，随电梯升至站台。列车停稳后可手动进门，或按 E 走向最近的车门。G 切换车外跟拍，区间内按 E 加速，开门后按 E 下车。调蓄湖站点「A 出站」，角色会走向电梯、等待开门并下楼。手机横屏使用同名按钮。
 
-M 或「线路图」打开选站面板。点选本站可以换向或换乘，选其他站则从该站开始试乘。换乘需要先下车。R04 的中央公园、调蓄湖和议政厅接入已有场景，其他站点从 A 口前往附近街区的俯瞰机位。站点和运行方式见[城轨设计说明](docs/adr/0017-rama-rail.md)。
+站台按 M 打开线路图。同线选站从当前站出发，到站自动下车，方向调整需先下车。其他线路仍是独立预览。中央公园、调蓄湖两站有电梯下到地面。见[城轨设计说明](docs/adr/0017-rama-rail.md)。
 
 ## 罗摩号 · 第三人称漫游
 
-默认开启电影调色。漫游或全景下按 C 在原色和电影调色之间切换，手机漫游时点「位置与操作」中的「电影调色」。其他镜头可在对应场景网址参数里加入 `grade=original` 比较原色。色调选择只影响当前场景，不写入存档。
+舰内一昼夜约 24 分钟。按 Y 或点击「日照」，可拖动时刻、选择晨曦到夜航的预设、恢复随航行或用两分钟预览一天。[黄昏花径](http://127.0.0.1:5186/?start=flowers&hour=18.3&cycle=1) 从 18 时 18 分开始，移除 cycle 参数可固定时刻。C 单独切换电影调色。
 
 [中央公园](http://127.0.0.1:5186/rama?view=walk&start=park) · [全景运镜](http://127.0.0.1:5186/rama?view=walk&start=park&reveal=1) · [唤醒厅](http://127.0.0.1:5186/rama?view=walk)
 
-WASD 移动，Shift 加速，鼠标拖动或方向键环顾，V 切换过肩远近，Q 聚焦。在入口草坪按 E 观看生活筒，空格暂停，左右方向键每次调 3 秒，Esc 返回原站位。沿喷泉东侧跨湖，走到玻璃门旁按 E 开门。Esc 打开位置与操作，1 至 9 是漫游位置快捷键，9 回到中央公园。F 开关手电，G 对照反弹光，R 切换室内倒影，P 显示性能，H 隐藏界面。
+WASD 移动，Shift 加速，鼠标拖动或方向键环顾，V 切换过肩远近，Q 聚焦。在入口草坪按 E 观看生活筒，空格暂停，左右方向键每次调 3 秒，Esc 返回原站位。沿喷泉东侧跨湖，走到玻璃门旁按 E 开门。Esc 打开地点与操作，1 至 9 启动步行引导，9 沿路回到中央公园。手动移动立即接管。F 开关手电，G 对照反弹光，R 切换室内倒影，P 显示性能，H 隐藏界面。
 
 漫游时按 8 到喷泉广场，按 E 等候停泵。等水声消失后沿东侧跨湖桥走到检修格栅，或按 7 到桥面，按 E 听桥下的声音。这个可选片段与正篇存档相互独立。M 开关声音。场景尺度、两组照明和限制见 [ADR-0016](docs/adr/0016-rama-park-lighting.md)。
 
@@ -60,7 +62,7 @@ WASD 移动，Shift 加速，鼠标拖动或方向键环顾，V 切换过肩远�
 
 [中央公园漫游](https://galactic-mystery-cradle.y1ka.chatgpt.site/#/rama?view=walk&start=park) · [唤醒厅](https://galactic-mystery-cradle.y1ka.chatgpt.site/#/rama?view=walk) · [正篇](https://galactic-mystery-cradle.y1ka.chatgpt.site/#/story) · [独立试演第三章](https://galactic-mystery-cradle.y1ka.chatgpt.site/#/story?chapter=3)。手机请横屏游玩，主线和分镜草稿只保存在当前浏览器。
 
-[《星际谜案 · 摇篮》](https://galactic-mystery-cradle.y1ka.chatgpt.site) 默认进入序章。首页按 E 开始序章，按 B 直接进入 GM-407 登艇体验，也可点击「自动连看」。[分镜审阅](https://galactic-mystery-cradle.y1ka.chatgpt.site/#/opening?review) 和 [GM-407 登艇](https://galactic-mystery-cradle.y1ka.chatgpt.site/#/preview/shuttle?view=walk) 也可以直接打开。可访问范围由 Sites 的站点权限决定。
+[首页](https://galactic-mystery-cradle.y1ka.chatgpt.site/)进入中央公园。打开[互动序章《摇篮》](https://galactic-mystery-cradle.y1ka.chatgpt.site/#/opening)后按 E 开始，按 B 直接进入 GM-407 登艇体验，也可点击「自动连看」。[分镜审阅](https://galactic-mystery-cradle.y1ka.chatgpt.site/#/opening?review) 和 [GM-407 登艇](https://galactic-mystery-cradle.y1ka.chatgpt.site/#/preview/shuttle?view=walk) 也可以直接打开。可访问范围由 Sites 的站点权限决定。
 
 `npm run build:sites` 生成 `sites/cradle/dist`。用 `npm run preview -- --outDir sites/cradle/dist` 在本地检查实际发布包。构建只更新本地文件，发布时复用现有 Sites 项目。场景路径保存在网址的 `#` 之后，刷新不需要服务端路由回退。
 
@@ -68,7 +70,7 @@ WASD 移动，Shift 加速，鼠标拖动或方向键环顾，V 切换过肩远�
 
 ## 分享单个 HTML
 
-运行 `npm run build:html` 生成 `release/Cradle.html`。接收方将文件完整下载到电脑后，用支持 WebGL 2 的桌面浏览器打开，无需安装项目依赖。聊天应用的附件预览可能无法运行脚本。首页默认进入《摇篮》，也可以直接打开登艇体验、模型工坊或分镜审阅。
+运行 `npm run build:html` 生成 `release/Cradle.html`。接收方将文件完整下载到电脑后，用支持 WebGL 2 的桌面浏览器打开，无需安装项目依赖。聊天应用的附件预览可能无法运行脚本。首页默认进入中央公园，也可以从「地点与操作」打开序章、登艇体验或模型工坊。
 
 单文件版保留项目原始 GLB、贴图、缩略图和 WAV，构建时逐一解码比对。路径使用文件名后面的 `#` 保存场景与视角，改名和移动文件不影响资源定位。普通网页部署仍用 `npm run build`。
 
@@ -128,13 +130,13 @@ WASD 移动，Shift 加速，鼠标拖动或方向键环顾，V 切换过肩远�
 
 | 画质 | URL 值 | 像素预算 | 最大像素比 | 阴影边长 | 倒影宽度 | 遮蔽 / 景深采样 |
 |---|---|---:|---:|---:|---:|---:|
-| 极致 | ultra | 530 万 | 2 | 4096 | 1280 | 24 / 16 |
-| 超高 | veryHigh | 330 万 | 1.75 | 3072 | 960 | 16 / 10 |
-| 高 | high | 184 万 | 1.45 | 2048 | 704 | 10 / 6 |
-| 中 | medium | 132 万 | 1.16 | 1536 | 512 | 7 / 4 |
-| 低 | low | 88 万 | 1 | 1024 | 320 | 4 / 2 |
+| 极致 | ultra | 1678 万 | 4 | 4096 | 1280 | 24 / 16 |
+| 超高 | veryHigh | 1475 万 | 3.5 | 3072 | 960 | 16 / 10 |
+| 高 | high | 829 万 | 3 | 2048 | 704 | 10 / 6 |
+| 中 | medium | 369 万 | 2.5 | 1536 | 512 | 7 / 4 |
+| 低 | low | 207 万 | 1.5 | 1024 | 320 | 4 / 2 |
 
-渲染宽高按窗口、设备像素比和预算取最小缩放系数，再四舍五入。五档不改变剧情或机构状态。靠近时使用 GM–407 的完整外壳。远景从同一份几何生成，按物体在画面上的大小切换。
+表中是三维场景的上限。输出画布独立匹配显示像素，内部根据画质和帧预算调节。P 面板显示场景与输出两组数值。五档不改变剧情或机构状态。靠近时使用 GM–407 的完整外壳。远景从同一份几何生成，按物体在画面上的大小切换。
 
 [整段曲面涂装](http://127.0.0.1:5186/preview/shuttle?view=livery&at=0)、[右舷特写](http://127.0.0.1:5186/preview/shuttle?view=starboardMark&at=0) 与 [左舷特写](http://127.0.0.1:5186/preview/shuttle?view=portMark&at=0) 用于检查艇身弧度、喷涂区留白和管路接口。调整标识或零件位置后运行 `npm test` 做字面遮挡检查。
 

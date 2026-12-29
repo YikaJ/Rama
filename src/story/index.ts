@@ -10,9 +10,8 @@ import { caseAudio } from '../caseAudio'
 import { launch } from '../scene/launch'
 import { linkTo, pageURL, replacePage } from '../scene/paths'
 import { loadSurfaces, vec } from '../opening/fabric'
-import { film, reflections } from '../opening/film'
-import { dimensions, readQuality, isQuality } from '../quality'
-import { GpuTimer, RenderBudget } from '../renderBudget'
+import { createSceneRenderer, reflections } from '../rendering/film'
+import { readQuality, isQuality } from '../quality'
 import { cylinder } from '../rama/hull'
 import { paintAtlas } from '../rama/atlas'
 import { garden } from '../rama/garden'
@@ -62,14 +61,9 @@ function readSave() {
 export async function playStory() {
   const canvas = layout()
   const game = el('story')
-  const renderer = new T.WebGLRenderer({ canvas, powerPreference: 'high-performance' })
+  const { engine, renderer, post } = createSceneRenderer(canvas)
   const camera = new T.PerspectiveCamera(62, innerWidth / innerHeight, 0.048, 1400)
-  renderer.toneMapping = T.ACESFilmicToneMapping
-  renderer.info.autoReset = false
-  renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = T.PCFSoftShadowMap
-  const post = film(renderer),
-    world = new T.Scene()
+  const world = new T.Scene()
   world.background = new T.Color(0x010611)
   const ambient = new T.HemisphereLight(0xe0edff, 0x8093a4, 1.25)
   const sun = new T.DirectionalLight(0xffe4c0, 2.2)
@@ -88,17 +82,13 @@ export async function playStory() {
   await launch.paint()
   world.environment = reflections(renderer)
   world.environmentIntensity = 0.51
-  const budget = new RenderBudget()
-  const gpu = new GpuTimer(renderer.getContext() as WebGL2RenderingContext)
-  let lastGpu=0
   let quality = readQuality()
   function resize() {
-    const [w, h] = dimensions(innerWidth, innerHeight, devicePixelRatio, quality)
-    post.resize(w,h,budget.scale)
+    engine.resize(innerWidth, innerHeight, quality)
     camera.aspect = innerWidth / innerHeight
     camera.updateProjectionMatrix()
   }
-  window.addEventListener('resize', () => {
+  engine.watch(() => {
     resize()
     input.wake()
   })
@@ -106,7 +96,6 @@ export async function playStory() {
     const v = (e.target as HTMLSelectElement).value
     if (isQuality(v)) {
       quality = v
-      budget.reset()
       resize()
     }
   }
@@ -398,13 +387,7 @@ export async function playStory() {
   }
   function setRoom(next: Room) {
     if (room === next) return
-    if (room && !params.has('review')) {
-      gpu.reset()
-      lastGpu=0
-      const reduced=budget.scale<1
-      budget.reset()
-      if(reduced)resize()
-    }
+    if (room && !params.has('review')) engine.reset()
     sum = count = 0
     intervals.length = 0
     if (current) current.root.visible = false
@@ -732,7 +715,6 @@ export async function playStory() {
 
     post.lens.focus = subject[angle] ?? 3
     post.lens.dof = subject[angle] && game.dataset.mode!=='walk' ? 1.52 : 0
-    renderer.info.reset()
     post.output()
     if (room === 'office' && park) {
       const inside=Object.hasOwn(hallAngles,angle)
@@ -741,6 +723,7 @@ export async function playStory() {
         camera,
         stage.id,
         stage.shot === 'express' || stage.shot === 'crown' ? stage.u : 1,
+        true, undefined, 1, engine.layout,
       )
       if(hall&&lensFX){
         camera.layers.enable(1)
@@ -770,12 +753,7 @@ export async function playStory() {
       el('meter').hidden
     )
       return
-    const sample=gpu.read()
-    if(sample)lastGpu=sample.ms
-    if (budget.add(ms, sample?.ms, true)) resize()
-    gpu.begin(room??'story')
-    tick(Math.min(0.08, ms / 1000))
-    gpu.end()
+    engine.frame(ms, room ?? 'story', () => tick(Math.min(0.08, ms / 1000)))
     sum += ms
     count++
     intervals.push(ms)
@@ -795,9 +773,8 @@ export async function playStory() {
         ' calls    ' +
         r.triangles.toLocaleString() +
         ' tris\n' +
-        post.width +
-        ' × ' +
-        post.height + '  ' + Math.round(100*budget.scale)+'%'+(lastGpu?'  GPU '+lastGpu.toFixed(1)+' ms':'')
+        engine.description +
+        (engine.gpuMs ? '  GPU ' + engine.gpuMs.toFixed(1) + ' ms' : '')
       sum = count = 0
     }
   }
@@ -829,7 +806,7 @@ export async function playStory() {
       },
       (width, height) => {
         if (!width || !height) return
-        post.resize(...(dimensions(width, height, devicePixelRatio, quality) as [number, number]))
+        engine.resize(width, height, quality)
         camera.aspect = width / height
       },
     )
@@ -850,7 +827,7 @@ export async function playStory() {
     grid.style.cssText = 'width:100%;height:auto'
     grid.setAttribute('aria-label', '分镜对照')
     camera.aspect = w / h
-    post.resize(w, h)
+    engine.fixed(w, h)
     for (const b of takes().values()) {
       const chain = b.path,
         id = chain[chain.length - 1]

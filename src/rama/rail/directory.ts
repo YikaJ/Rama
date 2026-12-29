@@ -1,7 +1,16 @@
-import { ringLines, longLines, route, linkFor, directionOf, type Stop, type Leg } from './network.ts'
+import {
+  ringLines,
+  longLines,
+  route,
+  linkFor,
+  directionOf,
+  directRide,
+  type Stop,
+  type Leg,
+} from './network.ts'
 import { linkTo } from '../../scene/paths'
 
-export function directory(panel: HTMLDialogElement) {
+export function directory(panel: HTMLDialogElement, change: (leg: Leg, to?: Stop) => boolean) {
   const x = [69, 154, 239, 324, 584, 669, 754, 839]
   const y = [54, 116, 178, 240, 302, 364, 426]
   const stops = ringLines.flatMap((l) => l.stops)
@@ -43,9 +52,9 @@ export function directory(panel: HTMLDialogElement) {
      <h3 id="stationSelected"></h3>
      <div id="directions"></div>
      <button id="railSound" type="button">关闭声音</button>
-     <p>点选站名可从该站试乘。横向为环线，两端相接。纵线连接舰首和舰尾。</p>
+     <p>选择同线站点可步行上车，到站自动下车。中央公园和调蓄湖设有地面电梯。其他线路可单独预览。</p>
      <a href="${linkTo('/rama?view=map')}">全城展开图</a>
-     <a href="${linkTo('/opening')}">返回首页</a>
+     <a href="${linkTo('/preview/station')}">模型工坊</a>
     </section>
   </div>`
   const get = (q: string) => panel.querySelector<HTMLElement>(q)!
@@ -61,7 +70,18 @@ export function directory(panel: HTMLDialogElement) {
     markers.forEach((n) => n.classList.toggle('selected', n.dataset.node === s.id))
     get('#stationSelected').textContent = s.name
     choices.replaceChildren()
+    const trip = directRide(current, s)
+    if (trip) {
+      const button = document.createElement('button')
+      button.textContent = '乘车前往 · ' + trip.count + ' 站 · ' + directionOf(trip.first)
+      button.disabled = locked
+      button.onclick = () => {
+        if (change(trip.first, s)) panel.close()
+      }
+      choices.appendChild(button)
+    }
     for (const line of [ringLines[s.ring], longLines[s.axial]].filter(Boolean)) {
+      if (trip && current.line === line) continue
       const header = document.createElement('strong')
       header.textContent = line.id + '　' + (line.ring ? '环线' : '纵线')
       header.style.color = line.tint
@@ -74,13 +94,16 @@ export function directory(panel: HTMLDialogElement) {
         const action = here
           ? '当前站台'
           : current.start !== s
-            ? '从本站出发'
+            ? '异地预览 ↗'
             : current.line === line
-              ? '对面站台'
-              : '换乘'
+              ? '改乘反向'
+              : '换乘预览 ↗'
         button.textContent = action + '　' + directionOf(leg) + ' · ' + leg.end.name
         button.disabled = locked && !here
-        button.onclick = () => (here ? panel.close() : location.assign(linkTo(linkFor(leg))))
+        button.onclick = () => {
+          if (here || change(leg)) panel.close()
+          else if (line !== current.line) location.assign(linkTo(linkFor(leg)))
+        }
         choices.appendChild(button)
       }
     }

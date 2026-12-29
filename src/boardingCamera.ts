@@ -277,5 +277,12 @@ export function followCamera(camera: PerspectiveCamera, space?: CameraSpace) {
         )
     )
   }
-  return { frame, reset, heading: () => yaw }
+  // Translate the orbit and its velocity history in the moving floor frame.
+  function carry(dx: number,dy: number) {
+    camera.position.x+=dx
+    camera.position.y+=dy
+    last.x+=dx
+    last.y+=dy
+  }
+  return { frame, reset, carry, heading: () => yaw }
 }

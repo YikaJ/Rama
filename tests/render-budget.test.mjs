@@ -109,7 +109,32 @@ test('60 Hz callback jitter must not step the story down to 62.5 percent', () =>
   assert.equal(b.scale, 1)
   for (let i = 0; i < 160; i++) b.add(23, 19, true)
   assert.ok(b.scale < 1)
-  for (let i = 0; i < 1800; i++)
-    b.add(1000 / 60 + (i % 2 ? -0.93 : 0.93), 3, true)
+  for (let i = 0; i < 1800; i++) b.add(1000 / 60 + (i % 2 ? -0.93 : 0.93), 3, true)
   assert.equal(b.scale, 1)
+})
+
+test('a single missed frame does not cut the internal image on a display without timers', () => {
+  const b = new RenderBudget()
+  for (let i = 0; i < 240; ++i) b.add(i === 4 ? 117 : 1000 / 60, undefined, true)
+  assert.equal(b.scale, 1)
+  assert.equal(b.changes, 0)
+})
+
+test('a failed upshift does not permanently lock a lighter shot at low resolution', () => {
+  const b = new RenderBudget()
+  frames(b, 60, 22, 18)
+  frames(b, 490, 16, 5)
+  frames(b, 78, 22, 18)
+  assert.ok(b.scale < 1)
+  frames(b, 2400, 16, 4)
+  assert.equal(b.scale, 1)
+})
+
+test('a burst that ended early on a 120 Hz display cannot trigger a late cut, persistent misses still do', () => {
+  const b = new RenderBudget()
+  for (const ms of [33, 44, 86, 37, 28]) b.add(ms, 24, true)
+  for (let i = 0; i < 80; i++) b.add(8.33, 12.7, true)
+  assert.equal(b.scale, 1)
+  for (let i = 0; i < 155; i++) b.add(i % 7 === 0 ? 20 : 12.5, 15.2, true)
+  assert.ok(b.scale < 1)
 })

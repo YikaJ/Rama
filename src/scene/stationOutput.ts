@@ -2,6 +2,7 @@ import * as T from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { focusGradeShader } from '../models/ferry/focus'
 import { filmAmount, filmColor } from '../lighting/filmColor'
+import { resolveGLSL } from '../rendering/resolve'
 import type { bridge } from '../walk'
 
 // The city has many small sources of light. Extract them once at quarter
@@ -16,6 +17,7 @@ export function stationOutput() {
   })
   const uniforms = {
     filmAmount: filmAmount(),
+    gmUpscale: { value: false },
     tDiffuse: { value: null as T.Texture | null },
     glow: { value: glow.texture },
     texel: { value: new T.Vector2() },
@@ -60,6 +62,7 @@ export function stationOutput() {
     fragmentShader: `
       uniform sampler2D tDiffuse,glow,depthMap;
       ${filmColor}
+      ${resolveGLSL}
       uniform vec2 texel,projectionScale;
       uniform int targets;
       uniform float attention,logFar;
@@ -82,7 +85,7 @@ export function stationOutput() {
       ${focusGradeShader}
       float luma(vec3 c){return dot(c,vec3(.27,.62,.11));}
       void main(){
-        vec3 c=texture2D(tDiffuse,v).rgb;
+        vec3 c=gmResolve(tDiffuse,v,texel).rgb;
         vec2 d=texel*.65;
         vec3 l=texture2D(tDiffuse,v-vec2(d.x,0.)).rgb;
         vec3 r=texture2D(tDiffuse,v+vec2(d.x,0.)).rgb;
@@ -133,6 +136,8 @@ export function stationOutput() {
       uniforms.high.value = field.max
     }
     uniforms.tDiffuse.value = buffer.texture
+    uniforms.gmUpscale.value =
+      buffer.width !== renderer.domElement?.width || buffer.height !== renderer.domElement?.height
     uniforms.bloom.value = lit ? 1 : 0
     uniforms.texel.value.set(1 / buffer.width, 1 / buffer.height)
     if (!composited) {

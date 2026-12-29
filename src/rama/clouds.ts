@@ -22,7 +22,7 @@ export function cloudBelts(root: T.Group) {
     depthWrite: false,
     side: T.DoubleSide,
     forceSinglePass: true,
-    uniforms: { field: { value: noise } },
+    uniforms: { field: { value: noise }, color: {value:new T.Color()}, key: {value:new T.Vector3()} },
     vertexShader: `varying vec3 p;
     void main(){
       p=(modelMatrix*vec4(position,1.)).xyz;
@@ -30,6 +30,7 @@ export function cloudBelts(root: T.Group) {
     }`,
     fragmentShader: `
       uniform sampler2D field;
+      uniform vec3 color,key;
       varying vec3 p;
       float n(vec2 v){
         vec2 i=floor(v),f=fract(v);
@@ -57,9 +58,9 @@ export function cloudBelts(root: T.Group) {
         alpha*=smoothstep(265.,3400.,d)*(1.-smoothstep(26900.,29990.,abs(p.z)));
         float l=bank(v+vec2(-.053,.16));
         vec3 lit=mix(vec3(.899,.929,.93),vec3(.28,.435,.566),smoothstep(.34,.83,l));
-        float sun=max(0.,dot(ray/d,normalize(vec3(-.326,.517,-1.))));
+        float sun=max(0.,dot(ray/d,key));
         lit+=vec3(1.,.745,.51)*(.12+pow(sun,21.)*.61);
-        gl_FragColor=vec4(lit,alpha*mix(.5,.39,smoothstep(1700.,2200.,h)));
+        gl_FragColor=vec4(lit*color,alpha*mix(.5,.39,smoothstep(1700.,2200.,h)));
         #include <colorspace_fragment>
       }`,
   })
@@ -68,4 +69,5 @@ export function cloudBelts(root: T.Group) {
     g.rotateX(Math.PI / 2)
     mesh(root, g, material, 0, radius, 0)
   }
+  return material.uniforms
 }

@@ -9,6 +9,10 @@ async function start() {
   const scene = sceneOwner()
   if (shared) watchSharedRoutes(scene)
   if (scene !== '/preview') document.querySelector('main')?.remove()
+  if (scene === '/opening') {
+    document.querySelector('#launch .name')!.textContent='摇篮'
+    document.querySelector('#launch .latin')!.textContent='CRADLE'
+  }
   if (scene === '/rama' || scene === '/story') {
     const city = scene === '/rama'
     const name = city ? '罗摩号' : '新千年游牧'

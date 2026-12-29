@@ -65,14 +65,14 @@ export async function parkActor(renderer: T.WebGLRenderer, room: T.Scene, u: Uni
     right = new T.Vector3()
   const incoming = u.solarDir.value.clone().transformDirection(room.matrixWorld)
   u.wearerDepth.value = shadow.depthTexture
-  function light(camera: T.PerspectiveCamera) {
+  function light(camera: T.PerspectiveCamera, direction = incoming) {
     actor.root.updateWorldMatrix(true, true)
     center.copy(actor.root.position)
     right.setFromMatrixColumn(camera.matrixWorld, 0)
     u.sourceShoulder.value.copy(center).addScaledVector(right, 0.31)
     u.sourceShoulder.value.y += 1.436
     center.y += 0.91
-    sun.position.copy(center).addScaledVector(incoming, 5.3)
+    sun.position.copy(center).addScaledVector(direction, 5.3)
     sun.lookAt(center)
     sun.updateMatrixWorld()
     u.wearerVP.value.multiplyMatrices(sun.projectionMatrix, sun.matrixWorldInverse)

@@ -20,14 +20,13 @@ import { loadSurfaces } from './fabric'
 import { cast } from './actors'
 import { director } from './camera'
 import { industrialOne, interlock } from './space'
-import { film, reflections } from './film'
+import { createSceneRenderer, reflections } from '../rendering/film'
 import { gasSky } from './sky'
 import { screen } from './display'
 import { soundtrack } from './sound'
 import { installHullMaps } from '../models/parts'
-import { readQuality, dimensions, profiles } from '../quality'
+import { readQuality, profiles } from '../quality'
 import { previewActivity } from '../scene/previewActivity'
-import { RenderBudget, GpuTimer } from '../renderBudget'
 
 const url = pageURL(),
   options = url.searchParams
@@ -35,25 +34,12 @@ const ui = screen(),
   $ = ui.$
 const scene = new T.Scene()
 const camera = new T.PerspectiveCamera(43, 2.19, 0.01, 40000)
-const renderer = new T.WebGLRenderer({
-  canvas: ui.canvas,
-  alpha: false,
-  antialias: false,
-  powerPreference: 'high-performance',
-})
+const { engine, renderer, post } = createSceneRenderer(ui.canvas)
 renderer.setClearColor(0x000000, 1)
-renderer.setPixelRatio(1)
-renderer.info.autoReset = false
-renderer.toneMapping = T.ACESFilmicToneMapping
 renderer.toneMappingExposure = 1.04
-renderer.shadowMap.enabled = true
 renderer.shadowMap.autoUpdate = false
-renderer.shadowMap.type = T.PCFSoftShadowMap
-const quality = readQuality(),
-  budget = new RenderBudget(),
-  gpu = new GpuTimer(renderer.getContext() as WebGL2RenderingContext)
+const quality = readQuality()
 const active = previewActivity()
-const post = film(renderer)
 const sound = soundtrack()
 const clock = openingSequence(sound.event)
 installHullMaps()
@@ -83,8 +69,7 @@ let rehearsal = false,
 function resetMetrics() {
   stats.reset()
   sampleTime = 0
-  budget.reset()
-  gpu.reset()
+  engine.reset()
   needsSize = dirty = true
 }
 let shareUrl = ''
@@ -109,8 +94,9 @@ function report() {
     viewport: [ui.stage.clientWidth, ui.stage.clientHeight],
     buffer: [post.width, post.height],
     quality,
-    minScale: budget.minScale,
-    changes: budget.changes,
+    layout: engine.layout,
+    minScale: engine.budget.minScale,
+    changes: engine.budget.changes,
     ...stats.summary(),
     spikes: stats.slowest(),
   }
@@ -133,12 +119,8 @@ function capture() {
 }
 function resize() {
   const css = ui.stage.getBoundingClientRect()
-  const [w, h] = dimensions(css.width, css.height, window.devicePixelRatio, quality)
+  engine.resize(css.width, css.height, quality)
   camera.aspect = css.width / css.height
-  const width = Math.max(1, Math.round(w * budget.scale))
-  const height = Math.max(1, Math.round(h * budget.scale))
-  if (ui.canvas.width !== w || ui.canvas.height !== h || post.width !== width || post.height !== height)
-    post.resize(w, h, budget.scale)
   camera.updateProjectionMatrix()
   needsSize = false
 }
@@ -160,7 +142,6 @@ function drawPose(clock: OpeningClock) {
   if ((clock.shot >= 6 && clock.shot <= 10) || clock.shot === 20) workers.service.group.visible = false
   renderer.shadowMap.needsUpdate = workers.stage.visible
   if (t < 33 || t >= 41) world.update(camera, t, clock.world, ui.stage.clientHeight, y)
-  renderer.info.reset()
   post.draw(scene, camera, clock.real, world.frame, workers.stage, sky.mesh)
 }
 function render() {
@@ -187,7 +168,7 @@ function sheet(times: number[]) {
   const w = columns === 2 ? 640 : 426,
     h = Math.round(w / 2.19)
   camera.aspect = w / h
-  post.resize(w, h)
+  engine.fixed(w, h)
   needsSize = false
   const grid = document.createElement('canvas')
   grid.width = w * columns
@@ -239,13 +220,10 @@ function advance(ms: number) {
   const dt = last ? ms - last : 0
   last = ms
   if (ui.mode === 'playing') {
-    const sample = gpu.read()
-    if (sample) stats.recordGpu(sample.area, sample.ms)
     if (dt > 0) {
       const time = Math.min(0.1, dt / 1000)
       if (rehearsal) rehearse(clock)
       clock.tick(time)
-      if (budget.add(dt, sample?.ms, true)) needsSize = true
     }
     sound.update(clock)
     if (clock.done) {
@@ -272,10 +250,10 @@ function advance(ms: number) {
   if (!dirty) return
   const area = String(clock.shot).padStart(2, '0') + ' ' + cuts[clock.shot - 1][1]
   const recording = ui.mode === 'playing' && !clock.done
-  if (recording) gpu.begin(area)
-  render()
+  if (needsSize) resize()
+  const sample = engine.frame(dt, area, render, recording ? 'adaptive' : 'untimed')
   if (recording) {
-    gpu.end()
+    if (sample) stats.recordGpu(sample.area, sample.ms)
     const { memory, render: r } = renderer.info
     stats.frame(
       startTime,
@@ -303,12 +281,7 @@ function advance(ms: number) {
       spike
         ? spike.area + '  ' + spike.atSeconds.toFixed(2) + ' s  提交 ' + spike.submitMs.toFixed(2) + ' ms'
         : '等待首帧',
-      post.width +
-        ' × ' +
-        post.height +
-        '    ' +
-        Math.round(budget.scale * 100) +
-        '%    ' +
+      engine.description + '    ' +
         renderer.info.render.calls +
         ' draws',
       '峰值 ' +
@@ -346,7 +319,7 @@ async function exportMovie() {
   try {
     const { printMovie } = await import('./movie')
     camera.aspect = 2.19
-    post.resize(2560, 1169)
+    engine.fixed(2560, 1169)
     movie = await printMovie(
       (state) => {
         drawPose(state)
@@ -459,7 +432,7 @@ function bind() {
   ui.timeline.onchange = () => ui.timeline.blur()
   $('#before').onclick = () => inspect(shotMiddle(Math.max(1, clock.shot - 1)))
   $('#after').onclick = () => inspect(shotMiddle(Math.min(20, clock.shot + 1)))
-  window.addEventListener('resize', () => {
+  engine.watch(() => {
     needsSize = dirty = true
   })
   window.addEventListener('keydown', (e) => {
@@ -616,7 +589,7 @@ async function start() {
   frame = director(camera, workers, post.lens, sky)
   const box = ui.stage.getBoundingClientRect()
   camera.aspect = box.width / box.height
-  post.resize(128, 58)
+  engine.fixed(128, 58)
   needsSize = false
   ui.canvas.style.visibility = 'hidden'
   const poses = [

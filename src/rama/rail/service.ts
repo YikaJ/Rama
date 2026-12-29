@@ -115,6 +115,11 @@ export class RailService {
     this.age = approachTime - 3.1
     this.x = 0.48 * 3.1 ** 2
   }
+  // Retain door phase and dwell if a passenger picks the other direction.
+  retarget(leg: Leg) {
+    this.leg = leg
+    this.trip = schedule(leg.distance)
+  }
   get canPass() {
     return this.phase === 'boarding' && this.door > 0.96
   }
@@ -127,22 +132,16 @@ export class RailService {
   get canSkip() {
     return this.phase === 'running' && this.age > 1.4 && this.eta > 6
   }
-  skip() {
-    if (!this.canSkip) return
-    this.age = this.trip.duration - 4.5
-    const state = this.trip.sample(this.age)
-    this.distance = state.distance
-    this.speed = state.speed
-  }
-  nextTrain() {
-    if (this.phase === 'leaving' || this.phase === 'waiting') {
-      this.phase = 'arriving'
-      this.age = approachTime - 4
-    } else if (this.phase === 'arriving' && this.age < approachTime - 4) this.age = approachTime - 4
+  get secondsToStop() {
+    if (this.phase === 'leaving') return Math.ceil(clearTime + interval + approachTime - this.age)
+    if (this.phase === 'waiting') return Math.ceil(interval + approachTime - this.age)
+    if (this.phase === 'arriving') return Math.ceil(approachTime - this.age)
+    return 0
   }
   private begin(phase: Phase) {
     this.phase = phase
     this.age = 0
+    if (phase === 'arriving') this.x = 0.48 * approachTime ** 2
     if (phase === 'boarding') {
       this.x = this.speed = this.distance = this.door = 0
       this.dwell = 25
@@ -218,14 +217,16 @@ export class RailService {
     } else if (this.phase === 'leaving') {
       this.x = -0.57 * this.age ** 2
       this.speed = 1.14 * this.age
-      if (this.age > 19) {
+      if (this.age >= clearTime) {
         this.begin('waiting')
         this.emit('passing')
       }
-    } else if (this.phase === 'waiting' && this.age > 3) this.begin('arriving')
+    } else if (this.phase === 'waiting' && this.age >= interval) this.begin('arriving')
   }
 }
-const approachTime = 21
+const approachTime = 21,
+  clearTime = 19,
+  interval = 3
 export function inThreshold(p: Position) {
   return p.z >= wall - 0.56 && p.z <= edge + 0.53 && Math.abs(nearestDoor(p.x) - p.x) < opening + 0.38
 }

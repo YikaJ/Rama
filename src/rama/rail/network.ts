@@ -1,4 +1,13 @@
-import { axialLines, atArc, circumference, districts, interchanges, radius, rings } from '../plan.ts'
+import {
+  axialLines,
+  atArc,
+  circumference,
+  districts,
+  interchanges,
+  lakeLiftX,
+  radius,
+  rings,
+} from '../plan.ts'
 
 export type Stop = {
   id: string
@@ -12,6 +21,10 @@ export type Stop = {
 export type Line = { id: string; number: number; ring: boolean; tint: string; stops: Stop[] }
 export type Direction = 1 | -1
 export const digits = (n: number) => String(n).padStart(2, '0')
+export const ringHeight = 34,
+  axialHeight = 59
+export const railRadius = radius - ringHeight
+export const turnRadius = railRadius / radius
 
 // Columns and rows use the actual junctions in plan.ts. Each name pairs
 // with one interchange, even if several stations serve the same district.
@@ -50,7 +63,15 @@ export const hubs: Stop[] = interchanges.map(({ s, a }) => {
 export const parkStops: Stop[] = [
   { id: 'council', name: '议政厅', en: 'Council Hall', s: -510, a: rings[3], ring: 3, axial: -1 },
   { id: 'park', name: '中央公园', en: 'Central Park', s: 0, a: rings[3], ring: 3, axial: -1 },
-  { id: 'lake', name: '调蓄湖', en: 'Reservoir', s: 632, a: rings[3], ring: 3, axial: -1 },
+  {
+    id: 'lake',
+    name: '调蓄湖',
+    en: 'Reservoir',
+    s: lakeLiftX / turnRadius,
+    a: rings[3],
+    ring: 3,
+    axial: -1,
+  },
 ]
 const stops = [...hubs, ...parkStops]
 export const ringLines: Line[] = rings.map((_, i) => ({
@@ -68,11 +89,7 @@ export const longLines: Line[] = axialLines.map((_, i) => ({
   stops: hubs.filter((k) => k.axial === i).sort((l, r) => l.a - r.a),
 }))
 export const lines = [...ringLines, ...longLines]
-export const ringHeight = 34,
-  axialHeight = 59
 export const level = (line: Line) => (line.ring ? ringHeight : axialHeight)
-export const railRadius = radius - ringHeight
-export const turnRadius = railRadius / radius
 export function interchange(line: Line, stop: Stop): Line | undefined {
   return line.ring ? longLines[stop.axial] : ringLines[stop.ring]
 }
@@ -89,6 +106,22 @@ export function route(line: Line, start: Stop, step: Direction) {
   return { line, start, end, dir, ds, da, distance }
 }
 export type Leg = ReturnType<typeof route>
+// Select the shortest ride on the line already under the passenger's feet.
+// Reusing the real segment lengths also handles the three short park stops.
+export function directRide(current: Leg, destination: Stop) {
+  const { line, start } = current
+  if (destination === start || !line.stops.includes(destination)) return
+  const dir: Direction =
+    (line.ring ? atArc(destination.s - start.s) : destination.a - start.a) > 0 ? 1 : -1
+  const first = route(line, start, dir)
+  let via = first,
+    count = 1
+  while (via.end !== destination && count < line.stops.length) {
+    via = route(line, via.end, dir)
+    count++
+  }
+  return { first, count }
+}
 export function itinerary(query: URLSearchParams) {
   const line = lines.find((k) => k.id === query.get('line')) ?? ringLines[3]
   const stop =
@@ -101,6 +134,7 @@ export function linkFor(leg: Leg) {
 }
 export function locationAt(leg: Leg, d: number) {
   const u = Math.max(0, Math.min(1, d / leg.distance))
+  if (u === 1) return { s: leg.end.s, a: leg.end.a, h: level(leg.line) }
   return { s: atArc(leg.start.s + leg.ds * u), a: leg.start.a + leg.da * u, h: level(leg.line) }
 }
 export function exitsAt(k: Stop) {

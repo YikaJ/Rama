@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { hdrPanel } from './display'
+import { resolveGLSL } from '../rendering/resolve'
 import { filmAmount, filmColor, lensLight } from './filmColor'
 import type { Uniforms } from './surfaces'
 import type { Quality } from '../quality'
@@ -93,7 +94,10 @@ const develop =
   `
 ${filmColor}
 ${lensLight}
+${resolveGLSL}
 uniform vec3 eyeWorld;
+uniform vec3 solarWorld, airLight;
+uniform float skyEV;
 float contact(vec2 p,vec2 shift,float center,float span){
  float h1=center-range(p+shift),h2=center-range(p-shift);
  float curve=abs(h1+h2);
@@ -106,7 +110,7 @@ void main(){
  // Map onto a wide-angle action lens with a slightly cropped sensor.
  vec2 uv=.5+q*(1.+lens*(.055*d-.109));
  float z0=texture2D(z,uv).r;
- vec3 scene=textureLod(src,uv,0.).rgb;
+ vec3 scene=gmResolve(src,uv,texel).rgb;
  vec3 col=scene;
  float l=luminance(scene);
  vec2 px=texel*.79;
@@ -150,10 +154,10 @@ void main(){
  if(filmAmount>0.){
     vec3 wide=textureLod(light,uv,4.63).rgb;
     col=gmDiffusion(col,wide,day);
-    float facing=dot(normalize(pos-eyeWorld),normalize(vec3(-.326,.517,-1.)));
-    col=gmDayAir(col,dist,planes.y,facing,day);
+    float facing=dot(normalize(pos-eyeWorld),normalize(solarWorld));
+    col=gmAirTint(col,dist,planes.y,facing,day,airLight);
  }
- float expScale=exp2(texture2D(reading,vec2(.5)).r*8.-4.+manualEV);
+ float expScale=exp2(texture2D(reading,vec2(.5)).r*8.-4.+manualEV+skyEV*day);
  col=max(vec3(0.),col+bloom)*expScale;
  float y=luminance(col);
  col*=mix(vec3(.82,.963,1.16),vec3(1.045,1.009,.953),smoothstep(.012,.44,y));
@@ -200,6 +204,7 @@ export function recorderOptics(
   const u = {
     ...shared,
     filmAmount: filmAmount(),
+    gmUpscale: { value: false },
     src: { value: null as T.Texture | null },
     light: { value: null as T.Texture | null },
     z: { value: null as T.DepthTexture | null },
@@ -219,6 +224,9 @@ export function recorderOptics(
     reconstruct: { value: new T.Matrix4() },
     oldProjection: { value: new T.Matrix4() },
     eyeWorld: { value: new T.Vector3() },
+    solarWorld: {value:new T.Vector3(-.326,.517,-1)},
+    airLight: {value:new T.Color(1,1,1)},
+    skyEV:{value:0},
   }
   const make = (fragmentShader: string) =>
     new T.ShaderMaterial({
@@ -241,6 +249,9 @@ export function recorderOptics(
     time: number,
   ) {
     const { width, height } = hdr
+    const canvas = renderer.domElement
+    const scaled = width !== canvas.width || height !== canvas.height
+    u.gmUpscale.value = scaled && !panel?.active
     u.src.value = hdr.texture
     u.z.value = hdr.depthTexture
     u.light.value = highlights
@@ -267,12 +278,20 @@ export function recorderOptics(
     } else renderer.clear()
     renderer.setRenderTarget(null)
     quad.material = sensor
-    quad.render(renderer)
+    // In HDR the last pass lives in WebGPU. Render only the top-left
+    // transport rectangle at scene density. The visible panel stays native.
+    if (u.extended.value && scaled) renderer.setViewport(0, canvas.height - height, width, height)
+    try {
+      quad.render(renderer)
+    } finally {
+      if (u.extended.value && scaled) renderer.setViewport(0, 0, canvas.width, canvas.height)
+    }
     if (u.extended.value) {
-      panel?.submit()
+      panel?.submit(width, height)
       // A failed copy must not expose the log-encoded transport image.
       if (!panel?.active) {
         u.extended.value = 0
+        u.gmUpscale.value = scaled
         quad.render(renderer)
       }
     }

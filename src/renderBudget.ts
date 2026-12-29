@@ -5,33 +5,51 @@ export const scales = [1, 0.875, 0.75, 0.625] as const
 
 export class RenderBudget {
   private level = 0
+  private coverageStep = 0
   private elapsed = 0
   private frames = 0
+  private longest = 0
   private slow = 0
+  private firstMiss = 0
+  private lastMiss = 0
   private severe = 0
   private stable = 0
   private cooldown = 0
   private ceiling = 0
+  private retryIn = 0
   private sinceUpgrade = Infinity
   private gpu = 0
   private gpuCount = 0
   changes = 0
   minScale = 1
+  get coverage() {
+    return this.level === 0 && this.coverageStep === 1
+  }
   get scale() {
-    return scales[this.level]
+    return scales[Math.max(0, this.level - this.coverageStep)]
   }
 
   private clearWindow() {
     this.elapsed =
       this.frames =
+      this.longest =
       this.slow =
+      this.firstMiss =
+      this.lastMiss =
       this.severe =
       this.gpu =
       this.gpuCount =
         0
   }
-  reset() {
-    this.level = this.stable = this.cooldown = this.changes = this.ceiling = 0
+  reset(hasCoverage = this.coverageStep === 1) {
+    this.coverageStep = Number(hasCoverage)
+    this.level =
+      this.stable =
+      this.cooldown =
+      this.changes =
+      this.ceiling =
+      this.retryIn =
+        0
     this.minScale = 1
     this.sinceUpgrade = Infinity
     this.clearWindow()
@@ -45,15 +63,21 @@ export class RenderBudget {
       return false
     }
     this.sinceUpgrade += ms
+    if (this.retryIn > 0 && (this.retryIn -= ms) <= 0) this.ceiling = 0
     if (this.cooldown > 0) {
       this.cooldown -= ms
       return false
     }
     this.frames++
+    this.longest = Math.max(this.longest, ms)
     this.elapsed += ms
     // Adjacent callbacks can straddle vsync by a millisecond even at 60 Hz.
     // Count an actual late frame, not the positive half of scheduler jitter.
-    if (ms > frameBudget * (strict ? 1.1 : 1.4)) this.slow++
+    if (ms > frameBudget * (strict ? 1.1 : 1.4)) {
+      if (this.slow === 0) this.firstMiss = this.elapsed
+      this.lastMiss = this.elapsed
+      this.slow++
+    }
     this.severe = ms > frameBudget * 1.8 ? this.severe + 1 : 0
     if (gpuMs !== undefined && gpuMs > 0) {
       this.gpu += gpuMs
@@ -61,12 +85,18 @@ export class RenderBudget {
     }
     const panic = this.severe >= 6
     if (!panic && this.elapsed < 800) return false
-    const avg = this.elapsed / this.frames
+    // One upload, shader compile or missed callback is not sustained GPU
+    // pressure. Keep the outlier in the frame statistics, not in this mean.
+    const avg = (this.elapsed - this.longest) / (this.frames - 1)
     const late = this.slow / this.frames
     const gpu = this.gpuCount >= 3 ? this.gpu / this.gpuCount : undefined
+    // At high refresh, a brief hitch can dominate the count long after it
+    // cleared. Require misses spread over the window for this signal only.
+    const recurring = this.lastMiss - this.firstMiss >= 320
     const overloaded =
       (avg > frameBudget * (strict ? 1.025 : 1.14) ||
-        (late > (strict ? 0.045 : 0.19) &&
+        (recurring &&
+          late > (strict ? 0.045 : 0.19) &&
           (gpu !== undefined || avg > frameBudget * 1.007)) ||
         panic) &&
       (gpu === undefined || gpu > frameBudget * 0.72)
@@ -74,12 +104,21 @@ export class RenderBudget {
       avg < frameBudget * 1.045 &&
       late < 0.025 &&
       (gpu === undefined || gpu < frameBudget * 0.67)
+    const last = scales.length - 1 + this.coverageStep
     let next = this.level
     if (overloaded) {
-      // A failed recovery caps the rest of this run at the proven level.
-      if (this.sinceUpgrade < 5400)
-        this.ceiling = Math.min(scales.length - 1, this.level + 1)
-      next = Math.min(scales.length - 1, this.level + (panic ? 2 : 1))
+      // Hold a failed upshift long enough to avoid oscillation, then allow
+      // a fresh probe. A heavy shot must not cap an entire subsequent walk.
+      if (this.sinceUpgrade < 5400) {
+        this.ceiling = Math.min(last, this.level + 1)
+        this.retryIn = 25000
+      }
+      // Preserve the pixel grid on the first normal step. A severe miss
+      // still skips two density levels even on a multisampled surface.
+      next = Math.min(
+        last,
+        this.level + (panic ? 2 + Number(this.coverage) : 1),
+      )
       this.stable = 0
     } else {
       this.stable = headroom ? this.stable + this.elapsed : 0

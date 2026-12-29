@@ -4,10 +4,9 @@ import { parkReveal } from './reveal'
 import * as T from 'three'
 import { pageURL, linkTo } from '../scene/paths'
 import { launch } from '../scene/launch'
-import { dimensions, readQuality } from '../quality'
-import { RenderBudget, GpuTimer } from '../renderBudget'
+import { readQuality } from '../quality'
 import { caseAudio } from '../caseAudio'
-import { film } from '../opening/film'
+import { createSceneRenderer } from '../rendering/film'
 import { recorderOptics } from '../lighting/optics'
 import { cylinder } from './hull'
 import { paintAtlas } from './atlas'
@@ -16,16 +15,26 @@ import { parkMaps } from './ground'
 import { buildHall, hallAssets } from './hall'
 import { hallZ, hallX, gateZ } from './hall/plan'
 import { floorAt, walks, parkSpace, stairAt } from './walk'
-import { atStation } from './grounds'
+import { railway } from './rail'
+import { directory } from './rail/directory'
+import { floorTile } from './rail/station'
+import { itinerary, level } from './rail/network'
+import { standX, standZ } from './rail/service'
+import { platformZ } from './plan'
+import { walkingPath } from './path'
 import { thirdPerson } from '../scene/thirdPerson'
 import { focusClock } from '../scene/focusClock'
 import { advance, walkSpeed, runSpeed } from '../models/ferry/layout'
 import { parkActor } from './wearer'
+import { sunControl } from './sunControl'
 import './record.css'
 
 export async function recording() {
   const params = pageURL().searchParams
   const here = params.get('start') ?? 'hall'
+  const onRail = params.get('view') === 'rail'
+  const leg = itinerary(onRail ? params : new URLSearchParams())
+  const destination = onRail ? leg.start.name + '站' : here === 'hall' ? '唤醒厅' : '中央公园'
   const stations = [
     ['hall', '唤醒厅'],
     ['back', '回望入口'],
@@ -36,31 +45,47 @@ export async function recording() {
     ['lake', '跨湖桥'],
     ['plaza', '喷泉广场'],
     ['park', '中央公园'],
+    ['flowers', '林间花径'],
+    ['metro', '公园站 A 口'],
+    ['landing', '调蓄湖站'],
   ]
   const quality = readQuality()
   const touch = touchGame()
   const pauseLabel = touch ? '暂停' : '空格　暂停'
-  document.title = '罗摩号 · 第三次唤醒 ｜ 第三人称漫游'
+  document.title = '罗摩号 · 中央公园与城轨 ｜ 星际谜案'
   document.body.insertAdjacentHTML(
     'beforeend',
     `<main id="rama">
  <canvas id="filmback" aria-label="罗摩号白模第三人称自由行走" tabindex="0"></canvas>
  <div id="walkHud">
    <div id="filmTag"><span></span> RAMA　/　03 <b id="filmWhere"></b></div>
-   <div id="filmBack"><a id="toRail" href="${linkTo('/rama?view=rail')}">R04 城轨</a><button id="fieldGuide">位置与操作${touch ? '' : '　Esc'}</button><a href="${linkTo(here === 'park' || here === 'metro' || here === 'plaza' ? '/rama?view=park' : '/rama?view=rose')}">返回全景 ↗</a></div>
+   <div id="railSign"><strong id="routeCode"></strong><div><b id="place"></b><small id="stopName"></small></div></div>
+   <div id="service"><span id="serviceStatus"></span><span id="destination"></span><span id="timer"></span><i></i></div>
+   <div id="filmBack">
+     <button id="toRail">步行去车站</button>
+     <button id="fieldGuide">地点与操作${touch ? '' : '　Esc'}</button>
+     <button id="lines">线路图</button><button id="tour">观景</button><button id="exitTrain">A 出站</button>
+   </div>
    <div id="walkControls">
      <button id="eyes" type="button"><kbd>V</kbd><span id="eyeName">近过肩</span></button>
      <button id="activateFocus" type="button" aria-pressed="false"><kbd>Q</kbd>聚焦</button>
    </div>
-   <div id="hint"><span>WASD 移动</span><span>拖动或方向键环顾</span><span>F 手电</span><span>G 反弹光对比</span></div>
+   <div id="hint"><span>WASD 移动</span><span>拖动或方向键环顾</span><span>Y 调节日照</span><span>Esc 步行导航</span></div>
    <button id="nearAction" hidden></button><div id="crane" hidden><button id="pauseCrane">${pauseLabel}</button><button id="leaveCrane">${touch ? '返回' : 'Esc　返回'}</button></div><div id="notify" role="status"></div>
    <output id="meter" hidden></output>
  </div>
+ <dialog id="railMap" aria-label="城轨线路图"></dialog>
  <dialog id="guide">
   <div><small>RAMA　/　03</small><button id="grade" data-control="C">${touch ? '' : '<b>C</b>'}电影调色</button><button id="continueWalk">继续行走${touch ? '' : '　Esc'}</button></div>
-  <h2>第三人称漫游</h2>
-  <nav>${stations.map(([, name], i) => '<button data-stop="' + i + '"><b>0' + (i + 1) + '</b>' + name + '</button>').join('')}</nav>
-  <p>${touch ? '左手推摇杆移动，推到外圈奔跑。右手拖动画面环顾，点右侧提示互动。在草坪仰望生活筒，或去喷泉边等候检修，停泵后沿桥听低鸣。' : 'WASD 行走，Shift 加速。拖动或用方向键环顾，V 切换远近过肩，Q 进入或退出聚焦。靠近玻璃门按 E 开关。站在中央公园入口的草坪上按 E 仰望生活筒。到喷泉边按 E 等候检修，水停后沿桥寻找低鸣。全景中用空格暂停，← → 回看或快进，Esc 回到原地。'}</p>
+  <h2>步行前往</h2>
+  <nav>${stations.map(([, name], i) => '<button data-stop="' + i + '"><b>' + String(i + 1).padStart(2, '0') + '</b>' + name + '</button>').join('')}</nav>
+  <p>${touch ? '左手移动，右手环顾。' : 'WASD 移动，Shift 奔跑，拖动环顾。'}选择地点后沿实际道路前往，自己移动可随时接管。去车站后${touch ? '点乘梯提示' : '按 E 乘梯'}，从对面开门上站台。日照菜单可调节舰内时间。</p>
+  <div id="worldLinks">
+    <a href="${linkTo('/rama?view=city')}">全城俯瞰 ↗</a>
+    <a href="${linkTo('/preview/shuttle?view=walk')}">登艇体验 ↗</a>
+    <a href="${linkTo('/preview/station')}">模型工坊 ↗</a>
+    <a href="${linkTo('/opening')}">序章与剧情 ↗</a>
+  </div>
   <div id="lightSwitches">
     ${[
       ['F', '手电'],
@@ -83,32 +108,27 @@ export async function recording() {
  </dialog></main>`,
   )
   const $ = (k: string) => document.getElementById(k)!
+  const dial = sunControl($('filmBack'))
   const surface = $('filmback') as HTMLCanvasElement
-  const renderer = new T.WebGLRenderer({ canvas: surface, powerPreference: 'high-performance' })
-  renderer.info.autoReset = false
-  renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = T.PCFSoftShadowMap
+  const { engine, renderer, post } = createSceneRenderer(surface)
   renderer.shadowMap.autoUpdate = false
-  renderer.toneMapping = T.ACESFilmicToneMapping
   const camera = new T.PerspectiveCamera(72, 1, 0.039, 2600)
   camera.layers.enable(1)
   camera.layers.enable(2)
-  launch.progress(16, '第三次唤醒', '载入光照贴图与空间探针')
-  const ready = Promise.all([hallAssets(), parkMaps().ready])
+  launch.progress(16, '罗摩号 · ' + destination, '载入光照贴图与空间探针')
+  const ready = Promise.all([hallAssets(), floorTile(), parkMaps().ready])
   await launch.paint()
-  const city = cylinder(paintAtlas())
-  const [assets] = await ready
-  launch.progress(50, '第三次唤醒', '准备公园与月季花径')
+  const city = cylinder(paintAtlas(), leg.line)
+  const [assets, tiles] = await ready
+  launch.progress(50, '罗摩号 · ' + destination, '准备公园与月季花径')
   await launch.paint()
-  const park = garden(renderer, city, quality, true)
+  const park = garden(renderer, city, quality, true, true)
   const hall = buildHall(renderer, park.scene, quality, assets)
   const { actor, light, look, relax } = await parkActor(renderer, hall.room, hall.uniforms)
-  launch.progress(80, '第三次唤醒', '准备过肩镜头')
+  launch.progress(80, '罗摩号 · ' + destination, '准备过肩镜头')
   await launch.paint()
   const optics = recorderOptics(renderer, hall.transport.u, quality)
-  const post = film(renderer, optics.finish)
-  const budget = new RenderBudget(),
-    timer = new GpuTimer(renderer.getContext() as WebGL2RenderingContext)
+  post.output(optics.finish)
   const sound = caseAudio()
   let field: ReturnType<typeof ambience> | undefined
   function enableAudio() {
@@ -119,26 +139,25 @@ export async function recording() {
   function stopAudio() {
     sound.stop()
     field?.mute()
+    trains.stop()
   }
   let muted = false,
     simulation = 0,
     stride = 0,
     moving = 0
   function size() {
-    const [w, h] = dimensions(innerWidth, innerHeight, devicePixelRatio, quality)
-    post.resize(w, h, budget.scale)
+    engine.resize(innerWidth, innerHeight, quality)
     camera.aspect = innerWidth / innerHeight
     camera.updateProjectionMatrix()
   }
   size()
-  window.addEventListener('resize', size)
+  engine.watch(size)
   let time = 0,
     last = 0,
     hold = 0,
     sum = 0,
     frames = 0,
-    slow = 0,
-    gpuTime = 0
+    slow = 0
   let gi = true,
     flash = false,
     opening = false,
@@ -157,7 +176,31 @@ export async function recording() {
   const focus = focusClock()
   const pos = actor.root.position
   const gates = { outer: true, inner: true, cockpit: true }
-  const space = parkSpace(() => door)
+  const trains = railway(
+    park.scene,
+    camera,
+    leg,
+    pos,
+    onRail,
+    tiles,
+    parkMaps().plants,
+    sound,
+    tell,
+    () => muted,
+  )
+  const { journey } = trains
+  const map = $('railMap') as HTMLDialogElement
+  const openDirectory = directory(map, (k, to) => {
+    if (!journey.changeService(k, to)) return false
+    if (to) tell('乘车前往 · ' + to.name + '站')
+    return true
+  })
+  const ground = parkSpace(() => door)
+  const space: typeof ground = {
+    ...ground,
+    floorAt: (x, z) => (journey.lift || journey.deck ? journey.floor : floorAt(x, z)),
+    clearAt: (x, z, r, gates, y) => journey.clear(x, z, r, y) ?? ground.clearAt(x, z, r, gates, y),
+  }
   function focusView() {
     focus.toggle()
     $('activateFocus').setAttribute('aria-pressed', String(focus.active()))
@@ -168,7 +211,7 @@ export async function recording() {
     panel = $('crane'),
     pause = $('pauseCrane')
   function atLawn() {
-    return Math.abs(pos.x) < 1.46 && pos.z >= 29.6 && pos.z <= 38.36
+    return !journey.deck && !journey.lift && Math.abs(pos.x) < 1.46 && pos.z >= 29.6 && pos.z <= 38.36
   }
   function endCrane() {
     crane.stop()
@@ -214,14 +257,37 @@ export async function recording() {
   const input = thirdPerson(camera, actor, surface, {
     space,
     gates: () => gates,
-    stairs: () => stairAt(pos.x, pos.z),
-    pace: (fast) => (stairAt(pos.x, pos.z) ? (fast ? 1.86 : 1.325) : fast ? runSpeed : walkSpeed),
-    floor: (p) => floorAt(p.x, p.z),
+    stairs: () => (journey.deck || journey.lift ? undefined : stairAt(pos.x, pos.z)),
+    pace: (fast) =>
+      journey.lift || trains.overview
+        ? 0
+        : journey.guided
+          ? journey.deck || journey.nearLift
+            ? 2.16
+            : runSpeed
+          : stairAt(pos.x, pos.z)
+            ? fast
+              ? 1.86
+              : 1.325
+            : fast
+              ? runSpeed
+              : walkSpeed,
+    floor: () => journey.floor,
+    waypoint: () => journey.waypoint(),
+    steer: (x, z, yaw) => (journey.guided ? Math.atan2(-x, -z) : yaw),
+    interrupt(code) {
+      if (/^(Key[AWSD]|blur|stick)$/.test(code)) {
+        journey.cancel()
+        trains.look(false)
+      }
+    },
     advance: (x, z, d) => advance(pos, x * d, z * d, gates, space.clearAt),
     action: (code) => (code === 'KeyQ' ? focusView() : activate()),
     escape() {
       if (focus.active()) focusView()
-      else showGuide()
+      else if (trains.overview) trains.look(false)
+      else if (journey.deck) showMap()
+      else if (!journey.lift) showGuide()
       return true
     },
   })
@@ -245,9 +311,65 @@ export async function recording() {
     document.addEventListener('fullscreenchange', refresh)
     refresh()
   }
+  function walkTo(id: string) {
+    if (journey.deck || journey.lift || crane.playing) return
+    const [x, z] = walks[id]
+    const path = walkingPath(pos, { x, z })
+    if (!path.length) {
+      tell('请先走出门口，留出转身空间')
+      return
+    }
+    journey.cancel()
+    journey.queue.push(...path)
+    tell('步行前往 · ' + stations.find((k) => k[0] === id)?.[1])
+  }
   function station(i: number) {
-    place(stations[i][0])
     if (guide.open) guide.close()
+    walkTo(stations[i][0])
+  }
+  function showMap() {
+    if (map.open) {
+      map.close()
+      return
+    }
+    if (!journey.deck || journey.lift) return
+    trains.look(false)
+    // Checking the map pauses travel. Only selecting a new destination
+    // or taking over movement should discard the passenger's itinerary.
+    input.enable(false)
+    stopAudio()
+    openDirectory(journey.leg, !journey.platform)
+  }
+  map.onclose = () => {
+    input.enable(true)
+    surface.focus()
+    last = performance.now()
+    if (!muted) field?.resume()
+  }
+  $('lines').onclick = showMap
+  $('tour').onclick = () => trains.look(!trains.overview)
+  $('railSound').onclick = () => {
+    toggle('KeyM')
+    $('railSound').textContent = muted ? '开启声音' : '关闭声音'
+  }
+  $('exitTrain').onclick = () => {
+    if (!journey.platform || !journey.station || journey.lift) return
+    trains.look(false)
+    journey.joinLift(journey.station)
+  }
+  $('toRail').onclick = () => {
+    if (!muted) enableAudio()
+    if (journey.lift) return
+    if (journey.guided) {
+      journey.cancel()
+      return
+    }
+    const nearby = journey.nearLift
+    if (nearby) {
+      journey.joinLift(nearby)
+      return
+    }
+    walkTo(pos.x > 117 ? 'landing' : 'metro')
   }
   guide
     .querySelectorAll<HTMLButtonElement>('[data-stop]')
@@ -296,7 +418,19 @@ export async function recording() {
   }
   function activate() {
     if (!muted) enableAudio()
-    if (atStation(pos.x, pos.z)) return $('toRail').click()
+    if (journey.lift) return
+    if (journey.deck) {
+      trains.activate()
+      return
+    }
+    if (journey.guided) {
+      journey.cancel()
+      return
+    }
+    if (journey.nearLift) {
+      journey.joinLift(journey.nearLift)
+      return
+    }
     if (check.prompt(pos)) return check.act(pos)
     if (atLawn()) return reveal()
     if (!atDoor()) return
@@ -367,9 +501,22 @@ export async function recording() {
   }
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.altKey || e.ctrlKey || needsTurn()) return
+    if (map.open) {
+      if (e.code === 'KeyM') map.close()
+      return
+    }
+    if (journey.deck && !e.repeat && e.code === 'KeyM') {
+      showMap()
+      return
+    }
+    if (journey.deck && !e.repeat && e.code === 'KeyG') {
+      trains.look(!trains.overview)
+      return
+    }
     if (e.key.startsWith('Arrow')) e.preventDefault()
     if (e.repeat) return
     if (e.code === 'Escape') {
+      if (journey.lift || journey.deck) return
       e.preventDefault()
       showGuide()
       return
@@ -404,16 +551,22 @@ export async function recording() {
     const sim = crane.paused ? 0 : dt * focus.tick(dt)
     check.tick(sim)
     simulation += sim
+    trains.step(sim, input.carry)
+    if (journey.guided && atDoor()) opening = true
     input.input(dt)
     const x0 = pos.x,
       z0 = pos.z
     input.move(sim)
+    journey.moved()
     relax()
     input.animate(sim)
     const watching = crane.playing
     if (watching) {
       crane.tick(dt)
       if (!crane.playing) endCrane()
+    } else if (trains.overview) {
+      actor.fade(0)
+      trains.follow()
     } else input.cameraStep(dt, focus.amount)
     const travelled = Math.hypot(pos.x - x0, pos.z - z0)
     const speed = sim > 0 ? travelled / sim : 0
@@ -437,40 +590,82 @@ export async function recording() {
         sound.play(0.386, gain * 0.19, 803, 230, 0.086)
     }
     look(camera, dt, watching)
-    light(camera)
-    park.update(simulation, camera, '', 1, gi, hall.transport.u, check.pressure, post.height)
+    const day = dial.update(sim)
+    if (!journey.deck && !journey.lift) light(camera, day.direction)
+    else hall.uniforms.casts.value = 0
+    trains.light()
+    park.update(
+      simulation,
+      camera,
+      '',
+      1,
+      gi,
+      hall.transport.u,
+      check.pressure,
+      engine.layout,
+      day,
+      trains.remoteFrame,
+      journey.deck && !journey.lift,
+    )
+    hall.transport.setSun(day.direction, day.direct, day.power)
+    optics.u.solarWorld.value.copy(day.direction)
+    optics.u.airLight.value.copy(day.haze).multiplyScalar(0.52 + 0.67 * day.fill)
+    optics.u.skyEV.value = -1.7 * Math.max(0, 1 - day.fill)
     door = hall.update(camera, simulation, dt, opening, flash && !watching, gi, reflections)
     const x = pos.x
-    const place = atStation(pos.x, pos.z)
-      ? '城轨 A 口'
-      : x > 238
-        ? '调蓄湖'
-        : x > 116 && Math.hypot(x - 178, (pos.z - hallZ) / 0.52) > 53.5
-          ? '环岛步道'
-          : x > 170
-            ? '唤醒厅'
-            : x > 117
-              ? '月季园'
-              : x > 45
-                ? '调蓄湖'
-                : '中央公园'
+    const riding = journey.lift
+    const trainHUD = journey.deck && !riding
+    if (main.classList.contains('rail') !== trainHUD) main.classList.toggle('rail', trainHUD)
+    const lift = journey.nearLift
+    const place = riding
+      ? (riding.descending ? '下行' : '上行') + ' · ' + Math.round(riding.height) + ' m'
+      : lift
+        ? lift.stop.name + '站 A 口'
+        : x > 238
+          ? '调蓄湖'
+          : x > 116 && Math.hypot(x - 178, (pos.z - hallZ) / 0.52) > 53.5
+            ? '环岛步道'
+            : x > 170
+              ? '唤醒厅'
+              : x > 117
+                ? '月季园'
+                : x > 45
+                  ? '调蓄湖'
+                  : x > 18 && pos.z > 3
+                    ? '林间花径'
+                    : '中央公园'
     if ($('filmWhere').textContent !== place) $('filmWhere').textContent = place
-    const boardingPoint = pos.x > 45 ? 'lake' : 'park'
-    if ($('toRail').dataset.stop !== boardingPoint) {
-      $('toRail').dataset.stop = boardingPoint
-      ;($('toRail') as HTMLAnchorElement).href = linkTo('/rama?view=rail&stop=' + boardingPoint)
+    if (trainHUD) trains.signs()
+    $('toRail').hidden = !!riding || !!lift || journey.guided
+    $('fieldGuide').hidden = !!riding
+    const called = journey.calledLift
+    if (called && !called.atLanding(journey.deck)) {
+      const wait = '等候电梯　·　' + Math.round(called.height) + ' m'
+      if ($('notify').textContent !== wait) $('notify').textContent = wait
+      hold = 0.5
     }
     if (hold > 0 && (hold -= dt) <= 0) $('notify').textContent = ''
-    help.hidden = time > 7
-    const action = atStation(pos.x, pos.z)
-      ? 'E　进入中央公园站'
-      : atLawn()
-        ? 'E　仰望生活筒'
-        : atDoor() && !(door > 0 && door < 1)
-          ? opening
-            ? 'E　关门'
-            : 'E　开门'
-          : check.prompt(pos)
+    help.hidden = time > 7 || trainHUD || !!riding
+    const railAction = trainHUD ? trains.prompt() : ''
+    const action = riding
+      ? ''
+      : trainHUD
+        ? railAction
+          ? 'E　' + railAction
+          : ''
+        : journey.guided
+          ? 'E　停止引导'
+          : lift
+            ? lift.atLanding(false)
+              ? 'E　乘电梯上站台'
+              : 'E　呼叫电梯'
+            : atLawn()
+              ? 'E　仰望生活筒'
+              : atDoor() && !(door > 0 && door < 1)
+                ? opening
+                  ? 'E　关门'
+                  : 'E　开门'
+                : check.prompt(pos)
     near.hidden = watching || !action
     if (!near.hidden) {
       const label = touch ? action.replace(/^E　/, '') : action
@@ -485,24 +680,20 @@ export async function recording() {
     field?.update(camera, check.pressure, focus.amount, inside)
     optics.u.roomGain.value = inside
     optics.u.scan.value = watching ? 0 : focus.amount
-    optics.u.lens.value = steady
-      ? 0
-      : watching
-        ? 1 - T.MathUtils.smootherstep(camera.position.y, 1.44, 7.8)
-        : 1
+    optics.u.lens.value =
+      steady || trainHUD ? 0 : watching ? 1 - T.MathUtils.smootherstep(camera.position.y, 1.44, 7.8) : 1
     post.draw(park.scene, camera, time)
   }
   function frame(now: number) {
     const elapsed = now - last
     last = now
-    if (needsTurn() || document.hidden || guide.open) return
-    const timing = timer.read()
-    if (timing) gpuTime = timing.ms
-    if (budget.add(elapsed, timing?.ms, true)) size()
-    renderer.info.reset()
-    timer.begin('record')
-    render(Math.min(elapsed * 0.001, 0.08))
-    timer.end()
+    if (needsTurn() || document.hidden || guide.open || map.open) return
+    engine.frame(
+      elapsed,
+      'record',
+      () => render(Math.min(elapsed * 0.001, 0.08)),
+      optics.hdr ? 'external' : 'adaptive',
+    )
     if (elapsed < 500) {
       sum += elapsed
       frames++
@@ -517,10 +708,8 @@ export async function recording() {
         ' calls   ' +
         r.triangles.toLocaleString() +
         ' tris\n' +
-        post.width +
-        ' × ' +
-        post.height +
-        '    ' +
+        engine.description +
+        '\n' +
         hall.bake.samples +
         ' spp · ' +
         hall.bake.depth +
@@ -536,21 +725,26 @@ export async function recording() {
         ' / ' +
         frames +
         ' 帧 >20ms' +
-        (gpuTime ? '    GPU ' + gpuTime.toFixed(1) + 'ms' : '')
+        (engine.gpuMs ? '    GPU ' + engine.gpuMs.toFixed(1) + 'ms' : '')
       sum = frames = slow = 0
     }
   }
   // Exercise the shadow projection, the RSM gather and the alternate
   // lighting programs behind the loading curtain before control is live.
-  launch.progress(89, '第三次唤醒', '校准手电与反射')
+  launch.progress(89, '罗摩号 · ' + destination, '校准手电与反射')
   await launch.paint()
-  place(here)
+  if (onRail) {
+    pos.set(journey.center - standX, level(leg.line), platformZ - standZ)
+    journey.moved()
+    input.reset(Math.PI - 0.879, -0.043)
+    input.cameraStep(0, 0)
+  } else place(here)
   flash = true
   render(0)
   flash = false
   optics.u.first.value = 1
   render(0)
-  launch.progress(96, '第三次唤醒', '完成首帧')
+  launch.progress(96, '罗摩号 · ' + destination, '完成首帧')
   await launch.paint()
   input.enable(true)
   if (params.get('reveal') === '1' && atLawn()) reveal()

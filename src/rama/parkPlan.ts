@@ -2,7 +2,8 @@ import type { Layout, Solid, Vec } from '../lighting/layout.ts'
 import { grove } from './grove.ts'
 import { entrance } from './grounds.ts'
 import { groundAt } from './grade.ts'
-import { fountainZ, memorials, sideWalk, memorialGrid } from './plan.ts'
+import { fountainZ, memorials, sideWalk, memorialGrid, platformZ, lakeLiftX } from './plan.ts'
+import { ringHeight } from './rail/network.ts'
 
 // The bake models the solid fraction of each crown, not each moving leaf.
 // Low surfaces sample the deck atlas. Vertical details use directional probes.
@@ -14,11 +15,13 @@ export function parkPlan(): Layout {
   const add = (p: Vec, size: Vec, diffuse: Vec, faces = '') =>
     solids.push({ p, size, diffuse, faces, radiance: [0, 0, 0] })
   add([0, -0.25, 0], [92, 0.5, 112], lawn, 'Y')
-  add(
-    [entrance.x, entrance.h / 2, entrance.z],
-    [entrance.w, entrance.h, entrance.d],
-    [0.185, 0.232, 0.221],
-  )
+  // Use the fixed shell of both elevators, leaving the moving cabin hollow.
+  for (const x of [entrance.x, lakeLiftX]) {
+    for (const s of [-1, 1]) add([x + 2.92 * s, 18.68, entrance.z], [0.33, 37.36, entrance.d], paving)
+    add([x, 3.159, entrance.z - 2], [6.55, 0.826, 0.56], paving)
+    add([x, ringHeight - 0.65, platformZ + 2.67], [92, 1.28, 26.3], [0.185, 0.232, 0.221])
+    add([x, ringHeight + 5.23, platformZ + 2.67], [92, 0.196, 26.3], paving)
+  }
   add([159, -0.25, fountainZ], [84, 0.5, 64], lawn, 'Y')
   add([80, -1, fountainZ], [68, 0.6, 180], [0.044, 0.132, 0.128])
   add([81.57, -0.22, fountainZ], [71, 0.38, 4.2], paving)

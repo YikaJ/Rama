@@ -82,7 +82,10 @@ test('Sites loads only the chosen scene, retries a truncated response and waits 
       return new Response(requests.length === 1 ? 'a' : 'abc')
     },
   )
-  assert.equal(paths.pageURL().pathname, '/opening')
+  assert.equal(paths.sceneOwner(), '/rama')
+  assert.equal(paths.pageURL().searchParams.get('start'),'park')
+  location.hash = paths.linkTo('/opening')
+  assert.equal(paths.sceneOwner(), '/opening')
   location.hash = paths.linkTo('/preview/shuttle?view=walk')
   assert.equal(paths.pageURL().pathname, '/preview/shuttle')
   assert.equal(paths.pageURL().searchParams.get('view'), 'walk')

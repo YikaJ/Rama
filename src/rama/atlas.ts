@@ -213,7 +213,7 @@ export function ground(atlas: CanvasRenderingContext2D) {
   const fine = texture(grain)
   fine.colorSpace = T.NoColorSpace
   return new T.ShaderMaterial({
-    uniforms: { map: { value: map }, grain: { value: fine }, mist: { value: new T.Color(0x93b9cb) } },
+    uniforms: { groundLight:{value:new T.Color()}, night:{value:0},map: { value: map }, grain: { value: fine }, mist: { value: new T.Color(0x93b9cb) } },
     vertexShader: `
       varying vec2 vUv;
       varying vec3 p;
@@ -224,7 +224,8 @@ export function ground(atlas: CanvasRenderingContext2D) {
     fragmentShader: `
       uniform sampler2D map;
       uniform sampler2D grain;
-      uniform vec3 mist;
+      uniform vec3 mist, groundLight;
+      uniform float night;
       varying vec2 vUv;
       varying vec3 p;
       void main(){
@@ -244,6 +245,9 @@ export function ground(atlas: CanvasRenderingContext2D) {
         float water=smoothstep(.012,.048,c.b-c.r)*(1.-smoothstep(.124,.23,c.r));
         c+=vec3(.03,.131,.169)*water;
         float d=distance(cameraPosition,p);
+        c*=groundLight;
+        float windows=smoothstep(.735,.93,speckle)*smoothstep(.43,.71,n)+avenue*.14;
+        c+=vec3(.34,.156,.056)*night*windows*(1.-water);
         c=mix(c,mist,.65*(1.-exp(-d*.0000112)));
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>

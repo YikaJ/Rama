@@ -1,8 +1,17 @@
 import * as T from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import { grainMap } from './fabric'
+import { grainMap } from '../opening/fabric'
 import { filmAmount, filmColor, lensLight } from '../lighting/filmColor'
+import { createEngine, type TargetLayout } from './engine'
+import { resolveGLSL } from './resolve'
+
+export function createSceneRenderer(canvas: HTMLCanvasElement) {
+  const engine = createEngine(canvas)
+  const post = film(engine.renderer)
+  engine.attach(post.resize)
+  return { engine, renderer: engine.renderer, post }
+}
 
 export function reflections(renderer: T.WebGLRenderer) {
   const room = new RoomEnvironment()
@@ -76,6 +85,8 @@ export function film(renderer: T.WebGLRenderer, develop?: Develop) {
   }
   const u = {
     filmAmount: filmAmount(),
+    gmUpscale: { value: false },
+    coverageAA: { value: false },
     daylight: { value: 0 },
     sunView: { value: new T.Vector3() },
     scan: { value: 0 },
@@ -114,6 +125,8 @@ export function film(renderer: T.WebGLRenderer, develop?: Develop) {
     depthWrite: false,
     fragmentShader: `
    uniform sampler2D src,light,z,grain;
+   ${resolveGLSL}
+   uniform bool coverageAA;
    uniform float daylight;
    uniform vec3 sunView;
    ${filmColor}
@@ -146,7 +159,7 @@ export function film(renderer: T.WebGLRenderer, develop?: Develop) {
     float coc=clamp(abs(1.-focus/max(.04,depth))*.98,0.,1.);
     float aperture=min(18.,(dof*coc+blur+helmet*pow(radius,6.)*.42)*clamp(.00169/texel.y,.56,1.91));
     float hash=noise(gl_FragCoord.xy);
-    vec3 c=textureLod(src,uv,0.).rgb;
+    vec3 c=gmResolve(src,uv,texel).rgb;
     if(aperture>.79){
       // A soft disc of confusion. Explicit mip selection keeps the specular
       // bokeh stable on a pan. Foreground taps cannot wash over a sharp rim.
@@ -163,7 +176,7 @@ export function film(renderer: T.WebGLRenderer, develop?: Develop) {
         weight+=w;disc+=w*radiance;
       }
       c=mix(c,disc/max(.001,weight),smoothstep(.62,1.46,aperture));
-    }else{
+    }else if(!coverageAA){
       vec3 l=texture2D(src,uv-vec2(texel.x,0.)*.68).rgb;
       vec3 r=texture2D(src,uv+vec2(texel.x,0.)*.68).rgb;
       vec3 a=texture2D(src,uv-vec2(0.,texel.y)*.68).rgb;
@@ -241,12 +254,14 @@ export function film(renderer: T.WebGLRenderer, develop?: Develop) {
    }`,
   })
   const quad = new FullScreenQuad(pre)
-  function resize(w: number, h: number, scale = 1) {
-    // Preserve the presentation canvas and resolve into it like the GM407
-    // compositor. Only the scene, depth and bloom buffers change density.
-    renderer.setSize(w, h, false)
-    w = Math.max(1, Math.round(w * scale))
-    h = Math.max(1, Math.round(h * scale))
+  const sun = new T.Vector3(-0.326, 0.517, -1)
+  function resize({ scene: [w, h], samples, upscale }: TargetLayout) {
+    if (target.samples !== samples) {
+      if (target.width === w && target.height === h) target.dispose()
+      target.samples = samples
+    }
+    u.coverageAA.value = samples > 0
+    u.gmUpscale.value = upscale
     target.setSize(w, h)
     spread.setSize(Math.ceil(w / 4), Math.ceil(h / 4))
     u.texel.value.set(1 / w, 1 / h)
@@ -273,7 +288,7 @@ export function film(renderer: T.WebGLRenderer, develop?: Develop) {
     u.daylight.value = lens.daylight
     if (lens.daylight) {
       camera.updateMatrixWorld()
-      u.sunView.value.set(-0.326, 0.517, -1).transformDirection(camera.matrixWorldInverse)
+      u.sunView.value.copy(sun).transformDirection(camera.matrixWorldInverse)
     }
     u.planes.value.set(camera.near, camera.far)
     if (lens.black >= 1) {
@@ -315,6 +330,7 @@ export function film(renderer: T.WebGLRenderer, develop?: Develop) {
   }
   return {
     lens,
+    sun,
     draw,
     resize,
     amount: u.filmAmount,

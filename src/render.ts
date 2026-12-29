@@ -10,18 +10,18 @@ import { ShuttleResidence } from './models/ferry/residence'
 import { BoardingDepth } from './boardingDepth'
 import { boarding } from './boarding'
 import { mannequin } from './models/mannequin'
-import { profiles, dimensions, readQuality, type Quality } from './quality'
+import { profiles, readQuality, type Quality } from './quality'
+import { createEngine } from './rendering/engine'
+import { resolveGLSL } from './rendering/resolve'
 import type { Reflector } from 'three/addons/objects/Reflector.js'
 import {
   recordDraw,
   resetStats,
   isTesting,
   bindPerformance,
-  beforeDraw,
-  afterDraw,
+  measureDraw,
   resetBudget,
   suspendMeter,
-  internalSize,
   monitoring,
   bindResources,
 } from './monitor'
@@ -50,19 +50,11 @@ import { m, installHullMaps, type V, type Params } from './models/parts'
 
 installHullMaps()
 const canvas = document.querySelector('canvas')!
-const renderer = new T.WebGLRenderer({
-  canvas,
-  antialias: false,
-  logarithmicDepthBuffer: true,
-  alpha: true,
-  powerPreference: 'high-performance',
-})
-bindPerformance(renderer.getContext() as WebGL2RenderingContext)
+const engine = createEngine(canvas, { logarithmicDepthBuffer: true, alpha: true })
+const { renderer } = engine
+bindPerformance(engine)
 let quality: Quality = readQuality()
-renderer.info.autoReset = false
-renderer.setPixelRatio(1)
-renderer.shadowMap.enabled = true
-renderer.shadowMap.type = T.PCFSoftShadowMap
+renderer.toneMappingExposure = 1.02
 renderer.toneMapping = T.ACESFilmicToneMapping
 renderer.toneMappingExposure = 1.02
 const scene = new T.Scene(),
@@ -259,13 +251,20 @@ output.material.fragmentShader = output.material.fragmentShader
   .replace('void main()', filmColor + '\nuniform float gradeFocus;\nvoid main()')
   .replace('#ifdef SRGB_TRANSFER', 'gl_FragColor.rgb=gmPrint(gl_FragColor.rgb,0.,gradeFocus);\n#ifdef SRGB_TRANSFER')
 post.addPass(output)
-const antialias = new ShaderPass(FXAAShader)
+// Retain FXAA's edge search at scene density. Only reconstruct its final
+// displaced sample, not each tap of the luminance neighbourhood.
+const antialias = new ShaderPass({
+  ...FXAAShader,
+  uniforms: { ...FXAAShader.uniforms, gmUpscale: { value: false } },
+  fragmentShader: resolveGLSL + FXAAShader.fragmentShader.replaceAll(
+    'return Sample( tex2D, uv );', 'return gmResolve( tex2D, uv, texSize );',
+  ),
+})
 post.addPass(antialias)
 let live = false,
   dirty = true
 let frameStart = 0
 function draw() {
-  renderer.info.reset()
   if (operations) housingLens.update(operations.homeAngle)
   operations?.prepare(walking || playStart ? '' : mode)
   if (
@@ -298,11 +297,14 @@ function draw() {
     probe?.area ??
     operations?.level() ??
     (aboard() ? onboard!.region() : (oldPose?.action ?? 'parked'))
-  if (
-    timed &&
-    beforeDraw(frameStart, area, !comparison && (aboard() || !!operations))
-  )
-    sizePasses()
+  const submit = () => drawScene(probe)
+  if (timed) {
+    measureDraw(frameStart, area, !comparison && (aboard() || !!operations), submit)
+    recordDraw(frameStart, performance.now(), area, renderer.info)
+  } else engine.frame(0, area, submit, 'untimed')
+  frameStart = 0
+}
+function drawScene(probe: ReturnType<ReturnType<typeof renderComparison>['sample']> | undefined) {
   if (bay && id === 'shuttle') {
     // Exclude only walls behind the observing camera.
     bay.visible = inBay && !m.white.wireframe && camera.layers.isEnabled(0)
@@ -385,11 +387,6 @@ function draw() {
   }
   operations?.rendered()
   dirty = false
-  if (timed) {
-    afterDraw()
-    recordDraw(frameStart, performance.now(), area, renderer.info)
-  }
-  frameStart = 0
 }
 function fit(dir: T.Vector3, thumb = false) {
   // The close shot changes only the camera. Keep the deck, stair and crane
@@ -528,7 +525,7 @@ export function thumbnail(key: string) {
   scene.add(model)
   sun.shadow.needsUpdate = true
   renderer.toneMappingExposure = 1.75
-  renderer.setSize(128, 94, false)
+  engine.fixed(128, 94)
   camera.aspect = 128 / 94
   camera.updateProjectionMatrix()
   fit(new T.Vector3(...(poses[key] ?? views.perspective)), true)
@@ -541,39 +538,18 @@ export function thumbnail(key: string) {
 const background = sky(renderer)
 const emptyProbe = new T.Scene()
 emptyProbe.background = background
-let nominalWidth = 1,
-  nominalHeight = 1
-function sizePasses() {
-  const [pw, ph] = internalSize(nominalWidth, nominalHeight)
-  if (
-    (id === 'station' || id === 'ring') &&
-    (canvas.width !== pw || canvas.height !== ph)
-  )
-    renderer.setSize(pw, ph, false)
+// The composer swaps the two HDR targets. Keep MSAA off these post passes
+// and use the existing FXAA pass for single-sample workshop geometry.
+engine.attach(({ scene: [pw, ph], upscale }) => {
   if (post.readBuffer.width !== pw || post.readBuffer.height !== ph)
     post.setSize(pw, ph)
   else bloom.setSize(pw, ph)
   antialias.uniforms.resolution.value.set(1 / pw, 1 / ph)
-}
+  antialias.uniforms.gmUpscale.value = upscale
+}, false)
 function resize() {
-  const w = innerWidth,
-    h = innerHeight
-
-  // A fixed render scale for this viewport. Playback and pause never
-  // change buffers, shaders, lights, geometry or sampling density.
-  const [pw, ph] = dimensions(
-    w,
-    h,
-    devicePixelRatio,
-    id === 'shuttle' || id === 'station' || id === 'ring' ? quality : 'high',
-  )
-  nominalWidth = pw
-  nominalHeight = ph
-  if (canvas.width !== pw || canvas.height !== ph) {
-    renderer.setSize(pw, ph, false)
-    resetBudget()
-    sizePasses()
-  }
+  const w = innerWidth, h = innerHeight
+  engine.resize(w, h, id === 'shuttle' || id === 'station' || id === 'ring' ? quality : 'high')
   camera.aspect = w / h
   offset()
   camera.updateProjectionMatrix()
@@ -733,7 +709,6 @@ function adjustQuality() {
   if (close && mirror) setMirror(mirror)
   resetBudget()
   resize()
-  sizePasses()
   resetStats()
   dirty = true
 }
@@ -1263,7 +1238,7 @@ export function enterWalk(on: boolean, entering = performance.now()) {
     } else localDepth.restore()
     if (bay) setMirror(bay.getObjectByName('apron') as Reflector)
     resetBudget()
-    sizePasses()
+    resize()
     sun.shadow.needsUpdate = true
   } else {
     updateTour()
@@ -1322,13 +1297,13 @@ export function start() {
   live = renderer.extensions.has('EXT_color_buffer_float')
   document.addEventListener('resetscale', () => {
     resetBudget()
-    sizePasses()
+    resize()
     resetStats()
   })
   document.addEventListener('boardtest', (event) => {
     if (!aboard()) return
     resetBudget()
-    sizePasses()
+    resize()
     onboard!.startTest(model, (event as CustomEvent).detail === 'cargo')
   })
   document.addEventListener('cancelboardtest', () => onboard?.cancelTest())
@@ -1341,7 +1316,7 @@ export function start() {
     followService = false
     document.dispatchEvent(new Event('orbit'))
   })
-  window.addEventListener('resize', () => {
+  engine.watch(() => {
     resize()
     if (!walking) setView(mode)
   })

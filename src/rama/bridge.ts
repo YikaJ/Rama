@@ -1,9 +1,10 @@
 import * as T from 'three'
 import { Batch, canvas, flat, mesh, texture } from './kit'
 import { finish } from './landscape'
-import { fountainZ, random } from './plan'
+import { fountainZ, lakeLiftX, liftZ, random } from './plan'
 import { pumpX } from './listen'
 import { parkMaps } from './ground'
+import { label, stripe, type } from './rail/palette'
 
 // The two approaches span the reservoir. The west span has an inspection
 // well at station 76, above the independent return from the island.
@@ -38,13 +39,25 @@ export function bridges(root: T.Group) {
   for (const x of [46, 238]) {
     const west = x < 100
     for (const side of [-1, 1]) {
-      wall.add(x + 36, -0.245, z + side * 1.86, 72, 0.336, 0.51, 0xd6cebb)
-      trim.add(x + 36, -0.043, z + side * 1.77, 72, 0.057, 0.391, 0x596768)
-      trim.add(x + 36, -0.025, z + side * 1.58, 72, 0.026, 0.025, 0xc1a56b)
-      trim.add(x + 36, 0.899, z + side * 1.96, 72, 0.064, 0.103, 0xb79765)
-      pipe.add(x + 36, 0.951, z + side * 1.96, 0.034, 72, 0.034, 0xd3b37c, 0, Math.PI / 2)
-      trim.add(x + 36, 0.128, z + side * 1.96, 72, 0.217, 0.138, 0x52605e)
+      const opening = !west && side === 1
+      const spans = opening
+        ? [
+            [x, lakeLiftX - 2.25],
+            [lakeLiftX + 2.25, x + 72],
+          ]
+        : [[x, x + 72]]
+      for (const [a, b] of spans) {
+        const center = (a + b) / 2,
+          length = b - a
+        wall.add(center, -0.245, z + side * 1.86, length, 0.336, 0.51, 0xd6cebb)
+        trim.add(center, -0.043, z + side * 1.77, length, 0.057, 0.391, 0x596768)
+        trim.add(center, -0.025, z + side * 1.58, length, 0.026, 0.025, 0xc1a56b)
+        trim.add(center, 0.899, z + side * 1.96, length, 0.064, 0.103, 0xb79765)
+        pipe.add(center, 0.951, z + side * 1.96, 0.034, length, 0.034, 0xd3b37c, 0, Math.PI / 2)
+        trim.add(center, 0.128, z + side * 1.96, length, 0.217, 0.138, 0x52605e)
+      }
       for (let k = 0; k < 32; k++) {
+        if (opening && (k === 13 || k === 14)) continue
         const u = x + 2.25 * k
         trim.add(u, 0.484, z + side * 1.96, 0.062, 0.869, 0.092, 0x344e57)
         trim.add(u, 0.279, z + side * 1.96, 0.098, 0.28, 0.135, 0xab8950)
@@ -76,6 +89,58 @@ export function bridges(root: T.Group) {
       }
     }
   }
+  // The east jetty joins the rail lift to the existing cross-lake path.
+  const start = z + 1.54,
+    end = liftZ - 2,
+    pieces = 32,
+    span = (end - start) / pieces
+  for (let j = 0; j < pieces; j++) {
+    const along = start + (j + 0.5) * span
+    for (const s of [-1, 1]) {
+      paving.add(
+        lakeLiftX + s * 1.115,
+        -0.093,
+        along,
+        2.225,
+        0.135,
+        span - 0.005,
+        j % 2 ? 0xe1dfcd : 0xc5c9bc,
+      )
+      const x = lakeLiftX + s * 2.16
+      trim.add(x, -0.081, along, 0.18, 0.165, span, 0x5c7477)
+      trim.add(x, 0.51, along - span / 2, 0.069, 1.04, 0.053, 0x304651)
+      trim.add(x, 1.03, along, 0.102, 0.056, span, 0xab9061)
+      rail.add(x, 0.53, along, 0.019, 0.87, span - 0.032, 0x9bd1ce)
+      if (j % 3 === 0) {
+        glow.add(x - s * 0.063, 0.154, along - span / 2, 0.071, 0.37, 0.076, 0xffce80)
+        pipe.add(x, -1.11, along, 0.17, 2.15, 0.17, 0x77979b)
+      }
+    }
+    trim.add(lakeLiftX, -0.051, along, 0.143, 0.057, span - 0.007, 0xbd9a64)
+  }
+  // Low, backlit direction signs sit on the outside of the balustrade.
+  // They face the walk from the lift and the return from the island.
+  function fingerpost(x: number, z: number, yaw: number, arrow: string, name: string, en: string) {
+    const nx = Math.sin(yaw),
+      nz = Math.cos(yaw)
+    const sign = label(1024, 224, (c) => {
+      stripe(c, 0, 0, 1024, 224, '#103337')
+      stripe(c, 0, 0, 8, 224, '#f7ce85')
+      type(c, arrow, 113, 110, 132, 600, '#ffdb97', 'center')
+      stripe(c, 216, 38, 2, 148, '#77948b')
+      type(c, name, 260, 86, 80, 610, '#fff6dc', 'left', 742)
+      type(c, en, 263, 167, 32, 520, '#bddbd3')
+    })
+    for (const s of [-1, 1]) {
+      trim.add(x + nz * s * 0.92, 1.12, z - nx * s * 0.92, 0.068, 0.81, 0.068, 0x485f5d)
+      trim.add(x + nz * s * 0.92, 1.16, z - nx * s * 0.92, 0.076, 0.036, 0.076, 0xceab69)
+    }
+    trim.add(x, 1.52, z, 2.65, 0.598, 0.114, 0x28484a, yaw)
+    trim.add(x, 1.827, z, 2.69, 0.026, 0.128, 0xba9c60, yaw)
+    sign.install(root, x + 0.062 * nx, 1.52, z + 0.062 * nz, 2.59, 0.566, yaw)
+  }
+  fingerpost(lakeLiftX, z - 1.969, 0, '←', '环岛步道 · 中央公园', 'ISLAND WALK    /    CENTRAL PARK')
+  fingerpost(lakeLiftX - 2.18, z + 3.36, -Math.PI / 2, '→', '调蓄湖站', 'R04    /    RESERVOIR STATION')
   trim.add(pumpX, -0.546, z, 4.02, 0.05, 1.16, 0x182628)
   for (const side of [-1, 1]) {
     trim.add(pumpX, -0.297, z + side * 0.532, 4.02, 0.465, 0.051, 0x27383c)

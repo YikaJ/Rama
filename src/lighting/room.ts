@@ -63,6 +63,20 @@ export function roomLight(renderer: T.WebGLRenderer, scene: T.Scene, bake: Bake,
   const planeY = scene.position.y
   let still = -1,
     lit = false
+  let sunChanged = true
+  const lastDirection = new T.Vector3()
+  function setSun(direction: T.Vector3, color: T.Color, power: number) {
+    u.solarPower.value.set(color.r, color.g, color.b).multiplyScalar(8.8 * power)
+    if (lastDirection.distanceToSquared(direction) < 0.000016) return
+    lastDirection.copy(direction)
+    solarDir.copy(direction).transformDirection(toSite)
+    sun.position.copy(center).addScaledVector(direction, 36)
+    sun.lookAt(center)
+    sun.updateMatrixWorld()
+    u.solarVP.value.multiplyMatrices(sun.projectionMatrix, sun.matrixWorldInverse).multiply(world)
+    sunChanged = true
+    still = -1
+  }
   function update(
     camera: T.PerspectiveCamera,
     t: number,
@@ -77,12 +91,13 @@ export function roomLight(renderer: T.WebGLRenderer, scene: T.Scene, bake: Bake,
     const refresh = Number(gi) !== u.giGain.value
     u.time.value = t
     u.giGain.value = gi ? 1 : 0
-    if (!lit) {
+    if (sunChanged) {
       const original = scene.overrideMaterial
       try {
         renderer.setRenderTarget(solar)
         scene.overrideMaterial = depthOnly
         renderer.render(scene, sun)
+        sunChanged = false
       } finally {
         renderer.setRenderTarget(saved)
         scene.overrideMaterial = original
@@ -169,5 +184,5 @@ export function roomLight(renderer: T.WebGLRenderer, scene: T.Scene, bake: Bake,
       u.mirrorGain.value = 1
     }
   }
-  return { u, update }
+  return { u, update, setSun }
 }

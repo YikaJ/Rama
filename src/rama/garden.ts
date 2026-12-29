@@ -8,8 +8,11 @@ import { neighbourhood } from './quarter'
 import { districtShade } from '../lighting/district'
 import { precinct } from './precinct'
 import { canopy } from './canopy'
+import { aisleLights, floweringBorders } from './flowers'
 import { memorial } from './memorial'
 import { horizon } from './horizon'
+import type { Cylinder } from './hull'
+import { sunlight, type Daylight } from './daylight'
 import { assembly } from './assembly'
 import { fountain } from './fountain'
 import { grove } from './grove'
@@ -22,7 +25,7 @@ import { siteLight } from '../lighting/exterior'
 import type { Uniforms } from '../lighting/surfaces'
 import { pavilion } from './villa'
 import { grainMap } from '../opening/fabric'
-import type { Quality } from '../quality'
+import type { FrameSize, Quality } from '../quality'
 import { profiles } from '../quality'
 import { finish, remembrance, softContacts, parkServices, basinRim } from './landscape'
 
@@ -52,6 +55,9 @@ function water(root: T.Group, groundCover: T.Group) {
         textureMatrix: { value: null },
         noiseTex: { value: null },
         time: { value: 0 },
+        sunColor: { value: new T.Color() },
+        sunVector: { value: new T.Vector3() },
+        diffuseLight: { value: new T.Color() },
       },
       vertexShader: `uniform mat4 textureMatrix;varying vec4 q;varying vec3 p;
       void main(){
@@ -62,7 +68,7 @@ function water(root: T.Group, groundCover: T.Group) {
       fragmentShader: `varying vec4 q; varying vec3 p;
       uniform sampler2D tDiffuse,noiseTex;
       uniform float time;
-      uniform vec3 color;
+      uniform vec3 color,sunColor,sunVector,diffuseLight;
       void main(){
        vec3 v=normalize(cameraPosition-p);
        vec2 uv=p.xz*vec2(.0021,.0042);
@@ -70,11 +76,11 @@ function water(root: T.Group, groundCover: T.Group) {
        vec3 N=normalize(vec3(n.x*.18,1.,n.y*.14));
        float f=.13+.56*pow(1.-max(v.y,0.),2.);
        vec3 c=texture2D(tDiffuse,q.xy/q.w+n*vec2(.004,.013)).rgb;
-       float sun=pow(max(0.,dot(reflect(-v,N),normalize(vec3(.77,.67,-.39)))),195.);
+       float sun=pow(max(0.,dot(reflect(-v,N),sunVector)),195.);
        float r=length((p.xz-vec2(178.,-28.))/vec2(61.,31.72));
        float wake=exp(-abs(r-1.)*18.);
        float shelf=smoothstep(.98,1.17,r);
-       gl_FragColor=vec4(mix(mix(vec3(.044,.29,.235),color*.61,shelf)*(.95+n.y*.22),c,f*.79)+sun*1.21+vec3(.21,.39,.32)*wake*(.55+n.x),1.);
+       gl_FragColor=vec4(mix(mix(vec3(.044,.29,.235),color*.61,shelf)*(.95+n.y*.22)*diffuseLight,c,f*.79)+sun*1.21*sunColor+vec3(.21,.39,.32)*wake*(.55+n.x)*diffuseLight,1.);
        #include <tonemapping_fragment>
        #include <colorspace_fragment>
       }`,
@@ -123,7 +129,19 @@ function water(root: T.Group, groundCover: T.Group) {
       groundCover.visible = true
     }
   }
-  return (t: number) => {
+  let previous = -1,
+    reflectedAt = -Infinity
+  return (t: number, day: Daylight, eye: T.Vector3) => {
+    // A stationary observer on the lake can still see moving trains above
+    // the water. Their reflections must advance even with the clock held.
+    if (Math.abs(day.hour - previous) > 0.04 || (eye.x > 32 && Math.abs(t - reflectedAt) > 1 / 12)) {
+      previous = day.hour
+      reflectedAt = t
+      project.identity()
+    }
+    shader.uniforms.sunVector.value.copy(day.direction)
+    shader.uniforms.sunColor.value.copy(day.direct).multiplyScalar(day.power)
+    shader.uniforms.diffuseLight.value.copy(day.bounce)
     shader.uniforms.time.value = t
   }
 }
@@ -218,7 +236,13 @@ function office(root: T.Group) {
 
 // Reflections reuse an environment probe. The direct view projects the
 // moving city separately from grass, water, buildings and the actors.
-export function garden(renderer: T.WebGLRenderer, city: T.Scene, quality: Quality, interior = false) {
+export function garden(
+  renderer: T.WebGLRenderer,
+  city: Cylinder,
+  quality: Quality,
+  interior = false,
+  connected = false,
+) {
   const sky = new T.WebGLCubeRenderTarget(quality === 'low' ? 512 : 1024, {
     generateMipmaps: true,
     minFilter: T.LinearMipMapLinearFilter,
@@ -229,8 +253,9 @@ export function garden(renderer: T.WebGLRenderer, city: T.Scene, quality: Qualit
   const scene = new T.Scene(),
     root = group(scene)
   scene.environment = sky.texture
-  const skyline = horizon(renderer, city, root, sky.texture, quality)
-  scene.fog = new T.FogExp2(0x849eb1, 0.000883)
+  const skyline = horizon(renderer, city, group(scene), sky.texture, quality)
+  const fog = new T.FogExp2(0x849eb1, 0.000883)
+  scene.fog = fog
   const sun = new T.DirectionalLight(0xffe7bb, 3.05)
   const ambient = new T.HemisphereLight(0xd5ebff, 0x857a70, 1.23)
   sun.castShadow = true
@@ -243,7 +268,7 @@ export function garden(renderer: T.WebGLRenderer, city: T.Scene, quality: Qualit
   scene.add(ambient, sun, sun.target)
   const { grass, shadeTree } = turf(root)
   promenade(root)
-  parkStation(root)
+  if (!connected) parkStation(root)
   const inlays = new Batch(undefined, finish('metal'))
   for (const side of sides) {
     for (let i = 0; i < 32; i++)
@@ -260,6 +285,8 @@ export function garden(renderer: T.WebGLRenderer, city: T.Scene, quality: Qualit
   remembrance(foreground)
   const groundCover = group(root)
   const updateGrass = meadow(groundCover, quality)
+  const borders = floweringBorders(groundCover, quality)
+  const markers = aisleLights(groundCover)
   const sprays = new Batch(new T.PlaneGeometry(), foliage)
   precinct(buildings, sprays)
   const train = parkServices(root, sprays)
@@ -275,6 +302,9 @@ export function garden(renderer: T.WebGLRenderer, city: T.Scene, quality: Qualit
   let target = -999,
     shadowTime = -Infinity
   let illuminate: ReturnType<typeof siteLight> | undefined
+  const noon = sunlight(15.4),
+    morningLight = sunlight(8.5)
+  const lastSun = new T.Vector3()
   function update(
     t: number,
     camera: T.PerspectiveCamera,
@@ -283,11 +313,20 @@ export function garden(renderer: T.WebGLRenderer, city: T.Scene, quality: Qualit
     gi = true,
     beam?: Uniforms,
     waterPressure = 1,
-    renderHeight = renderer.domElement.height,
+    frame?: FrameSize,
+    day = beat === 'dawn' || beat === 'list' ? morningLight : noon,
+    rail?: T.Matrix4,
+    onTrack = false,
   ) {
+    // Vegetation density follows apparent size in the logical viewport.
+    // Particle footprints, unlike LOD, are measured in scene texels.
+    const viewHeight = frame?.viewport[1] ?? renderer.domElement.clientHeight
+    const renderHeight = frame?.scene[1] ?? renderer.domElement.height
     const lightMap = parkMaps().light
     if (!illuminate && lightMap) illuminate = siteLight(root, lightMap, shade, beam)
-    skyline(camera)
+    skyline(camera, day, rail, frame?.scene[0])
+    root.visible = !rail
+    shade.align(day.direction)
     const inBeds =
       Math.abs(camera.position.x) < 22 &&
       camera.position.z > -16 &&
@@ -295,6 +334,8 @@ export function garden(renderer: T.WebGLRenderer, city: T.Scene, quality: Qualit
       camera.position.y < 12
     const byRoses = camera.position.x > 105 && camera.position.x < 168 && camera.position.y < 11
     updateGrass(t, inBeds, byRoses, camera.position)
+    borders(t, camera, day)
+    markers(day.lamps)
     const loop = camera.position.x > 200 && camera.position.y < 13
     const next = loop
       ? 224
@@ -309,7 +350,7 @@ export function garden(renderer: T.WebGLRenderer, city: T.Scene, quality: Qualit
               : camera.position.z > 41
                 ? 59
                 : 0
-    if (target !== next) {
+    if (!onTrack && target !== next) {
       target = next
       const span = inBeds || byRoses ? 31 : 70
       Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span })
@@ -321,8 +362,23 @@ export function garden(renderer: T.WebGLRenderer, city: T.Scene, quality: Qualit
         0,
         inBeds ? 14 : byRoses || loop ? fountainZ : target === -66 || target === 59 ? target : -14,
       )
-      sun.position.copy(sun.target.position).add(new T.Vector3(-48.9, 77.55, -150))
       renderer.shadowMap.needsUpdate = true
+    }
+    if (renderer.shadowMap.needsUpdate || lastSun.distanceToSquared(day.direction) > 0.000004) {
+      lastSun.copy(day.direction)
+      sun.position.copy(sun.target.position).addScaledVector(lastSun, 175)
+      renderer.shadowMap.needsUpdate = true
+    }
+    if (onTrack) {
+      const lens = sun.shadow.camera
+      if (lens.right !== 20) {
+        Object.assign(lens, { left: -20, right: 20, top: 20, bottom: -20 })
+        lens.updateProjectionMatrix()
+      }
+      sun.target.position.copy(camera.position)
+      sun.position.copy(camera.position).addScaledVector(day.direction, 175)
+      renderer.shadowMap.needsUpdate = true
+      target = -999
     }
     // Keep the moving tree shadows coherent beside the path. Avoid a
     // second full scene render on every frame or while inside the hall.
@@ -340,14 +396,21 @@ export function garden(renderer: T.WebGLRenderer, city: T.Scene, quality: Qualit
     const light = dawn ? T.MathUtils.smootherstep(phase, 0, 0.85) : 1
     const open = beat ? light : 0.56 - 0.43 * Math.cos(t * 0.33)
     iris(open, byRoses, t)
-    sun.intensity = (morning ? 0.18 + 0.82 * light : 1) * (interior ? 9.78 : 4.85)
-    illuminate?.(gi, sun.intensity / 9.78)
-    sun.color.set(morning ? 0xffc697 : 0xffebc7)
-    ambient.intensity = morning ? 0.63 + 0.53 * light : 1.18
+    const intensity =
+      (morning ? 0.18 + 0.82 * light : 1) *
+      (interior ? T.MathUtils.lerp(9.78, 5.35, T.MathUtils.smoothstep(camera.position.y, 20, 33)) : 4.85)
+    sun.intensity = intensity * day.power
+    illuminate?.(gi, intensity / 9.78, day.bounce)
+    sun.color.copy(day.direct)
+    ambient.color.copy(day.sky)
+    ambient.groundColor.copy(day.haze).multiplyScalar(0.42)
+    ambient.intensity = (morning ? 0.63 + 0.53 * light : 1.18) * day.fill
+    scene.environmentIntensity = day.fill
+    fog.color.copy(day.haze).multiplyScalar(0.45)
     foreground.visible = camera.position.x < 70
     lifts(t)
-    wind(t, camera, renderHeight, renderer.shadowMap.needsUpdate)
-    shadeBeds(t, camera, renderHeight * camera.projectionMatrix.elements[5] * 0.5)
+    wind(t, camera, viewHeight, renderer.shadowMap.needsUpdate, day.direction)
+    shadeBeds(t, camera, viewHeight * camera.projectionMatrix.elements[5] * 0.5)
     flock(t)
     train(t)
     jets(
@@ -356,7 +419,7 @@ export function garden(renderer: T.WebGLRenderer, city: T.Scene, quality: Qualit
       beat === 'briefing' ? T.MathUtils.smoothstep(phase, 0.05, 0.6) : waterPressure,
       camera,
     )
-    lake(t)
+    lake(t, day, camera.position)
   }
   return { scene, update, sun, root }
 }

@@ -23,7 +23,8 @@ test('standalone routes preserve the HTML filename and keep workshop state in th
   const { pageURL, asset, linkTo, replacePage, pushPage } = await import(
     '../src/scene/paths.ts?local'
   )
-  assert.equal(pageURL().pathname, '/opening')
+  assert.equal(pageURL().pathname, '/rama')
+  assert.equal(pageURL().search, '?view=walk&start=park')
   assert.equal(
     asset('/characters/mannequin.glb'),
     'embedded:/characters/mannequin.glb',
@@ -51,4 +52,9 @@ test('web routes and asset URLs stay usable without the offline resolver', async
   assert.equal(pageURL('/preview/shuttle').pathname, '/preview/shuttle')
   assert.equal(asset('/opening/zhu.wav'), '/opening/zhu.wav')
   assert.equal(linkTo('/opening'), '/opening')
+  location.href = 'https://example.invalid/?hour=18.3'
+  assert.equal(pageURL().pathname, '/rama')
+  assert.equal(pageURL().searchParams.get('hour'), '18.3')
+  assert.equal(pageURL().searchParams.get('start'), 'park')
+  assert.equal(pageURL('/opening').pathname, '/opening')
 })

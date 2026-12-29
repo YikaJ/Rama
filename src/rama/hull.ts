@@ -16,6 +16,7 @@ import { Batch, canvas, flat, group, mesh, texture } from './kit'
 import { ground, type Atlas } from './atlas'
 import { axialHeight, ringHeight, parkStops, type Line } from './rail/network'
 import { districtTransit } from './rail/traffic'
+import { sunlight, type Daylight } from './daylight'
 
 // Tangent × axial-directed-toward-bow yields the inward normal.
 // A small offset below the park leaves room for a separate metre-scale pass.
@@ -102,10 +103,11 @@ function bulkhead() {
   return texture(c)
 }
 
-function end(parent: T.Group, sign: number, cap: T.Texture) {
+function end(parent: T.Group, sign: number, cap: T.Texture, beam: { value: T.Color }) {
   const root = group(parent, 0, R, (-sign * L) / 2)
   if (sign < 0) root.rotation.y = Math.PI
-  mesh(root, new T.CircleGeometry(R + 16, 256), new T.MeshBasicMaterial({ map: cap, color: 0xfbffff }))
+  const door = new T.MeshBasicMaterial({ map: cap })
+  mesh(root, new T.CircleGeometry(R + 16, 256), door)
   const raised = new Batch(),
     glows = new Batch(undefined, flat(0xffffff))
   function rim(r: number, w: number, z: number, col: number) {
@@ -167,20 +169,22 @@ function end(parent: T.Group, sign: number, cap: T.Texture) {
   rim(666, 204, 288, 0x738797)
   rim(501, 30, 292, 0xd4edff)
   const corona = new T.ShaderMaterial({
+    uniforms: { beam },
     transparent: true,
     depthWrite: false,
     blending: T.AdditiveBlending,
     vertexShader: `varying vec2 v;void main(){
      v=2.*uv-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
     }`,
-    fragmentShader: `varying vec2 v;void main(){
+    fragmentShader: `varying vec2 v;uniform vec3 beam;void main(){
       float d=length(v);
-      gl_FragColor=vec4(vec3(1.,.915,.79),1.1*exp(-6.*d)+2.49*exp(-50.*d*d));
+      gl_FragColor=vec4(beam,1.1*exp(-6.*d)+2.49*exp(-50.*d*d));
     }`,
   })
   mesh(root, new T.PlaneGeometry(8900, 8900), corona, 0, 0, 748)
+  return door.color
 }
-function spine(parent: T.Group) {
+function spine(parent: T.Group, beam: { value: T.Color }) {
   const steel = new Batch(),
     glass = new Batch(undefined, flat(0xffffff))
   const shaft = group(parent, 0, R)
@@ -212,6 +216,7 @@ function spine(parent: T.Group) {
   ;(lamps.material as T.MeshBasicMaterial).color.multiplyScalar(3.7)
   // Additive falloff, attached to the projected radius of the lamp.
   const halo = new T.ShaderMaterial({
+    uniforms: { beam },
     transparent: true,
     depthWrite: false,
     blending: T.AdditiveBlending,
@@ -221,15 +226,16 @@ function spine(parent: T.Group) {
       vec3 side=normalize(cross(center.xyz,line));
       gl_Position=projectionMatrix*(center+vec4(side*position.x,0.));
     }`,
-    fragmentShader: `varying vec2 v;void main(){
+    fragmentShader: `varying vec2 v;uniform vec3 beam;void main(){
       float f=abs(v.x-.5)*2.;
-      gl_FragColor=vec4(vec3(1.,.94,.83),.64*exp(-5.8*f)+1.16*exp(-21.*f));
+      gl_FragColor=vec4(beam,.64*exp(-5.8*f)+1.16*exp(-21.*f));
     }`,
   })
   const glow = mesh(shaft, new T.PlaneGeometry(2820, L - 2450, 1, 48), halo)
   glow.frustumCulled = false
   halo.side = T.DoubleSide
   halo.forceSinglePass = true
+  return (lamps.material as T.MeshBasicMaterial).color
 }
 
 function neighbourhood(parent: T.Group, atlas: Atlas, activeLine?: Line) {
@@ -405,15 +411,36 @@ export function cylinder(atlas: Atlas, activeLine?: Line) {
   world.fog = new T.FogExp2(0xb2c5ce, 0.0000142)
   const key = new T.DirectionalLight(0xffeccb, 2.1)
   key.position.set(3, 5, 2)
-  world.add(new T.AmbientLight(0xc5d9fa, 1.48), key)
-  shell(root, ground(atlas.ctx))
+  const ambient = new T.AmbientLight(0xc5d9fa, 1.48)
+  world.add(ambient, key)
+  const land=ground(atlas.ctx)
+  shell(root,land)
   const disk = bulkhead()
-  end(root, 1, disk)
-  end(root, -1, disk)
-  spine(root)
+  const beam = { value: new T.Color() }
+  const ends = [end(root, 1, disk, beam), end(root, -1, disk, beam)]
+  const axis = spine(root, beam)
+  const fog = world.fog.color
+  const clouds = cloudBelts(root)
+  function irradiate(light: Daylight) {
+    clouds.color.value.copy(light.haze).lerp(light.beam,.27).multiplyScalar(light.fill)
+    clouds.key.value.copy(light.direction)
+    land.uniforms.groundLight.value.copy(light.direct).lerp(light.sky,.47).multiplyScalar(light.fill)
+    land.uniforms.mist.value.copy(light.haze).multiplyScalar(.55*light.fill)
+    land.uniforms.night.value=light.lamps
+    ambient.color.copy(light.sky)
+    ambient.intensity = 1.54 * light.fill
+    key.color.copy(light.direct)
+    key.intensity = 2.18 * light.power
+    key.position.copy(light.direction)
+    fog.copy(light.haze).multiplyScalar(.42 + .35 * light.fill)
+    for (const tint of ends) tint.copy(light.cap).multiplyScalar(.38 + .63 * light.fill)
+    beam.value.copy(light.beam).multiplyScalar(.18 + 1.24 * light.power)
+    axis.copy(beam.value).multiplyScalar(3.6)
+  }
+  irradiate(sunlight(12))
   neighbourhood(root, atlas, activeLine)
-  cloudBelts(root)
   const transit = districtTransit(root, activeLine)
   transit(0)
-  return Object.assign(world, { transit })
+  return Object.assign(world, { transit, irradiate })
 }
+export type Cylinder = ReturnType<typeof cylinder>

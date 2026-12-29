@@ -4,8 +4,13 @@ export const radius = 12000
 export const length = 60000
 export const circumference = 2 * Math.PI * radius
 export const tau = 2 * Math.PI
+// The park and the east jetty share the same tangent frame as R04.
+export const liftZ = 47
+export const liftHalfDepth = 2
+export const platformZ = liftZ + liftHalfDepth + 10.7
+export const lakeLiftX = 269.5
 export const axialLines = Array.from({ length: 8 }, (_, i) => (circumference * (i - 3.6)) / 8)
-export const rings = [-25000, -17000, -9000, -1000, 9000, 17000, 25000]
+export const rings = [-25000, -17000, -9000, -platformZ - 2.67, 9000, 17000, 25000]
 export const interchanges = axialLines.flatMap((s) => rings.map((a) => ({ s, a })))
 export const berths = Array.from({ length: 12 }, (_, i) => ((i - 5.5) * circumference) / 12)
 export const atArc = (s: number) => s - Math.floor(s / circumference + 0.5) * circumference

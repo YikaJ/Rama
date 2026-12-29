@@ -41,19 +41,23 @@ export function guideway(root: T.Group, m: Palette, leg: Leg) {
     const angle = ring ? d / railRadius : 0
     const x = ring ? railRadius * Math.sin(angle) : d,
       y = railRadius * (1 - Math.cos(angle))
+    // Stagger the piers by half a bay to clear the elevator sightline.
     const below = height * 0.5 + 1.69
+    const pierAngle = ring ? (d + 14) / railRadius : 0
+    const px = ring ? railRadius * Math.sin(pierAngle) : d + 14
+    const py = ring ? railRadius * (1 - Math.cos(pierAngle)) : 0
     concrete.add(
-      x + below * Math.sin(angle),
-      y - below * Math.cos(angle),
+      px + below * Math.sin(pierAngle),
+      py - below * Math.cos(pierAngle),
       otherTrack * 0.5,
       1.172,
       height - 1.67,
       2.3,
       0xb2b5b2,
       0,
-      angle,
+      pierAngle,
     )
-    concrete.add(x, y - 3, otherTrack * 0.5, 1.764, 1.95, 10.34, 0xc4c5bf, 0, angle)
+    concrete.add(px, py - 3, otherTrack * 0.5, 1.764, 1.95, 10.34, 0xc4c5bf, 0, pierAngle)
     dark.add(x, y - 1.823, otherTrack * 0.5, 28.06, 0.586, 10.396, 0x415361, 0, angle)
     shell.add(x, y - 1.639, otherTrack * 0.5, 28.06, 0.362, 10.51, ivory, 0, angle)
     for (const side of [-1, 1]) {

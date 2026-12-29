@@ -1,10 +1,10 @@
 import { FootprintIndex } from '../scene/footprintIndex.ts'
 import { groundAt } from './grade.ts'
 import { grove, trunkWidth } from './grove.ts'
-import { fountainZ, memorialGrid, memorials } from './plan.ts'
+import { fountainZ, liftZ, liftHalfDepth, platformZ, memorialGrid, memorials } from './plan.ts'
 
 export const parkBounds = { west: -45.4, east: 45.14, north: -103, south: 78 }
-export const entrance = { x: 0, z: 47, w: 6.94, d: 3.91, h: 3.87 }
+export const entrance = { x: 0, z: liftZ, w: 6.94, d: 2 * liftHalfDepth, h: 3.87 }
 export function atStation(x: number, z: number) {
   return Math.abs(x - entrance.x) < 3.34 && z > 41.68 && z < entrance.z - 1.86
 }
@@ -33,6 +33,11 @@ function add(x: number, z: number, w: number, d: number, h: number) {
   garden.set(item, item)
 }
 add(entrance.x, entrance.z, entrance.w, entrance.d, entrance.h)
+// Footings under the two sides of the platform and the offset track piers.
+for (const x of [-42, -25.2, -8.4, 8.4, 25.2, 42]) {
+  for (const z of [platformZ + 2.67 - 7.28, platformZ + 2.67 + 7.28]) add(x, z, 2.83, 2.91, 34)
+}
+for (const x of [-42, -14, 14, 42]) add(x, platformZ + 2.67, 1.18, 2.31, 34)
 for (const { x, z } of memorials)
   add(x, z, 2 * memorialGrid.halfWidth, 2 * memorialGrid.halfDepth, memorialGrid.height)
 for (const t of grove().trees) {

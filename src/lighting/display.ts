@@ -1,4 +1,5 @@
 /// <reference types="@webgpu/types" />
+import { resolveWGSL } from '../rendering/resolve'
 // WebGL2 computes linear HDR for both outputs. The optional WebGPU bridge
 // transports a logarithmic signal without GPU readback or a clipped white.
 export async function hdrPanel(source: HTMLCanvasElement) {
@@ -25,13 +26,9 @@ export async function hdrPanel(source: HTMLCanvasElement) {
     }
     const code = device.createShaderModule({
       code: `
-     @group(0) @binding(0) var src: texture_2d<f32>;
-     @vertex fn vertex(@builtin(vertex_index) i:u32)->@builtin(position) vec4<f32>{
-       var pts=array<vec2f,3>(vec2f(-1.,-1.),vec2f(-1.,3.),vec2f(3.,-1.));
-       return vec4f(pts[i],0.,1.);
-     }
-     @fragment fn pixel(@builtin(position) p:vec4f)->@location(0) vec4f{
-       let logColor=textureLoad(src,vec2i(p.xy),0).rgb;
+     ${resolveWGSL}
+     @fragment fn pixel(frag:Projected)->@location(0) vec4f{
+       let logColor=resolve(frag);
        let rgb=(exp2(logColor*log2(49.0))-1.0)/12.0;
        let outColor=select(rgb*12.92,1.055*pow(max(rgb,vec3f(0.0)),vec3f(1./2.4))-.055,rgb>vec3f(.0031308));
        return vec4f(outColor,1.);
@@ -42,6 +39,7 @@ export async function hdrPanel(source: HTMLCanvasElement) {
       vertex: { module: code, entryPoint: 'vertex' },
       fragment: { module: code, entryPoint: 'pixel', targets: [{ format: 'rgba16float' }] },
     })
+    const bilinear = device.createSampler({ minFilter: 'linear', magFilter: 'linear' })
     let tex: GPUTexture | undefined,
       bindings: GPUBindGroup,
       enabled = true,
@@ -61,13 +59,12 @@ export async function hdrPanel(source: HTMLCanvasElement) {
       get active() {
         return enabled
       },
-      submit() {
+      submit(width: number, height: number) {
         if (!enabled) return
         try {
-          const { width, height } = source
-          if (!tex || width !== panel.width || height !== panel.height) {
-            panel.width = width
-            panel.height = height
+          if (panel.width !== source.width) panel.width = source.width
+          if (panel.height !== source.height) panel.height = source.height
+          if (!tex || width !== tex.width || height !== tex.height) {
             tex?.destroy()
             tex = device.createTexture({
               size: [width, height],
@@ -79,7 +76,10 @@ export async function hdrPanel(source: HTMLCanvasElement) {
             })
             bindings = device.createBindGroup({
               layout: program.getBindGroupLayout(0),
-              entries: [{ binding: 0, resource: tex.createView() }],
+              entries: [
+                { binding: 0, resource: tex.createView() },
+                { binding: 1, resource: bilinear },
+              ],
             })
           }
           device.queue.copyExternalImageToTexture({ source }, { texture: tex }, [width, height])

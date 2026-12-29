@@ -39,7 +39,7 @@ export async function floorTile() {
   for (const t of [map, bump, arm]) {
     t.wrapS = t.wrapT = T.RepeatWrapping
     t.anisotropy = 8
-    t.repeat.set(24, 2.4)
+    t.repeat.set(23, 2.25)
   }
   const mat = new T.MeshStandardMaterial({
     color: 0xb7c3c4,
@@ -58,9 +58,13 @@ export async function floorTile() {
       '#include <map_fragment>',
       `
     vec3 tile=texture2D(map,vMapUv).rgb;
-    vec2 seams=abs(fract(vMapUv*4.)-.5);
-    float gap=1.-smoothstep(.001,.005+fwidth(vMapUv.y)*3.,min(.5-seams.x,.5-seams.y));
-    diffuseColor.rgb*=(.49+.59*tile)*(.996-.23*gap);
+    // Filter grout by pixel footprint on the slab itself. No thin faces
+    // crossing the lane, brass nosing or platform warning markings.
+    vec2 grid=vMapUv*4.;
+    vec2 dist=abs(fract(grid+.5)-.5);
+    vec2 width=max(fwidth(grid),vec2(.0001));
+    vec2 gap=clamp((.0035-dist)/width+.5,0.,1.)-clamp((-.0035-dist)/width+.5,0.,1.);
+    diffuseColor.rgb*=(.49+.59*tile)*(.996-.32*max(gap.x,gap.y));
     `,
     )
   }
@@ -83,6 +87,7 @@ export function terminal(
   tile: Awaited<ReturnType<typeof floorTile>>,
   plants: Record<string, T.BufferGeometry>,
   height: number,
+  throughLift = false,
 ) {
   const root = group(parent),
     b = parts(m),
@@ -128,6 +133,7 @@ export function terminal(
   // The waiting area faces the rail edge. The other platform has its own
   // entrance and a separate lane, with daylight between the two roofs.
   for (const sign of both) {
+    const gate = throughLift && sign > 0
     const side = (n: number) => (sign < 0 ? otherTrack : 0) + n * sign
     const mirror = sign === 1 ? Math.PI : 0
     const platform = mesh(
@@ -150,7 +156,6 @@ export function terminal(
       touch.add(n, 0.006, side(2.351), 0.987, 0.015, 0.308, 0xedb449)
       for (let k = 0; k < 4; k++)
         touch.add(n, 0.018, side(2.237 + k * 0.073), 0.943, 0.018, 0.028, 0xffcd66)
-      if (n % 2 === 0) dark.add(n, 0.005, side(4.411), 0.008, 0.009, 6.12, 0x849188)
       if (n % 4 === 0) {
         lit.add(n, 0.018, side(2.801), 0.69, 0.009, 0.047, white)
         dark.add(n, -0.207, side(1.669), 2.55, 0.06, 0.03, black)
@@ -162,7 +167,7 @@ export function terminal(
     dark.add(0, 0.004, side(6.61), 91.93, 0.008, 0.47, 0x536d72)
     for (let i = 0; i < portals.length; i++) {
       const x = portals[i]
-      const signBoard = caution.install(root, x, 0.024, side(2.329), 1.97, 0.174)
+      const signBoard = caution.install(root, x, 0.03, side(2.329), 1.97, 0.174)
       signBoard.rotation.x = -Math.PI / 2
       if (sign < 0) signBoard.rotateZ(Math.PI)
       const number = gateDigit[i].install(root, x, 0.012, side(3.88), 0.476, 0.476)
@@ -187,23 +192,26 @@ export function terminal(
 
     for (const x of columns) {
       const z = side(8.28)
-      shade.add(x, 0.018, z, 2.14, 1, 2.14, 0xffffff)
-      round.add(x, 0.209, z, 0.906, 0.421, 0.912, 0x43545a)
-      metal.add(x, 0.428, z, 0.857, 0.073, 0.851, gold)
-      round.add(x, 2.348, z, 0.543, 4.41, 0.603, ivory)
-      metal.add(x, 1.23, z, 0.559, 0.208, 0.626, charcoal)
-      metal.add(x, 1.373, z, 0.56, 0.031, 0.634, gold)
-      lit.add(x, 1.226, z + sign * 0.309, 0.179, 0.042, 0.023, 0xa3eeea)
-      // Branching supports and the underside of the light canopy.
-      for (const s of both) {
-        shell.add(x, 4.338, z + s * 1.04, 0.473, 3.18, 0.301, pearl, 0, 0, s * 0.841)
-        metal.add(x, 4.293, z + s * 1.18, 0.325, 3.26, 0.101, 0x7e8077, 0, 0, s * 0.841)
-        shell.add(x + 1.028 * s, 4.41, z, 0.315, 3.211, 0.418, ivory, 0, -s * 0.838)
+      if (!gate || x !== 0) {
+        shade.add(x, 0.018, z, 2.14, 1, 2.14, 0xffffff)
+        round.add(x, 0.209, z, 0.906, 0.421, 0.912, 0x43545a)
+        metal.add(x, 0.428, z, 0.857, 0.073, 0.851, gold)
+        round.add(x, 2.348, z, 0.543, 4.41, 0.603, ivory)
+        metal.add(x, 1.23, z, 0.559, 0.208, 0.626, charcoal)
+        metal.add(x, 1.373, z, 0.56, 0.031, 0.634, gold)
+        lit.add(x, 1.226, z + sign * 0.309, 0.179, 0.042, 0.023, 0xa3eeea)
+        // Branching supports and the underside of the light canopy.
+        for (const s of both) {
+          shell.add(x, 4.338, z + s * 1.04, 0.473, 3.18, 0.301, pearl, 0, 0, s * 0.841)
+          metal.add(x, 4.293, z + s * 1.18, 0.325, 3.26, 0.101, 0x7e8077, 0, 0, s * 0.841)
+          shell.add(x + 1.028 * s, 4.41, z, 0.315, 3.211, 0.418, ivory, 0, -s * 0.838)
+        }
       }
       for (const s of both) {
         const u = x + s * 2.1
-        metal.add(u, 0.488, side(10.37), 0.07, 0.98, 0.066, steel)
-        glass.add(u, 0.592, side(10.37), 4.14, 1.162, 1, 0xc8f3f4)
+        const railX = gate && x === 0 ? s * 3.1 : u
+        metal.add(railX, 0.488, side(10.37), 0.07, 0.98, 0.066, steel)
+        glass.add(railX, 0.592, side(10.37), gate && x === 0 ? 2.14 : 4.14, 1.162, 1, 0xc8f3f4)
         shell.add(u, 5.232, side(7.38), 4.18, 0.196, 6.32, ivory)
         shell.add(u, 5.232, side(1.89), 4.18, 0.196, 2.62, pearl)
         // Rooflight between fixed opaque panel runs
@@ -296,15 +304,24 @@ export function terminal(
     // Destination displays have a dark housing, back lighting, status and
     // transfer text. Content changes only when the train or stop changes.
     const z = side(9.074)
-    stone.add(0, 2.39, z, 6.876, 4.747, 1.89, 0xd7d8d1)
-    dark.add(0, 1.616, side(8.075), 3.08, 3.249, 0.123, graphite)
-    for (const r of both) {
-      metal.add(r * 0.674, 1.55, side(7.991), 1.31, 3.109, 0.107, steel)
-      dark.add(r * 0.655, 2.027, side(7.92), 1.067, 1.089, 0.052, ink)
-      metal.add(r * 1.558, 1.758, side(7.947), 0.111, 3.547, 0.238, gold)
+    if (gate) {
+      for (const r of both) {
+        stone.add(r * 2.73, 2.36, side(9.28), 1.42, 4.72, 2.58, ivory)
+        metal.add(r * 2.08, 1.61, side(7.96), 0.145, 3.22, 0.23, gold)
+        lit.add(r * 2.24, 1.84, side(7.96), 0.05, 2.51, 0.14, white)
+      }
+      dark.add(0, 4, side(9.3), 6.91, 1.55, 2.6, ink)
+    } else {
+      stone.add(0, 2.39, z, 6.876, 4.747, 1.89, 0xd7d8d1)
+      dark.add(0, 1.616, side(8.075), 3.08, 3.249, 0.123, graphite)
+      for (const r of both) {
+        metal.add(r * 0.674, 1.55, side(7.991), 1.31, 3.109, 0.107, steel)
+        dark.add(r * 0.655, 2.027, side(7.92), 1.067, 1.089, 0.052, ink)
+        metal.add(r * 1.558, 1.758, side(7.947), 0.111, 3.547, 0.238, gold)
+      }
     }
     lit.add(0, 3.174, side(7.921), 2.88, 0.065, 0.071, 0xa0fbe0)
-    transfer.install(root, 0, 3.781, side(8.054), 5.244, 0.98, mirror)
+    transfer.install(root, 0, 3.781, side(gate ? 7.94 : 8.054), 5.244, 0.98, mirror)
     for (const r of both) {
       const x = 18.4 * r
       dark.add(x, 3.497, side(7.189), 3.19, 1.45, 0.19, ink)
@@ -334,17 +351,23 @@ export function terminal(
       stone.add(x, -height + 0.88, centerZ, 2.82, 1.77, 2.904, steel)
     }
   }
+  // Terminate the lift core inside the bearing beam. Ending it at y=0
+  // would place the caps of the shaft, ribs and strips on the floor tile.
+  const beamY = -1.26
+  const shaftHeight = height + beamY
+  const shaftY = (beamY - height) * 0.5
   for (const side of both) {
     const z = otherTrack * 0.5 + side * 8.978
-    dark.add(0, -1.26, z, 91.97, 0.598, 8.55, 0x47575c)
+    dark.add(0, beamY, z, 91.97, 0.598, 8.55, 0x47575c)
     metal.add(0, -0.39, z + side * 4.371, 92.11, 0.19, 0.41, gold)
     for (const y of [-0.65, -0.81, -0.97]) metal.add(0, y, z + side * 4.446, 91.966, 0.056, 0.209, steel)
     for (const i of both) lit.add(i * 22.06, -0.134, z + side * 4.474, 38.94, 0.049, 0.166, 0xf6efca)
     // Lift shafts tie both waiting rooms to the street.
-    dark.add(0, -height * 0.5, z, 7.9, height, 5.61, charcoal)
+    if (throughLift && side > 0) continue
+    dark.add(0, shaftY, z, 7.9, shaftHeight, 5.61, charcoal)
     for (const j of [-3.68, -1.1, 1.1, 3.68]) {
-      stone.add(j, -height * 0.5, z, 0.234, height, 5.77, ivory)
-      lit.add(j, -height * 0.5, z + side * 2.893, 0.036, height, 0.134, 0xa6dfe9)
+      stone.add(j, shaftY, z, 0.234, shaftHeight, 5.77, ivory)
+      lit.add(j, shaftY, z + side * 2.893, 0.036, shaftHeight, 0.134, 0xa6dfe9)
     }
   }
   for (const fern of ferns) fern.build(root)

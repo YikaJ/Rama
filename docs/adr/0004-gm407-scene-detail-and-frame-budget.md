@@ -38,7 +38,7 @@
 |---|---|
 | 短暂波动 | 约 800 毫秒评估一次。GPU 样本充足时，避免因明显的非 GPU 瓶颈降低分辨率 |
 | 持续超预算 | 在 100%、87.5%、75%、62.5% 四个内部宽高比例间调节。连续六次严重超时可提前降两级 |
-| 负载回落 | 调整后冷却 1.3 秒，有余量持续约 6 秒才尝试回升。回升后很快再次过载会限制本轮上限 |
+| 负载回落 | 调整后冷却 1.3 秒，有余量持续约 6 秒才尝试回升。回升后很快再次过载会限制上调 25 秒。采样与恢复规则见 [0018](0018-unified-renderer.md) |
 
 用[预算测试](../../tests/render-budget.test.mjs)检查单次长帧、持续压力和恢复，再按 [ADR-0003](0003-rendering-and-performance.md)分开验收固定画质与自适应。调节策略参考 [Unreal 动态分辨率](https://dev.epicgames.com/documentation/unreal-engine/dynamic-resolution-in-unreal-engine?lang=en-US)、[React Three Fiber 性能监控](https://r3f.docs.pmnd.rs/advanced/scaling-performance)和 [MDN WebGL 建议](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices)。
 

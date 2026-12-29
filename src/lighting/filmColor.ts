@@ -61,12 +61,15 @@ vec3 gmDiffusion(vec3 scene, vec3 wide, float daylight){
 }
 // Limit scattering to the air in front of visible surfaces. The cylinder
 // itself has a separate, kilometre-scale atmosphere in horizon.ts.
-vec3 gmDayAir(vec3 scene,float depth,float farPlane, float facing, float light){
+vec3 gmAirTint(vec3 scene,float depth,float farPlane,float facing,float light,vec3 tint){
   float path=1.-exp2(-max(.0,min(depth,300.)-5.)*.012);
   float sun=smoothstep(.18,.95,facing);
   float weight=path*(.108+.136*sun);
   weight*=1.-.62*smoothstep(.91,1.,depth/farPlane);
   vec3 air=mix(vec3(.202,.295,.371),vec3(.601,.511,.36),sun*sun);
-  return mix(scene,air,filmAmount*weight*light);
+  return mix(scene,air*tint,filmAmount*weight*light);
+}
+vec3 gmDayAir(vec3 scene,float depth,float farPlane,float facing,float light){
+  return gmAirTint(scene,depth,farPlane,facing,light,vec3(1.));
 }
 `

@@ -4,13 +4,13 @@ import { launch } from '../scene/launch'
 import { pageURL, linkTo, replacePage } from '../scene/paths'
 import { paintAtlas } from './atlas'
 import { cylinder } from './hull'
-import { dimensions, readQuality } from '../quality'
-import { GpuTimer, RenderBudget } from '../renderBudget'
-import { film } from '../opening/film'
+import { readQuality } from '../quality'
+import { createSceneRenderer } from '../rendering/film'
 import { parkMaps } from './ground'
 import { garden, islandSection } from './garden'
 import { districts, mapUV, point, radius, mainView } from './plan'
 import { linkFor, nearestService } from './rail/network'
+import { sunControl } from './sunControl'
 import type { V } from '../models/parts'
 import '../story/story.css'
 import './rama.css'
@@ -28,8 +28,8 @@ const views: Record<string, View> = {
 }
 const $ = (id: string) => document.getElementById(id)!
 export async function startRama() {
-  if (pageURL().searchParams.get('view') === 'rail') return (await import('./rail')).urbanRail()
-  if (pageURL().searchParams.get('view') === 'walk') return (await import('./record')).recording()
+  const view = pageURL().searchParams.get('view')
+  if (view === 'walk' || view === 'rail') return (await import('./record')).recording()
   document.title = '罗摩号 · 生活筒 ｜ 星际谜案'
   document.body.insertAdjacentHTML(
     'beforeend',
@@ -67,16 +67,9 @@ export async function startRama() {
   </main>`,
   )
   const surface = $('ramaScene') as HTMLCanvasElement
-  const renderer = new T.WebGLRenderer({
-    canvas: surface,
-    antialias: true,
-    powerPreference: 'high-performance',
-  })
-  renderer.shadowMap.enabled = true
+  const dial = sunControl($('navRama'))
+  const { engine, renderer, post } = createSceneRenderer(surface)
   renderer.shadowMap.autoUpdate = false
-  renderer.shadowMap.type = T.PCFSoftShadowMap
-  renderer.info.autoReset = false
-  const post = film(renderer)
   const camera = new T.PerspectiveCamera()
   launch.progress(18, '罗摩号', '绘制居住带')
   await launch.paint()
@@ -95,16 +88,13 @@ export async function startRama() {
   const angles = new T.Spherical(),
     basis = new T.Quaternion(),
     dir = new T.Vector3()
-  const budget = new RenderBudget()
-  const gpu = new GpuTimer(renderer.getContext() as WebGL2RenderingContext)
   let dirty = true,
     last = 0,
     time = 0,
     ms = 0,
     frames = 0
   function resize() {
-    const [w, h] = dimensions(innerWidth, innerHeight, devicePixelRatio, quality)
-    post.resize(w, h, budget.scale)
+    engine.resize(innerWidth, innerHeight, quality)
     camera.aspect = innerWidth / innerHeight
     dirty = true
     if (!map.hidden) arrange()
@@ -280,7 +270,7 @@ export async function startRama() {
   )
   if (opts.get('view') === 'map') toggleMap(true)
   resize()
-  window.addEventListener('resize', resize)
+  engine.watch(resize)
   const pointers = new Map<number, T.Vector2>()
   surface.onpointerdown = (e) => {
     if (needsTurn() || pointers.size >= 2 || e.button !== 0) return
@@ -349,9 +339,16 @@ export async function startRama() {
     const id = Object.keys(views)[Number(e.key) - 1]
     if (id) show(id)
   })
+  let lastLight = -1
   function draw(now: number) {
     const elapsed = now - last
     last = now
+    const light=dial.update(document.hidden || !map.hidden ? 0 : Math.min(.1,elapsed*.001))
+    if(Math.abs(light.hour-lastLight)>.03){
+      city.irradiate(light)
+      lastLight=light.hour
+      dirty=true
+    }
     if (
       needsTurn() ||
       document.hidden ||
@@ -362,36 +359,30 @@ export async function startRama() {
         radius - Math.hypot(camera.position.x, radius - camera.position.y) > 4600)
     )
       return
-    const sample = gpu.read()
-    if (active !== 'city' && budget.add(elapsed, sample?.ms, true)) resize()
-    gpu.begin(active)
     if (dirty) {
       camera.lookAt(dir.setFromSpherical(angles).applyQuaternion(basis).add(camera.position))
       camera.updateProjectionMatrix()
       dirty = false
     }
-    renderer.info.reset()
     time += Math.min(0.1, elapsed / 1000)
     renderer.toneMapping = active === 'city' ? T.NoToneMapping : T.ACESFilmicToneMapping
     const scene = active === 'city' ? city : active === 'section' ? section?.scene : park?.scene
-    if (!scene) {
-      gpu.end()
-      return
-    }
-    if (active === 'city') {
-      city.transit(time)
-      post.lens.daylight = 0
-    } else if (active === 'section' && section) {
-      section.jets(time, surface.height)
-      post.lens.daylight = 0
-    } else if (park) {
-      park.update(time, camera, '', 1, true, undefined, 1, post.height)
-      post.lens.daylight = 1
-    }
-    post.lens.exposure = post.lens.daylight ? 0.9 : 1
-    if (post.amount.value) post.draw(scene, camera, time)
-    else renderer.render(scene, camera)
-    gpu.end()
+    if (!scene) return
+    engine.frame(elapsed, active, () => {
+      if (active === 'city') {
+        city.transit(time)
+        post.lens.daylight = 0
+      } else if (active === 'section' && section) {
+        section.jets(time, surface.height)
+        post.lens.daylight = 0
+      } else if (park) {
+        park.update(time, camera, '', 1, true, undefined, 1, engine.layout, light)
+        post.lens.daylight = 1
+      }
+      post.lens.exposure = post.lens.daylight ? 0.9 : 1
+      post.sun.copy(light.direction)
+      post.draw(scene, camera, time)
+    })
     if (elapsed > 0 && elapsed < 500) {
       ms += elapsed
       frames++
@@ -404,7 +395,7 @@ export async function startRama() {
         r.calls +
         ' calls   ' +
         r.triangles.toLocaleString() +
-        ' tris'
+        ' tris\n' + engine.description
       ms = frames = 0
     }
   }

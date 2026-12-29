@@ -4,14 +4,6 @@
   --route: #f7c26a;
   background: #061519;
 }
-#railFade {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: #020711;
-  opacity: 0;
-  z-index: 9;
-}
 #railSign {
   position: absolute;
   top: var(--inset);
@@ -390,4 +382,26 @@
   #rama.rail #place {
     font-size: 12px;
   }
+}
+
+#rama:not(.rail) :is(#railSign, #service, #exitTrain, #tour, #lines),
+#rama.rail :is(#filmTag, #toRail, #fieldGuide) {
+  display: none;
+}
+#rama #worldLinks {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin: 0.7rem 0;
+  font-size: 0.83rem;
+  color: #ffddae;
+}
+#rama #worldLinks a:hover {
+  color: white;
+}
+#rama #filmBack button {
+  cursor: pointer;
+}
+#rama:not(.rail) #toRail {
+  color: #ffe2ac;
 }

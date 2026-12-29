@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Matrix4, Vector3 } from 'three'
+import { Box3, BoxGeometry, Group, Matrix4, MeshBasicMaterial, Vector3 } from 'three'
 import { createServer } from 'vite'
-import { radius, atArc, point } from '../src/rama/plan.ts'
+import { radius, atArc, point, lakeLiftX } from '../src/rama/plan.ts'
 import { atStation, lawnClear, entrance } from '../src/rama/grounds.ts'
 import { walks } from '../src/rama/walk.ts'
 import {
@@ -10,6 +10,8 @@ import {
   hubs,
   ringLines,
   ringLength,
+  ringHeight,
+  axialHeight,
   interchange,
   longLines,
   parkStops,
@@ -63,7 +65,8 @@ test('each directed route has a positive duration, a continuous seam and a smoot
         const k = route(line, start, dir)
         const query = new URL(linkFor(k), 'https://rail.example').searchParams
         assert.deepEqual(itinerary(query), k)
-        assert.ok(k.distance > 400 && k.distance < 10100)
+        if ([k.start.id, k.end.id].sort().join(',') === 'lake,park') assert.equal(k.distance, lakeLiftX)
+        else assert.ok(k.distance > 400 && k.distance < 10100)
         if (line.ring && dir === 1) length += k.distance
         const end = locationAt(k, k.distance)
         assert.ok(Math.abs(atArc(end.s - k.end.s)) < 1e-7)
@@ -142,15 +145,19 @@ test('departure interlock holds for a passenger and reopens on late entry at any
   p.z = 0
   until(sim, p, () => sim.canSkip)
   assert.equal(sim.door, 0)
-  sim.skip()
-  assert.ok(sim.eta === 5)
+  assert.ok(sim.eta > 6)
   until(sim, p, () => sim.canPass)
   assert.equal(sim.leg.start.id, 'lake')
   assert.equal(sim.speed, 0)
   assert.equal(events.filter((q) => q === 'arrival').length, 1)
   p.z = 4
   until(sim, p, () => sim.phase === 'leaving')
+  const eta = sim.secondsToStop
+  assert.ok(eta > 0)
+  until(sim, p, () => sim.phase === 'arriving')
+  assert.ok(sim.x > 150 && sim.secondsToStop < eta)
   until(sim, p, () => sim.canPass)
+  assert.equal(sim.secondsToStop, 0)
   assert.equal(sim.leg.start.id, 'lake')
 })
 test('travelling uses the same curved ground frame on every ring, even across the wraparound', async (t) => {
@@ -195,5 +202,49 @@ test('the city train timetable loops at every ring seam and at both axial termin
       assert.ok(next.speed <= 62)
       prior = next
     }
+  }
+})
+
+test('both station decks have a single walking surface above the lift shafts, ribs and lights', async (t) => {
+  const vite = await createServer({
+    configFile: false,
+    server: { middlewareMode: true, watch: null, hmr: false, ws: false },
+    optimizeDeps: { noDiscovery: true },
+  })
+  const prior = globalThis.document
+  t.after(async () => {
+    if (prior) globalThis.document = prior
+    else delete globalThis.document
+    await vite.close()
+  })
+  const ctx = new Proxy({}, { get: () => () => ctx })
+  globalThis.document = { createElement: () => ({ getContext: () => ctx }) }
+  const { terminal } = await vite.ssrLoadModule('/src/rama/rail/station.ts')
+  const { materials } = await vite.ssrLoadModule('/src/rama/rail/palette.ts')
+  const tile = { floor: new MeshBasicMaterial(), fern: new MeshBasicMaterial() }
+  const plants = { fern0: new BoxGeometry(), fern2: new BoxGeometry() }
+  for (const h of [ringHeight, axialHeight]) {
+    const { root } = terminal(new Group(), materials(), tile, plants, h)
+    root.updateMatrixWorld(true)
+    const matrix = new Matrix4(),
+      box = new Box3(),
+      sides = [0, 0],
+      conflicts = []
+    root.traverse((o) => {
+      if (!o.isInstancedMesh) return
+      o.geometry.computeBoundingBox()
+      for (let i = 0; i < o.count; i++) {
+        o.getMatrixAt(i, matrix)
+        matrix.premultiply(o.matrixWorld)
+        box.copy(o.geometry.boundingBox).applyMatrix4(matrix)
+        // Find all structural faces that could compete with a y=0 floor.
+        if (box.min.y < -0.08 && Math.abs(box.max.y) < 0.002) conflicts.push(box.min.toArray())
+        if (box.min.y > -h + 0.02 || box.max.y < -1.8 || Math.abs(box.min.x) > 4) continue
+        sides[Number(box.min.z > 0)]++
+        assert.ok(Math.abs(box.min.y + h) < 0.001, 'the shaft must still reach street level')
+      }
+    })
+    assert.equal(conflicts.length, 0, 'solid caps at floor level on ' + h + 'm platforms')
+    assert.deepEqual(sides, [9, 9])
   }
 })

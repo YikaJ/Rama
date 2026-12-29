@@ -773,6 +773,10 @@ nav a {
 #perf small {
   font-size: 11px;
 }
+#perf #resolution {
+  white-space: pre-line;
+  font-variant-numeric: tabular-nums;
+}
 #rates,
 #phases:not(:empty) {
   margin-top: 8px;

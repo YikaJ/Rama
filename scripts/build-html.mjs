@@ -19,7 +19,7 @@ const mimes = {
 }
 const files = (await readdir('public', { recursive: true }))
   .sort()
-  .filter((name) => mimes[extname(name)] && name.replaceAll('\\', '/') !== 'art/cradle.webp')
+  .filter((name) => mimes[extname(name)] && !name.replaceAll('\\', '/').startsWith('art/'))
 const assets = []
 for (const name of files) {
   const source = await readFile(join('public', name))
@@ -112,11 +112,10 @@ const __GM_ASSET__=(()=>{
 })();
 `
 const html = (await read('index.html'))
-  .replace('星际谜案 · 模型工坊', '星际谜案 · 摇篮')
   .replace('href="/opening"', 'href="#/opening"')
   .replace(
-    'src="/art/cradle.webp"',
-    'src="data:image/webp;base64,' + (await readFile('public/art/cradle.webp')).toString('base64') + '"',
+    'src="/art/park.jpg"',
+    'src="data:image/jpeg;base64,' + (await readFile('public/art/park.jpg')).toString('base64') + '"',
   )
   // Paint the poster before the browser parses the embedded asset blocks.
   .replace(

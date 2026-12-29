@@ -109,6 +109,8 @@ export function leavesAt(points: T.BufferGeometry, species: number) {
 }
 
 function canopyMaterial(species: number, time: { value: number }) {
+  const detail = { value: 1 }
+  const lightDirection={value:new T.Vector3()}
   const { jacaranda, broad } = parkMaps()
   const pair = species === 1 ? broad : jacaranda
   const mat = new T.MeshLambertMaterial({ ...pair, side: T.DoubleSide, alphaTest: 0.205 })
@@ -122,13 +124,15 @@ function canopyMaterial(species: number, time: { value: number }) {
    attribute vec4 spray;
    attribute vec2 irradianceSeed;
    attribute float requested;
+   uniform float treeDetail;
    varying vec3 treeVariation;
    varying vec2 lightSeed;
    ${treeGLSL}
  `
   const displacement = `
    #include <begin_vertex>
-   float visible=1.-smoothstep(.69*requested,requested,spray.w);
+   float sites=max(135.,requested*treeDetail);
+   float visible=1.-smoothstep(.69*sites,sites,spray.w);
    vec3 p=(instanceMatrix*vec4(position,1.)).xyz;
    float phase=6.283*irradianceSeed.y;
    float wind=gustAt(p);
@@ -136,16 +140,18 @@ function canopyMaterial(species: number, time: { value: number }) {
    vec3 flutter=vec3(.32,.65,-.32)*(.6+wind)*sin(phase+weather*3.64+p.z+p.x*.8);
    shift+=.0047*flutter+.009*wind*vec3(.66,-.26,.176);
    vec3 drift=vec3(dot(shift,normalize(instanceMatrix[0].xyz)),shift.y,dot(shift,normalize(instanceMatrix[2].xyz)));
-   transformed+=drift+spray.xyz*visible*inversesqrt(requested)*(1.+.039*flutter.y);
+   transformed+=drift+spray.xyz*visible*inversesqrt(sites)*(1.+.039*flutter.y);
    lightSeed=irradianceSeed;
  `
   mat.onBeforeCompile = (s) => {
     s.uniforms.weather = time
+    s.uniforms.treeDetail = detail
+    s.uniforms.canopySun=lightDirection
     s.vertexShader =
       animation +
       s.vertexShader.replace('#include <begin_vertex>', displacement + '\n treeVariation=instanceColor;')
     s.fragmentShader =
-      'varying vec3 treeVariation;varying vec2 lightSeed;\n' +
+      'varying vec3 treeVariation;varying vec2 lightSeed;uniform vec3 canopySun;\n' +
       s.fragmentShader
         .replace(
           '#include <color_fragment>',
@@ -169,16 +175,17 @@ function canopyMaterial(species: number, time: { value: number }) {
         .replace(
           '#include <opaque_fragment>',
           `
-     float backlit=pow(max(.0,dot(normalize(-vViewPosition*mat3(viewMatrix)),normalize(vec3(-.326,.517,-1.)))),3.);
+     float backlit=pow(max(.0,dot(normalize(-vViewPosition*mat3(viewMatrix)),canopySun)),3.);
      outgoingLight+=diffuseColor.rgb*vec3(1.34,1.1,.65)*(.103+.56*backlit)*(.21+.94*canopyLight);
      #include <opaque_fragment>`,
         )
   }
   depth.onBeforeCompile = (s) => {
     s.uniforms.weather = time
+    s.uniforms.treeDetail = { value: 1 }
     s.vertexShader = animation + s.vertexShader.replace('#include <begin_vertex>', displacement)
   }
-  return { mat, depth }
+  return { mat, depth, detail, lightDirection }
 }
 
 function wood(species: number, limb: boolean, time: { value: number }) {
@@ -223,6 +230,7 @@ function part(root: T.Group, g: T.BufferGeometry, m: T.Material, count: number) 
 export function canopy(root: T.Group, quality: Quality) {
   const { plants } = parkMaps()
   const time = { value: 0 }
+  let primary: T.Camera, visibleHeight = 0
   const randomPose = random(403)
   const objects = grove().trees.map((t) => {
     const tree = new T.Object3D()
@@ -237,8 +245,10 @@ export function canopy(root: T.Group, quality: Quality) {
       tone: new T.Color(t.tint, t.blossom, randomPose()),
     }
   })
+  const keys: T.Vector3[]=[]
   const groups = [0, 1, 2].map((species) => {
-    const { mat, depth } = canopyMaterial(species, time)
+    const { mat, depth, detail,lightDirection } = canopyMaterial(species, time)
+    keys.push(lightDirection.value)
     const trunk = wood(species, false, time),
       twig = wood(species, true, time)
     const geometry = leavesAt(plants['leaves' + species], species)
@@ -257,7 +267,19 @@ export function canopy(root: T.Group, quality: Quality) {
       g.setDrawRange(0, limit * 6)
       const leaves = part(root, g, mat, capacity)
       leaves.customDepthMaterial = depth
-      return { bark, twigs, leaves, requested, coverage: 0 }
+      const batch = { bark, twigs, leaves, requested, coverage: 0 }
+      // A secondary view (e.g. the lake reflection) covers fewer pixels.
+      // Draw a prefix of the same sites, widening sprays by the same ratio.
+      leaves.onBeforeRender = (renderer, _scene, camera) => {
+        const h = renderer.getRenderTarget()?.height ?? visibleHeight
+        detail.value = camera === primary ? 1 : Math.min(1, h / Math.max(1, visibleHeight)) ** 2
+        const sites = Math.max(135, Math.ceil(batch.coverage * detail.value))
+        g.setDrawRange(0, sites * 6)
+      }
+      leaves.onAfterRender = () => {
+        g.setDrawRange(0, Math.ceil(batch.coverage) * 6)
+      }
+      return batch
     })
   })
   const all = groups.flat()
@@ -265,9 +287,10 @@ export function canopy(root: T.Group, quality: Quality) {
     vp = new T.Matrix4(),
     bounds = new T.Sphere()
   const timber = new T.Color()
-  let previous = new T.Matrix4(),
-    visibleHeight = 0
-  return (elapsed: number, camera: T.PerspectiveCamera, height: number, resetShade: boolean) => {
+  const previous = new T.Matrix4()
+  return (elapsed: number, camera: T.PerspectiveCamera, height: number, resetShade: boolean,direction:T.Vector3) => {
+    for(const key of keys)key.copy(direction)
+    primary = camera
     time.value = elapsed
     vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     if (!resetShade && visibleHeight === height && previous.equals(vp)) return

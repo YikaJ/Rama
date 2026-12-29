@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type { Cast } from './actors'
-import type { Optics } from './film'
+import type { Optics } from '../rendering/film'
 import { vec, up } from './fabric'
 import { ease, clamp, type OpeningClock } from './sequence'
 import type { gasSky } from './sky'

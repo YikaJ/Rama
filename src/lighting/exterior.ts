@@ -14,7 +14,7 @@ export function siteLight(
   beam?: Uniforms,
 ) {
   const u = irradianceUniforms(bake)
-  const sunScale = { value: 1 }
+  const sunScale = { value: new T.Color() }
   const { width, height, charts } = bake.atlas
   const rects = charts
     .map((c) => {
@@ -32,7 +32,7 @@ export function siteLight(
     })
     .sort((a, b) => b.h - a.h)
   const header = `varying vec3 gmP;
- uniform float sunScale;
+ uniform vec3 sunScale;
  uniform vec4 deckArea[${rects.length}],deckUV[${rects.length}];
  ${irradianceGLSL}
  ${districtGLSL}
@@ -60,7 +60,7 @@ export function siteLight(
     m.customProgramCacheKey = () => key + '-outdoor-' + !!beam
     m.onBeforeCompile = (shader, renderer) => {
       before.call(m, shader, renderer)
-      Object.assign(shader.uniforms, beam, u, shade, {
+      Object.assign(shader.uniforms, beam, u, shade.uniforms, {
         sunScale,
         deckArea: { value: rects.map((v) => v.area) },
         deckUV: { value: rects.map((v) => v.box) },
@@ -120,8 +120,8 @@ export function siteLight(
     }
     m.needsUpdate = true
   })
-  return (gi: boolean, scale: number) => {
+  return (gi: boolean, scale: number, daylight: T.Color) => {
     u.giGain.value = Number(gi)
-    sunScale.value = scale
+    sunScale.value.copy(daylight).multiplyScalar(scale)
   }
 }

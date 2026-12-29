@@ -1,6 +1,8 @@
 import * as T from 'three'
-import type { Quality } from '../quality'
+import { profiles, type Quality } from '../quality'
 import { mesh } from './kit'
+import type { Cylinder } from './hull'
+import type { Daylight } from './daylight'
 
 // Keep a separate depth range for the whole 60 km cylinder. Interiors and
 // mirrors can still use the shared reflection probe. For the direct view,
@@ -8,13 +10,13 @@ import { mesh } from './kit'
 // while the player turns. No per-frame building pass for a stationary eye.
 export function horizon(
   renderer: T.WebGLRenderer,
-  city: T.Scene,
+  city: Cylinder,
   root: T.Group,
   cube: T.CubeTexture,
   quality: Quality,
 ) {
   const far = new T.PerspectiveCamera(60, 1, 22, 79500)
-  const cap = { ultra: 3072, veryHigh: 2784, high: 2304, medium: 1776, low: 1056 }[quality]
+  const cap = Math.min(4096, renderer.capabilities.maxTextureSize)
   const hdr = renderer.extensions.has('EXT_color_buffer_float')
   const target = new T.WebGLRenderTarget(1, 1, { type: hdr ? T.HalfFloatType : T.UnsignedByteType })
   const clip = new T.Matrix4(),
@@ -29,6 +31,10 @@ export function horizon(
       toFrame: { value: clip },
       directView: { value: false },
       elevated: { value: false },
+      beam: { value: new T.Color() },
+      haze: { value: new T.Color() },
+      lightDir: { value: new T.Vector3() },
+      fill: { value: 1 },
     },
     vertexShader: `varying vec3 ray; varying vec3 anchor; uniform mat4 toFrame;
       void main(){
@@ -42,6 +48,8 @@ export function horizon(
       uniform sampler2D farFrame;
       uniform bool directView;
       uniform bool elevated;
+      uniform vec3 haze,beam,lightDir;
+      uniform float fill;
       varying vec3 ray;
       varying vec3 anchor;
       void main(){
@@ -53,12 +61,13 @@ export function horizon(
         float depth=.078+.77*exp(-max(0.,d.y)*9.34)*exp(-altitude*.0093);
         if(elevated)depth*=.36+.64*smoothstep(.0,.26,d.y);
         district=mix(vec3(luminance(district)),district,.818);
-        float light=max(0.,dot(d,normalize(vec3(-.326,.517,-1.))));
-        vec3 air=mix(vec3(.288,.437,.547),vec3(.72,.694,.596),pow(light,11.));
+        if(!directView)district*=mix(haze,vec3(1.),.32)*fill;
+        float light=max(0.,dot(d,lightDir));
+        vec3 air=mix(haze*.53,haze*.72+beam*.23,pow(light,11.));
         vec3 sky=mix(district,air,.79*depth);
-        sky+=vec3(1.,.763,.517)*(.064*pow(light,15.)+.16*pow(light,82.)+.57*pow(light,761.));
+        sky+=beam*(.058*pow(light,15.)+.142*pow(light,82.)+.43*pow(light,761.));
         float axis=abs(d.x)/max(.0001,d.y);
-        sky+=smoothstep(.346,.421,d.y)*vec3(.36,.329,.246)*exp(-axis*14.);
+        sky+=smoothstep(.354,.383,d.y)*beam*(.32*exp(-axis*14.)+1.6*exp(-axis*axis*4200.));
         gl_FragColor=vec4(sky,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -92,14 +101,38 @@ export function horizon(
     return true
   }
   const lastFrame = new T.Matrix4()
-  return (camera: T.PerspectiveCamera, frame?: T.Matrix4) => {
+  let previous: Daylight | undefined
+  return (
+    camera: T.PerspectiveCamera,
+    light: Daylight,
+    frame?: T.Matrix4,
+    sceneWidth = renderer.domElement.width,
+  ) => {
+    const u = material.uniforms
+    u.beam.value.copy(light.beam).multiplyScalar(0.08 + light.power)
+    u.haze.value.copy(light.haze)
+    u.lightDir.value.copy(light.direction)
+    u.fill.value = light.fill
+    const relight = !previous || Math.abs(previous.hour - light.hour) > 0.035
     material.uniforms.elevated.value = !!frame
     shell.position.copy(camera.position)
     camera.updateMatrixWorld()
     const aspect = camera.aspect
-    const w = Math.round(Math.min(cap, Math.max(320, renderer.domElement.width) * 1.16))
-    const height = Math.round(w / aspect)
+    // Bound the padded city projection by its share of the scene budget.
+    const w = Math.max(
+      1,
+      Math.round(
+        Math.min(
+          cap,
+          cap * aspect,
+          Math.sqrt(profiles[quality].pixels * 0.75 * aspect),
+          sceneWidth / 0.88,
+        ),
+      ),
+    )
+    const height = Math.max(1, Math.round(w / aspect))
     if (
+      !relight &&
       w === target.width &&
       height === target.height &&
       (frame
@@ -109,6 +142,8 @@ export function horizon(
       direct = camera
       return
     }
+    previous = light
+    city.irradiate(light)
     direct = camera
     target.setSize(w, height)
     far.position.copy(camera.position)

@@ -26,7 +26,8 @@ test('colour runs once at display time across film, recorder and station, never 
     optimizeDeps: { noDiscovery: true },
   })
   t.after(() => vite.close())
-  const { film } = await vite.ssrLoadModule('/src/opening/film.ts')
+  const { film } = await vite.ssrLoadModule('/src/rendering/film.ts')
+  const { RenderEngine } = await vite.ssrLoadModule('/src/rendering/engine.ts')
   const { recorderOptics } = await vite.ssrLoadModule('/src/lighting/optics.ts')
   const { stationOutput } = await vite.ssrLoadModule('/src/scene/stationOutput.ts')
   const { filmColor } = await vite.ssrLoadModule('/src/lighting/filmColor.ts')
@@ -35,9 +36,18 @@ test('colour runs once at display time across film, recorder and station, never 
   const passes = []
   let target
   const renderer = {
+    domElement: { width: 0, height: 0 },
+    capabilities: { maxTextureSize: 8192 },
+    getContext: () => ({
+      getExtension: () => null,
+      getParameter: () => 8192,
+      getInternalformatParameter: () => [4, 2],
+    }),
+    info: { reset() {} },
     extensions: { has: () => true },
     setSize(width, height) {
       this.resolution = [width, height]
+      Object.assign(this.domElement, { width, height })
     },
     setRenderTarget(next) {
       target = next
@@ -57,12 +67,22 @@ test('colour runs once at display time across film, recorder and station, never 
     passes.length = 0
   }
   const pipeline = film(renderer)
-  pipeline.resize(1809, 1017, 0.625)
+  const engine = new RenderEngine(renderer)
+  engine.attach(pipeline.resize)
+  engine.resize(1809, 1017, 'high', 1)
+  for (let i = 0; i < 144; i++) engine.frame(38, 'station', () => {})
   assert.deepEqual(renderer.resolution, [1809, 1017])
   assert.deepEqual([pipeline.width, pipeline.height], [1131, 636])
-  pipeline.resize(1280, 720)
+  pipeline.draw(scene, camera, 0)
+  assert.equal(passes.at(-1).material.uniforms.gmUpscale.value, true)
+  check(1)
+  engine.resize(1280, 720, 'high', 2)
+  assert.deepEqual(renderer.resolution, [2560, 1440])
+  assert.deepEqual([pipeline.width, pipeline.height], [2560, 1440])
   pipeline.lens.daylight = 1
   pipeline.draw(scene, camera, 0)
+  assert.equal(passes.at(-1).material.uniforms.gmUpscale.value, false)
+  assert.equal(passes[0].target.samples, 4)
   check(1)
   pipeline.amount.value = 0
   pipeline.draw(scene, camera, 1)
@@ -93,10 +113,13 @@ test('leaving the station can draw before WebGPU responds and survives a failed 
   t.after(() => vite.close())
   const { recorderOptics } = await vite.ssrLoadModule('/src/lighting/optics.ts')
   const events = []
+  const sizes = [],
+    regions = []
   const image = { createView() {}, destroy() {} }
   const pass = { setPipeline() {}, setBindGroup() {}, draw() {}, end() {} }
   const device = {
     createShaderModule() {},
+    createSampler() {},
     async createRenderPipelineAsync() {
       return { getBindGroupLayout() {} }
     },
@@ -109,7 +132,9 @@ test('leaving the station can draw before WebGPU responds and survives a failed 
       events.push('destroy')
     },
     queue: {
-      copyExternalImageToTexture() {},
+      copyExternalImageToTexture(_source, _dest, size) {
+        sizes.push(size)
+      },
       submit() {
         events.push('submit')
       },
@@ -157,6 +182,9 @@ test('leaving the station can draw before WebGPU responds and survives a failed 
     },
     extensions: { has: () => true },
     clear() {},
+    setViewport(...area) {
+      regions.push(area)
+    },
     setRenderTarget(next) {
       target = next
     },
@@ -177,6 +205,18 @@ test('leaving the station can draw before WebGPU responds and survives a failed 
   assert.deepEqual(events, [], 'no blank layer while paused')
   draw()
   assert.deepEqual(events.splice(0), ['log', 'submit', 'attach'])
+  buffer.setSize(240, 135)
+  draw()
+  assert.deepEqual(events.splice(0), ['log', 'submit'])
+  assert.deepEqual(sizes, [
+    [320, 180],
+    [240, 135],
+  ])
+  assert.deepEqual([canvas.width, canvas.height], [320, 180])
+  assert.deepEqual(regions, [
+    [0, 45, 240, 135],
+    [0, 0, 320, 180],
+  ])
   device.queue.copyExternalImageToTexture = () => {
     throw Error('lost')
   }
