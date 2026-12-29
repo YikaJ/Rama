@@ -67,7 +67,7 @@ test('colour runs once at display time across film, recorder and station, never 
   pipeline.amount.value = 0
   pipeline.draw(scene, camera, 1)
   check(0)
-  const recorder = await recorderOptics(renderer, {}, 'medium', false)
+  const recorder = recorderOptics(renderer, {}, 'medium', false)
   pipeline.output(recorder.finish)
   recorder.u.roomGain.value = 1
   pipeline.draw(scene, camera, 2)
@@ -82,4 +82,107 @@ test('colour runs once at display time across film, recorder and station, never 
   const station = stationOutput()
   station(renderer, scene, camera, new WebGLRenderTarget(320, 180), true, false)
   check(1)
+})
+
+test('leaving the station can draw before WebGPU responds and survives a failed HDR frame', async (t) => {
+  const vite = await createServer({
+    configFile: false,
+    server: { middlewareMode: true, watch: null, hmr: false, ws: false },
+    optimizeDeps: { noDiscovery: true },
+  })
+  t.after(() => vite.close())
+  const { recorderOptics } = await vite.ssrLoadModule('/src/lighting/optics.ts')
+  const events = []
+  const image = { createView() {}, destroy() {} }
+  const pass = { setPipeline() {}, setBindGroup() {}, draw() {}, end() {} }
+  const device = {
+    createShaderModule() {},
+    async createRenderPipelineAsync() {
+      return { getBindGroupLayout() {} }
+    },
+    createTexture: () => image,
+    createBindGroup() {},
+    createCommandEncoder: () => ({ beginRenderPass: () => pass, finish() {} }),
+    addEventListener() {},
+    lost: new Promise(() => {}),
+    destroy() {
+      events.push('destroy')
+    },
+    queue: {
+      copyExternalImageToTexture() {},
+      submit() {
+        events.push('submit')
+      },
+    },
+  }
+  const context = {
+    configure() {},
+    getConfiguration: () => ({ toneMapping: { mode: 'extended' } }),
+    getCurrentTexture: () => image,
+  }
+  const canvas = {
+    style: {},
+    setAttribute() {},
+    getContext: () => context,
+    remove() {
+      events.push('remove')
+    },
+  }
+  let allow
+  const adapter = new Promise((resolve) => {
+    allow = () => resolve({ requestDevice: async () => device })
+  })
+  const env = {
+    navigator: { gpu: { requestAdapter: () => adapter } },
+    matchMedia: () => ({ matches: true }),
+    document: { createElement: () => canvas },
+    GPUTextureUsage: { TEXTURE_BINDING: 1, COPY_DST: 2, RENDER_ATTACHMENT: 4 },
+  }
+  for (const [key, value] of Object.entries(env)) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, key)
+    Object.defineProperty(globalThis, key, { value, configurable: true })
+    t.after(() => {
+      if (before) Object.defineProperty(globalThis, key, before)
+      else delete globalThis[key]
+    })
+  }
+  let target
+  const renderer = {
+    domElement: {
+      width: 320,
+      height: 180,
+      after() {
+        events.push('attach')
+      },
+    },
+    extensions: { has: () => true },
+    clear() {},
+    setRenderTarget(next) {
+      target = next
+    },
+    render(object) {
+      if (!target) events.push(object.material.uniforms.extended.value ? 'log' : 'sdr')
+    },
+  }
+  const camera = new PerspectiveCamera()
+  const buffer = new WebGLRenderTarget(320, 180)
+  const output = recorderOptics(renderer, {}, 'medium')
+  const draw = () => output.finish(buffer, buffer.texture, camera, 0)
+  // A never-resolving adapter is allowed. The first frame must already work.
+  draw()
+  assert.deepEqual(events.splice(0), ['sdr'])
+  allow()
+  await new Promise(setImmediate)
+  assert.equal(output.hdr, true)
+  assert.deepEqual(events, [], 'no blank layer while paused')
+  draw()
+  assert.deepEqual(events.splice(0), ['log', 'submit', 'attach'])
+  device.queue.copyExternalImageToTexture = () => {
+    throw Error('lost')
+  }
+  draw()
+  assert.deepEqual(events.splice(0), ['log', 'remove', 'destroy', 'sdr'])
+  assert.equal(output.hdr, false)
+  draw()
+  assert.deepEqual(events, ['sdr'])
 })

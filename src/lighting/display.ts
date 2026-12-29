@@ -2,14 +2,16 @@
 // WebGL2 computes linear HDR for both outputs. The optional WebGPU bridge
 // transports a logarithmic signal without GPU readback or a clipped white.
 export async function hdrPanel(source: HTMLCanvasElement) {
-  if (!navigator.gpu || !matchMedia('(dynamic-range: high)').matches) return null
-  const panel = document.createElement('canvas')
-  const context = panel.getContext('webgpu')
-  if (!context || !context.getConfiguration) return null
+  let pending: GPUDevice | undefined
   try {
+    if (!navigator.gpu || !matchMedia('(dynamic-range: high)').matches) return null
+    const panel = document.createElement('canvas')
+    const context = panel.getContext('webgpu')
+    if (!context || !context.getConfiguration) return null
     const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' })
     if (!adapter) return null
     const device = await adapter.requestDevice()
+    pending = device
     context.configure({
       device,
       format: 'rgba16float',
@@ -42,14 +44,16 @@ export async function hdrPanel(source: HTMLCanvasElement) {
     })
     let tex: GPUTexture | undefined,
       bindings: GPUBindGroup,
-      enabled = true
+      enabled = true,
+      attached = false
     panel.style.cssText = 'position:absolute;inset:0;pointer-events:none'
     panel.setAttribute('aria-hidden', 'true')
-    source.after(panel)
     function revert() {
+      if (!enabled) return
       enabled = false
       panel.remove()
       tex?.destroy()
+      device.destroy()
     }
     void device.lost.then(revert)
     device.addEventListener('uncapturederror', revert)
@@ -95,12 +99,19 @@ export async function hdrPanel(source: HTMLCanvasElement) {
           pass.draw(3)
           pass.end()
           device.queue.submit([encoder.finish()])
+          // The adapter can become ready while the game is paused. An empty
+          // HDR canvas would hide the last visible WebGL frame indefinitely.
+          if (!attached) {
+            source.after(panel)
+            attached = true
+          }
         } catch {
           revert()
         }
       },
     }
   } catch {
+    pending?.destroy()
     return null
   }
 }

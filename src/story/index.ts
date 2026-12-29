@@ -153,7 +153,7 @@ export async function playStory() {
   const sets = new Map<Room, SceneSlot<ReturnType<typeof setPiece>>>()
   let park: ReturnType<typeof garden> | undefined
   let hall:ReturnType<typeof import('../rama/hall').buildHall>|undefined
-  let lensFX:Awaited<ReturnType<typeof import('../lighting/optics').recorderOptics>>|undefined
+  let lensFX:ReturnType<typeof import('../lighting/optics').recorderOptics>|undefined
   let priorAngle=''
   let current: ReturnType<typeof setPiece> | undefined
   const focus = focusClock()
@@ -816,7 +816,7 @@ export async function playStory() {
         if (nextRoom === 'office'&&park&&!hall){
           const [entry,fx]=await Promise.all([import('../rama/hall'),import('../lighting/optics')])
           hall=entry.buildHall(renderer,park.scene,quality,await entry.hallAssets())
-          lensFX=await fx.recorderOptics(renderer,hall.transport.u,quality,false)
+          lensFX=fx.recorderOptics(renderer,hall.transport.u,quality,false)
         }
         if (nextRoom === 'coil') await prepareRack()
       },

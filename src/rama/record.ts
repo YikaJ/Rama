@@ -105,7 +105,7 @@ export async function recording() {
   const { actor, light, look, relax } = await parkActor(renderer, hall.room, hall.uniforms)
   launch.progress(80, '第三次唤醒', '准备过肩镜头')
   await launch.paint()
-  const optics = await recorderOptics(renderer, hall.transport.u, quality)
+  const optics = recorderOptics(renderer, hall.transport.u, quality)
   const post = film(renderer, optics.finish)
   const budget = new RenderBudget(),
     timer = new GpuTimer(renderer.getContext() as WebGL2RenderingContext)
@@ -543,6 +543,7 @@ export async function recording() {
   // Exercise the shadow projection, the RSM gather and the alternate
   // lighting programs behind the loading curtain before control is live.
   launch.progress(89, '第三次唤醒', '校准手电与反射')
+  await launch.paint()
   place(here)
   flash = true
   render(0)

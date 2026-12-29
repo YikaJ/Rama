@@ -178,14 +178,21 @@ void main(){
  }
 }`
 
-export async function recorderOptics(
+export function recorderOptics(
   renderer: T.WebGLRenderer,
   shared: Uniforms,
   quality: Quality,
   display = true,
 ) {
   const float = renderer.extensions.has('EXT_color_buffer_float')
-  const panel = float && display ? await hdrPanel(renderer.domElement) : null
+  // Adapter negotiation can take over a minute on some HDR displays. Keep
+  // metering in FP16 and present SDR until the bridge can take a whole frame.
+  let panel: Awaited<ReturnType<typeof hdrPanel>> = null
+  if (float && display) {
+    void hdrPanel(renderer.domElement).then((ready) => {
+      panel = ready
+    })
+  }
   const type = float ? T.HalfFloatType : T.UnsignedByteType
   const air = new T.WebGLRenderTarget(1, 1, { depthBuffer: false, type })
   let a = new T.WebGLRenderTarget(1, 1, { depthBuffer: false, type }),
@@ -261,7 +268,14 @@ export async function recorderOptics(
     renderer.setRenderTarget(null)
     quad.material = sensor
     quad.render(renderer)
-    panel?.submit()
+    if (u.extended.value) {
+      panel?.submit()
+      // A failed copy must not expose the log-encoded transport image.
+      if (!panel?.active) {
+        u.extended.value = 0
+        quad.render(renderer)
+      }
+    }
     u.first.value = 0
     u.oldProjection.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
   }
