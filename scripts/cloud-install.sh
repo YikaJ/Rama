@@ -15,7 +15,7 @@ fi
 node --version
 npm ci --include=dev --no-audit --no-fund --prefer-offline
 # Precomputed lighting and character assets ship with the checkout.
-for file in public/rama/{park,hall}.rgi public/characters/mannequin.glb; do
+for file in public/rama/{park,hall}.rgi public/rama/park/grove.glb public/characters/mannequin.glb; do
   test -s "$file" || { echo "Missing game asset $file" >&2; exit 1; }
 done
 npm run build

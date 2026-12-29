@@ -1,7 +1,7 @@
 import { FootprintIndex } from '../scene/footprintIndex.ts'
 import { groundAt } from './grade.ts'
-import { grove } from './grove.ts'
-import { fountainZ, memorialGrid, memorials, random } from './plan.ts'
+import { grove, trunkWidth } from './grove.ts'
+import { fountainZ, memorialGrid, memorials } from './plan.ts'
 
 export const parkBounds = { west: -45.4, east: 45.14, north: -103, south: 78 }
 export const benches = [-1, 1].flatMap((side) =>
@@ -20,14 +20,6 @@ export const plantersByPath = [-1, 1].flatMap((side) =>
   })).filter(({ z }) => Math.min(Math.abs(z + 41), Math.abs(z - fountainZ)) >= 3),
 )
 
-const randomTree = random(2016)
-export const cypress = [-1, 1].flatMap((side) =>
-  Array.from({ length: 20 }, (_, i) => ({
-    x: side * (19 + randomTree() * 11),
-    z: 35 - i * 5.8,
-    h: 4 + 5 * randomTree(),
-  })).filter(({ z }) => Math.min(Math.abs(z + 41), Math.abs(z - fountainZ)) >= 4),
-)
 // Reuse the deck broad phase. Both the boom and the character can visit the
 // entire clearing without scanning one hundred slabs or a whole tree line.
 type Obstacle = { x: number; z: number; w: number; d: number; top: number }
@@ -38,11 +30,11 @@ function add(x: number, z: number, w: number, d: number, h: number) {
 }
 for (const { x, z } of memorials)
   add(x, z, 2 * memorialGrid.halfWidth, 2 * memorialGrid.halfDepth, memorialGrid.height)
-for (const { x, z, f, h } of grove().trees) {
+for (const t of grove().trees) {
+  const { x, z, h } = t
   if (Math.abs(x) < 46 && z > parkBounds.north - 1 && z < parkBounds.south + 1)
-    add(x, z, f * 0.069, f * 0.069, h)
+    add(x, z, trunkWidth(t), trunkWidth(t), h)
 }
-for (const { x, z, h } of cypress) add(x, z, 0.34, 0.34, h)
 for (const { x, z, lamp, seat, side } of benches) {
   add(x, z, 0.151, 0.151, lamp ? 3.85 : 1.13)
   if (seat) add(side * 16.65, z, 0.73, 2.43, 0.9)

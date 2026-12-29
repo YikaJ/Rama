@@ -123,9 +123,10 @@ export function basin(root: T.Group, clock: { value: number }, head: { value: nu
          vec2 chop=texture2D(eddies,pond*.095-vec2(.001,.007)*t).gb-.5;
          float around=atan(pond.x,pond.y)*84./6.283185;
          vec2 local=vec2(.55*(fract(around+.5)-.5),r-4.17-3.23*head);
-         float d=length(local)+noise.r*.102;
-         float impact=min(d,.42*abs(r-1.66*head));
-         float foam=exp(-max(.0,impact+chop.g*.124)*2.86)*head;
+         float d=length(local+vec2(.138*chop.x,.137*noise.g));
+         float impact=min(d,.54*abs(r-1.66*head));
+         float turbulence=smoothstep(-.29,.37,.68*chop.r+noise.y);
+         float foam=exp(-max(.0,impact+chop.g*.19)*(3.36+1.98*turbulence))*head;
          float wave=sin(d*35.-t*9.6)+.57*sin((r+noise.r*.08)*41.+t*11.4);
          vec2 slope=noise*.077+chop*.044+eyeVec*wave*.083*exp(-d*.49)*head;
          vec3 N=normalize(vec3(slope.x,1.,slope.y));
@@ -134,8 +135,8 @@ export function basin(root: T.Group, clock: { value: number }, head: { value: nu
          vec2 tiles=(pond+slope*.43)*5.5;
          vec2 grout=smoothstep(vec2(.457),vec2(.497),abs(fract(tiles)-.5));
          float caustic=pow(max(.0,1.-abs(noise.r+chop.y)),12.);
-         vec3 bed=vec3(.028,.208,.203)*(.94+.48*caustic-.57*max(grout.x,grout.y))*(1.-smoothstep(7.9,8.51,r));
-         vec3 glow=mix(vec3(.21,.4,.45),vec3(.68,.83,.8),abs(reflectedRay.y));
+         vec3 bed=vec3(.031,.103,.099)*(.87+.72*caustic-.47*max(grout.x,grout.y))*(1.-smoothstep(7.9,8.51,r));
+         vec3 glow=mix(vec3(.113,.174,.195),vec3(.58,.69,.72),abs(reflectedRay.y));
          if(reflected>.0 && projected.w>.0){
            vec2 uv=projected.xy/projected.w+slope*.22;
            glow=mix(glow,texture2D(tDiffuse,clamp(uv,.001,.999)).rgb,reflected);
@@ -143,7 +144,7 @@ export function basin(root: T.Group, clock: { value: number }, head: { value: nu
          vec3 lightDir=normalize(vec3(-.326,.517,-1.));
          float glints=pow(max(.0,dot(lightDir,reflectedRay)),376.);
          vec3 water=mix(bed,glow,f)+glints*vec3(3.1,2.7,2.1);
-         water=mix(water,vec3(1.18,1.46,1.43),clamp(foam*(.76+.71*noise.y+.78*chop.x),0.,1.));
+         water=mix(water,vec3(.86,.96,.937),clamp(foam*(.32+.59*turbulence+.34*chop.x),0.,1.));
          gl_FragColor=vec4(water,1.);
          #include <tonemapping_fragment>
          #include <colorspace_fragment>

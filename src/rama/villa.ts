@@ -4,9 +4,9 @@ import * as T from 'three'
 import { Batch, group, mesh, flat, canvas, texture } from './kit'
 import { random, tau, fountainZ } from './plan'
 import { islandGrade } from './grade'
-import { petalShape } from './ground'
+import { parkMaps, petalShape } from './ground'
 import { finish, softContacts } from './landscape'
-import { roses } from './roses'
+import { inBreeze, leaflets, roses } from './roses'
 
 const white = 0xf8f6e8,
   copper = 0xbe8b51,
@@ -34,32 +34,76 @@ function blade() {
 function blooms(parent: T.Group) {
   const flower = roses()
   const bough = new Batch(new T.CylinderGeometry(0.004, 0.008, 1, 5))
-  const foliage = new Batch(new T.SphereGeometry(1, 5, 3))
+  const foliage = leaflets(parkMaps().leaf)
   const petals = petalShape()
   const r = random(192),
     colors = [0xfffcf2, 0xffefe7, 0xfffcfb, 0xfff8e7]
+  const tip = new T.Vector3(),
+    base = new T.Vector3(),
+    joint = new T.Vector3()
+  const stem = new T.Vector3(),
+    orientation = new T.Euler(0, 0, 0, 'ZXY'),
+    rotation = new T.Quaternion()
   for (const sign of sides) {
-    for (let i = 0; i < 115; i++) {
-      const x = 138 + r() * 18.8,
-        z = sign * (2.75 + r() * 1.37),
-        h = 0.89 + r() * 0.48
-      const size = 0.59 + r() * 0.59
-      bough.add(x, h * 0.5, z, 1, h, 1, 0x3f5632)
-      flower.add(x, h - 0.019, z, size, size, size, colors[i % 4], r() * tau, r() * 0.93, r() - 0.8)
-      for (let j = 0; j < 6; j++) {
-        const side = j % 2 === 1 ? 1 : -1
-        foliage.add(
-          x + 0.056 * side,
-          h - 0.12 - 0.114 * j,
-          z,
-          0.108,
-          0.019,
-          0.054,
-          0x477331,
-          r() * 0.48,
-          side * 0.67,
-          r() * 0.52,
+    for (let i = 0; i < 52; i++) {
+      const x = 137.6 + (i + 0.3 * r()) * 0.381
+      const z = sign * (2.97 + r() * 0.96)
+      base.set(x, islandGrade(x - 178, z) - 0.013, z)
+      const height = 0.81 + 0.38 * r() + 0.11 * Math.sin(x * 1.54 + sign)
+      const branches = 2 + (r() > 0.39 ? 1 : 0)
+      for (let k = 0; k < branches; k++) {
+        const a = tau * r()
+        const size = 0.55 + r() * 0.52
+        tip.set(x + Math.cos(a) * 0.268, height + 0.362 * r(), z + Math.sin(a) * 0.32)
+        joint.lerpVectors(base, tip, 0.5)
+        stem.subVectors(tip, base)
+        rotation.setFromUnitVectors(yAxis, stem.clone().normalize())
+        orientation.setFromQuaternion(rotation, 'ZXY')
+        bough.add(
+          joint.x,
+          joint.y,
+          joint.z,
+          1,
+          stem.length(),
+          1,
+          0x54652d,
+          orientation.y,
+          orientation.z,
+          orientation.x,
         )
+        flower.add(
+          tip.x,
+          tip.y - 0.006,
+          tip.z,
+          size,
+          size,
+          size,
+          colors[i % 4],
+          r() * tau,
+          r() * 0.97 - 0.51,
+          r() - 0.5,
+        )
+        for (let j = 0; j < 9; j++) {
+          joint.lerpVectors(base, tip, 0.94 - j * 0.088 - r() * 0.03)
+          const yaw = a + 2.4 * j + r() * 0.54
+          const span = 0.127 + r() * 0.086 + 0.005 * j
+          const color = [0xa0ca82, 0x97b379, 0x84a871, 0x9fc99e][j % 4]
+          for (const branch of [-1, 0, 1]) {
+            const len = branch ? 0.74 * span : span
+            foliage.add(
+              joint.x,
+              joint.y,
+              joint.z,
+              len,
+              len,
+              len,
+              color,
+              yaw + 0.68 * branch,
+              0.19 + r() * 0.48,
+              r() * 0.9 - 0.45,
+            )
+          }
+        }
       }
     }
     for (let i = 0; i < 199; i++) {
@@ -76,11 +120,16 @@ function blooms(parent: T.Group) {
     }
   }
   const close = group(parent)
-  flower.build(close, true)
-  foliage.build(close, true)
-  bough.build(close)
+  const time = { value: 0 }
+  for (const batch of [flower, foliage, bough]) {
+    const mesh = batch.build(close, true)
+    inBreeze(mesh.material, time)
+  }
   petals.build(close, true)
-  return close
+  return (near: boolean, t: number) => {
+    close.visible = near
+    time.value = t
+  }
 }
 
 // The ceremony is approached from the west. Local X follows the bridge,
@@ -482,8 +531,8 @@ export function pavilion(parent: T.Group, foliage: T.Material, sky: T.CubeTextur
   shrubs.build(root, true)
 
   let was = -1
-  return (amount: number, near: boolean) => {
-    flowers.visible = near
+  return (amount: number, near: boolean, t: number) => {
+    flowers(near, t)
     if (Math.abs(amount - was) < 0.0001) return
     was = amount
     for (let i = 0; i < count; i++) {

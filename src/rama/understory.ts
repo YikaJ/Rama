@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { Batch } from './kit'
+import { windGLSL } from './wind'
 import { random, tau } from './plan'
 import { groundAt, plinthDistanceSq } from './grade'
 import type { Quality } from '../quality'
@@ -52,9 +53,9 @@ export function understory(root: T.Group, quality: Quality, sway: { value: numbe
   for (let i = 0; i < normal.count; i++) normal.setXYZ(i, 0, 0.94, 0.341)
   const herb = new T.MeshLambertMaterial({ map: sward(), alphaTest: 0.382, side: T.DoubleSide })
   herb.onBeforeCompile = (s) => {
-    s.uniforms.gust = sway
+    s.uniforms.weather = sway
     s.vertexShader =
-      'uniform float gust;\n' +
+      windGLSL +
       s.vertexShader.replace(
         '#include <begin_vertex>',
         `
@@ -62,8 +63,8 @@ export function understory(root: T.Group, quality: Quality, sway: { value: numbe
       vec3 pos=instanceMatrix[3].xyz;
       float a=distance(cameraPosition,pos);
       float fade=1.-smoothstep(6.,15.,a);
-      float wind=sin(pos.x*1.86+pos.z*.92+gust*1.64);
-      transformed.x+=position.y*.034*wind;
+      float wind=gustAt(pos)+.34*sin(pos.x*1.86+pos.z*.92+weather*1.64);
+      transformed.x+=position.y*.052*wind*dot(normalize(instanceMatrix[0].xz),vec2(.86,.5));
       transformed.y*=fade;
     `,
       )

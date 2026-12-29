@@ -1,3 +1,4 @@
+import { forestFloor } from './forestFloor'
 import { swifts } from './swifts'
 import { bridges } from './bridge'
 import { clockTower } from './clocktower'
@@ -26,142 +27,51 @@ import { finish, remembrance, softContacts, parkServices, basinRim } from './lan
 
 const waterX = 178
 const sides = [-1, 1]
-// A canopy is made of crossed sprays of individual leaves. Their alpha
-// silhouette casts shadows into the lawn and the lake instead of a sphere.
+// Garden terraces and street medians occupy a few pixels in the distance.
+// Reuse a projection of the actual crown there, including the skylight at
+// each spray. Keep foreground trees fully three-dimensional.
 function leaves() {
   const c = canvas(256, 256),
     r = random(280)
-  for (let i = 0; i < 90; i++) {
-    const a = r() * tau,
-      d = Math.sqrt(r()) * 0.79,
-      x = 128 + 116 * d * Math.cos(a),
-      y = 128 + 126 * d * Math.sin(a)
-    for (let j = 0; j < 76; j++) {
-      const u = x + (r() + r() - 1) * 34,
-        v = y + (r() + r() - 1) * 32,
-        brightness = (1 - v / 265) * 114 + r() * 89 + 56
-      c.beginPath()
-      c.ellipse(u, v, 2 + r() * 3, 1.03 + r() * 2.1, r() * 3.14, 0, tau)
-      c.fillStyle = 'rgb(' + brightness + ',' + brightness + ',' + brightness + ')'
-      c.fill()
-    }
+  const { position, uv } = parkMaps().plants.leaves0.attributes
+  for (let i = 0; i < position.count; i += 2) {
+    const u = 135 + 189 * position.getX(i),
+      v = 7 + 266 * (1 - position.getY(i))
+    const brightness = Math.round(73 + 107 * Math.sqrt(uv.getX(i)) + 57 * r() + 30 * position.getZ(i))
+    c.beginPath()
+    c.ellipse(u, v, 1.51 + r() * 2.27, 0.85 + r() * 1.47, r() * Math.PI, 0, tau)
+    c.fillStyle = 'rgb(' + brightness + ',' + brightness + ',' + brightness + ')'
+    c.fill()
   }
   const map = texture(c)
   map.anisotropy = 1
-  const mat = new T.MeshLambertMaterial({ map, side: T.DoubleSide, alphaTest: 0.51 })
+  const mat = new T.MeshLambertMaterial({ map, side: T.DoubleSide, alphaTest: 0.38 })
   mat.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace(
-      '#include <opaque_fragment>',
-      'outgoingLight+=diffuseColor.rgb*.5;\n#include <opaque_fragment>',
-    )
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        '#include <normal_fragment_begin>',
+        `
+      #include <normal_fragment_begin>
+      normal=normalize(normal*.27+mat3(viewMatrix)*vec3(.0,.72,.0));
+    `,
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        'outgoingLight+=diffuseColor.rgb*.5;\n#include <opaque_fragment>',
+      )
   }
   return mat
 }
 
-function orchards(root: T.Group, shadeTree: ReturnType<typeof turf>['shadeTree'], sprays: Batch) {
-  const { trees, r } = grove()
-  const { bark, barkN } = parkMaps()
-  const trunk = new T.MeshStandardMaterial({ map: bark, normalMap: barkN, roughness: 0.89 })
-  trunk.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace(
-      '#include <uv_vertex>',
-      `
-     #include <uv_vertex>
-     vec2 dim=vec2(5.94*length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));
-     vMapUv=vNormalMapUv=uv*dim*.77;
-    `,
-    )
-  }
-  const crowns = canopy(root, trunk)
-  const wood = new Batch(new T.CylinderGeometry(0.55, 1, 1, 10, 1, true), trunk)
+function orchards(root: T.Group, shadeTree: ReturnType<typeof turf>['shadeTree'], quality: Quality) {
+  const { trees } = grove()
   const contacts = softContacts()
-  const patch = random(172)
-  const roots = new Batch(new T.CylinderGeometry(0.16, 1, 1, 7, 1, true))
-
-  for (const tree of trees) {
-    const { x, z, h, f, color, bed, onIsland, branches } = tree
-    if (Math.abs(x) < 46 && z >= -111 && z <= 102) {
-      shadeTree(x, z, h * 0.33)
-      // A root flare sinks into the bed. Small groups of understorey
-      // foliage occupy the lee side rather than circling every trunk.
-      roots.add(x, bed + 0.015 * h, z, 0.047 * f, 0.15 * h, 0.05 * f, 0x4e3925)
-      for (let i = 0; i < 12; i++) {
-        const a = patch() * 4.92 + x,
-          d = 0.18 + patch() * 1.33
-        const u = x + Math.sin(a) * d,
-          v = z + Math.cos(a) * d,
-          w = 0.44 + patch() * 0.93
-        if (Math.abs(u) < 17.5 || Math.abs(Math.abs(v) - 41) < 2.1) continue
-        const y = groundAt(u, v)
-        for (let j = 0; j < 3; j++)
-          sprays.add(
-            u,
-            y + 0.14 * w,
-            v,
-            w,
-            0.71 * w,
-            1,
-            [0x69803a, 0x7e9149, 0x436734][i % 3],
-            a + j * 1.05,
-            patch() - 0.5,
-            patch() * 0.84,
-          )
-      }
-    } else if (!onIsland) contacts.add(x, 0.017, z, h * 0.74, 1, h * 0.74, 0xffffff)
-    wood.add(x, bed + h * 0.222, z, f * 0.027, h * 0.53, f * 0.028, 0xf4e3cf)
-    const near = Math.abs(x) < 25 && z < 47 && z > -61
-    if (near) crowns.branch(tree)
-    for (const { cx, cy, cz, a, rad, l, w, leaves } of branches) {
-      wood.add(
-        (x + cx) * 0.5,
-        bed + (cy + h * 0.34) * 0.5,
-        (z + cz) * 0.5,
-        0.013 * f,
-        l,
-        0.013 * f,
-        0xeadcc7,
-        0,
-        -Math.atan2(Math.cos(a) * rad, cy - h * 0.34),
-        Math.asin((Math.sin(a) * rad) / l),
-      )
-
-      for (const [height, yaw, tilt, roll] of near ? leaves.slice(0, 3) : leaves)
-        sprays.add(
-          cx,
-          cy + bed,
-          cz,
-          w * (near ? 0.82 : 1.27),
-          height * (near ? 0.66 : 1),
-          1,
-          color,
-          yaw,
-          tilt,
-          roll,
-        )
-    }
+  for (const { x, z, h, f, onIsland } of trees) {
+    if (Math.abs(x) < 46 && z > -112 && z < 102) shadeTree(x, z, 0.365 * f)
+    if (!onIsland && Math.abs(x) > 45) contacts.add(x, 0.017, z, h * 0.74, 1, h * 0.74, 0xffffff)
   }
-  for (const s of sides)
-    for (let j = 0; j < 103; j++) {
-      const px = 138.25 + j * 0.183
-      const z = fountainZ + s * 3.43 + r() * 0.6 - 0.3
-      for (let i = 0; i < 6; i++)
-        sprays.add(
-          px,
-          0.425,
-          z,
-          1.53,
-          1 + r() * 0.5,
-          1,
-          [0x3e6c38, 0x46713a, 0x608040][i % 3],
-          r() * tau,
-          r() * 0.34,
-          (r() - 0.5) * 0.95,
-        )
-    }
-  wood.build(root, true)
-  roots.build(root, true)
   contacts.build(root)
-  return crowns.finish()
+  return canopy(root, quality)
 }
 
 function water(root: T.Group, groundCover: T.Group) {
@@ -386,16 +296,18 @@ export function garden(renderer: T.WebGLRenderer, city: T.Scene, quality: Qualit
   const updateGrass = meadow(groundCover, quality)
   const sprays = new Batch(new T.PlaneGeometry(), foliage)
   precinct(buildings, sprays)
-  const train = parkServices(root, sprays, shadeTree)
+  const train = parkServices(root, sprays)
   basinRim(root)
   const flock = swifts(root)
-  const wind = orchards(root, shadeTree, sprays)
+  const wind = orchards(root, shadeTree, quality)
+  const shadeBeds = forestFloor(groundCover)
   sprays.build(root, true)
   office(buildings)
   const shade = districtShade(renderer, scene, buildings, quality)
   const jets = fountain(root),
     lake = water(root, groundCover)
-  let target = -999
+  let target = -999,
+    shadowTime = -Infinity
   let illuminate: ReturnType<typeof siteLight> | undefined
   function update(
     t: number,
@@ -445,18 +357,30 @@ export function garden(renderer: T.WebGLRenderer, city: T.Scene, quality: Qualit
       sun.position.copy(sun.target.position).add(new T.Vector3(-48.9, 77.55, -150))
       renderer.shadowMap.needsUpdate = true
     }
+    // Keep the moving tree shadows coherent beside the path. Avoid a
+    // second full scene render on every frame or while inside the hall.
+    if (
+      quality !== 'low' &&
+      quality !== 'medium' &&
+      camera.position.y < 9 &&
+      (Math.abs(camera.position.x) < 46 || byRoses || loop) &&
+      Math.abs(t - shadowTime) >= 1 / 10
+    )
+      renderer.shadowMap.needsUpdate = true
+    if (renderer.shadowMap.needsUpdate) shadowTime = t
     const dawn = beat === 'dawn'
     const morning = dawn || beat === 'list'
     const light = dawn ? T.MathUtils.smootherstep(phase, 0, 0.85) : 1
     const open = beat ? light : 0.56 - 0.43 * Math.cos(t * 0.33)
-    iris(open, byRoses)
+    iris(open, byRoses, t)
     sun.intensity = (morning ? 0.18 + 0.82 * light : 1) * (interior ? 9.78 : 4.85)
     illuminate?.(gi, sun.intensity / 9.78)
     sun.color.set(morning ? 0xffc697 : 0xffebc7)
     ambient.intensity = morning ? 0.63 + 0.53 * light : 1.18
     foreground.visible = camera.position.x < 70
     lifts(t)
-    wind(t)
+    wind(t, camera, renderer.domElement.height, renderer.shadowMap.needsUpdate)
+    shadeBeds(t, camera, renderer.domElement.height * camera.projectionMatrix.elements[5] * 0.5)
     flock(t)
     train(t)
     jets(

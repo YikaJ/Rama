@@ -1,4 +1,4 @@
-import { benches, plantersByPath, cypress } from './grounds'
+import { benches, plantersByPath } from './grounds'
 import { roses } from './roses'
 import * as T from 'three'
 import { Batch, canvas, texture, flat, ring, group } from './kit'
@@ -200,17 +200,12 @@ export function remembrance(root: T.Group) {
   guide.build(root)
 }
 
-export function parkServices(
-  root: T.Group,
-  sprays: Batch,
-  shadeTree: (x: number, z: number, radius: number) => void,
-) {
+export function parkServices(root: T.Group, sprays: Batch) {
   const shell = new Batch(undefined, finish('limestone'))
   const dark = new Batch(undefined, finish('metal'))
   const pipe = new Batch(new T.CylinderGeometry(0.88, 1, 1, 8))
   const lit = new Batch(undefined, flat(0xffe2a2))
-  const shade = softContacts(),
-    r = random(1899)
+  const shade = softContacts()
   for (const s of [-1, 1]) {
     for (const { side, x, z, lamp, seat } of benches) {
       if (side !== s) continue
@@ -234,47 +229,6 @@ export function parkServices(
       if (Math.sign(x) !== s) continue
       shell.add(x, 0.117, z, 0.46, 0.231, 2.24, 0xa2aa9a)
       pipe.add(x, 0.25, z, 0.068, 0.16, 0.068, 0x9a8865)
-      for (let j = 0; j < 8; j++) {
-        const height = 0.43 + r() * 0.28
-        const px = x + r() * 0.26 - 0.13,
-          pz = z + 1 - j * 0.276
-        sprays.add(
-          px,
-          0.392,
-          pz,
-          0.81,
-          height,
-          1,
-          Math.round(z) % 5 ? 0x56824f : 0x739445,
-          j * 2.4,
-          0.16,
-          0.23,
-        )
-        sprays.add(px, 0.407, pz, 0.75, height, 1, 0x739d56, j * 2.4 + 1.55, 0.31, 0.37)
-      }
-    }
-    for (const { x, z, h } of cypress) {
-      if (Math.sign(x) !== s) continue
-      const y = groundAt(x, z)
-      pipe.add(x, y + h * 0.34, z, 0.16, h * 0.68, 0.18, 0x543830)
-      for (let j = 0; j < 46; j++) {
-        const f = j / 46,
-          a = 2.4 * j + 1.46 * r()
-        const d = (0.77 + 0.31 * r()) * Math.sqrt(1 - f) * 0.53
-        sprays.add(
-          x + Math.cos(a) * d,
-          y + h * (0.149 + f * 0.8),
-          z + Math.sin(a) * d,
-          0.33 + d * 3.83,
-          1.25 + r() * 0.74,
-          1,
-          j % 5 ? 0x3e754a : 0x759d65,
-          a,
-          0.52 * (r() - 0.5),
-          0.59 * (r() - 0.5),
-        )
-      }
-      shadeTree(x, z, 2.1)
     }
   }
   // The first passenger train crossing the park is timed to the fountain.

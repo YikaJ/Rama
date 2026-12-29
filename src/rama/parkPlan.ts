@@ -37,13 +37,13 @@ export function parkPlan(): Layout {
   add([183, 0.28, fountainZ], [31, 0.56, 37], paving)
   add([-56, 10.42, fountainZ], [15, 20.8, 30], paving)
   add([0, 12.5, -304], [440, 1.2, 5.9], paving)
-  for (const { x, z, h, f, color, bed } of grove().trees) {
+  for (const { x, z, h, f, blossom, bed } of grove().trees) {
     if (z < -88 || z > 74 || x < -50 || x > 210) continue
     add([x, bed + 0.32 * h, z], [0.041 * f, 0.64 * h, 0.039 * f], [0.12, 0.064, 0.036])
     add(
       [x, bed + 0.721 * h, z],
       [f * 0.509, 0.471 * h, f * 0.496],
-      color === 0xeaa5a0 ? [0.45, 0.255, 0.162] : leaf,
+      blossom > 0.45 ? [0.45, 0.255, 0.162] : leaf,
     )
   }
   return {

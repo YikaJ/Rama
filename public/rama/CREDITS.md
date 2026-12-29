@@ -1,4 +1,4 @@
-# 罗摩号 · 中央公园地面
+# 罗摩号 · 中央公园与唤醒厅
 
 | 原始材质 | 作者 | 授权 | 随项目交付 |
 | --- | --- | --- | --- |
@@ -14,9 +14,14 @@
 | [Rough Concrete](https://polyhaven.com/a/rough_concrete) | Dimitrios Savva / Poly Haven | [CC0](https://polyhaven.com/license) | 石面细孔法线 |
 | [Japanese Zelkova Bark](https://polyhaven.com/a/japanese_zelkova_bark) | Charlotte Baglioni / Poly Haven | [CC0](https://polyhaven.com/license) | 榉树皮纹理与法线 |
 | [Leafy Grass](https://polyhaven.com/a/leafy_grass) | Charlotte Baglioni / Poly Haven | [CC0](https://polyhaven.com/license) | 草坪、腐殖层纹理与法线 |
-| [Jacaranda Tree](https://polyhaven.com/a/jacaranda_tree) | Rico Cilliers、Rob Tuytel / Poly Haven | [CC0](https://polyhaven.com/license) | 只使用叶片颜色与透明度图 |
+| [Jacaranda Tree](https://polyhaven.com/a/jacaranda_tree) | Rico Cilliers、Rob Tuytel / Poly Haven | [CC0](https://polyhaven.com/license) | 蓝花楹树干、枝、叶簇位置，树皮颜色与法线，枝叶颜色与透明度 |
+| [Tree Small 02](https://polyhaven.com/a/tree_small_02) | Rico Cilliers / Poly Haven | [CC0](https://polyhaven.com/license) | 小乔木枝干、叶簇位置与枝叶贴图 |
+| [Island Tree 02](https://polyhaven.com/a/island_tree_02) | Rob Tuytel、Rico Cilliers / Poly Haven | [CC0](https://polyhaven.com/license) | 岛生树枝干、叶簇位置，花丛复叶的颜色和轮廓 |
+| [Fern 02](https://polyhaven.com/a/fern_02) | Rob Tuytel、Rico Cilliers / Poly Haven | [CC0](https://polyhaven.com/license) | 蕨类网格、颜色与透明度 |
+| [Shrub 03](https://polyhaven.com/a/shrub_03) | Rico Cilliers / Poly Haven | [CC0](https://polyhaven.com/license) | 林下灌木网格、颜色与透明度 |
+| [Grass Medium 02](https://polyhaven.com/a/grass_medium_02) | Rico Cilliers / Poly Haven | [CC0](https://polyhaven.com/license) | 草丛网格、颜色与透明度 |
 
-原始 1K 颜色、OpenGL 法线、遮蔽或 ARM 贴图转为同尺寸 WebP。颜色使用 sRGB，其余为线性数据。只在生活筒地面视角和相关剧情载入。
+颜色使用 sRGB，OpenGL 法线、遮蔽、透明度和 ARM 使用线性数据。贴图以 WebP 分发。植物网格经简化、采样后用 meshoptimizer 压缩到 park/grove.glb，随公园或关联剧情载入。离线处理程序见 scripts/prepare-grove.mjs。
 
 ## 漫游环境声
 

@@ -5,7 +5,7 @@ import { createServer } from 'vite'
 import { parkReveal, duration } from '../src/rama/reveal.ts'
 import { waterCheck, fieldMix, pumpX } from '../src/rama/listen.ts'
 import { mayWalk, walks, floorAt, parkSpace, stairAt } from '../src/rama/walk.ts'
-import { benches, cypress, plantersByPath } from '../src/rama/grounds.ts'
+import { benches, plantersByPath } from '../src/rama/grounds.ts'
 import { fountainZ, memorials, tau } from '../src/rama/plan.ts'
 import { inscriptions } from '../src/rama/inscriptions.ts'
 import { readFileSync } from 'node:fs'
@@ -58,7 +58,7 @@ test('the cemetery, side paths, quay and the complete island loop are traversabl
   assert.equal(inscriptions.length, memorials.length)
   assert.equal(new Set(inscriptions.map((s) => s.name)).size, memorials.length)
   for (const mark of memorials) assert.equal(mayWalk(mark.x, mark.z, 0), false)
-  for (const obj of [...benches, ...cypress, ...plantersByPath]) assert.ok(!mayWalk(obj.x, obj.z, 1))
+  for (const obj of [...benches, ...plantersByPath]) assert.ok(!mayWalk(obj.x, obj.z, 1))
   for (const z of [-41, fountainZ, 41])
     for (let i = 0; i < 310; i++) {
       const x = 13 + i * 0.1

@@ -14,6 +14,14 @@
 
 沿用[第三人称控制器](../../src/scene/thirdPerson.ts)和登艇白模。V 只切换远近过肩。室外缩短仰角下的相机臂，避免穿地。入口的 [45 秒运镜](../../src/rama/reveal.ts)只取得相机和按键控制权，人物留在原地。退出时交回原始姿态、视场角与近裁面，清空按键。漫游可独立观察停泵后的回水声，不写入正篇存档。碑上姓名与留言是可替换的[场景样稿](../../src/rama/inscriptions.ts)。
 
+## 林冠、地被与行走
+
+[种植图](../../src/rama/grove.ts)统一决定树干位置、树高与冠幅，供碰撞、接触阴影和光照烘焙共用。议政厅窗口、喷泉与白色别墅之间保持视线开阔。地被种在土层上，绕开横向步道、池沿和环岛步道。
+
+运行时直接载入已提交的 `public/rama/park/grove.glb`。需要重制时，从[素材表](../../public/rama/CREDITS.md)取得六份 Poly Haven 植被 glTF，保留原始网格，把每对描述和缓冲文件按资源 ID 命名为 `<id>.gltf`、`<id>.bin`，在仓库根目录运行 `node --experimental-strip-types scripts/prepare-grove.mjs <目录>`。贴图分开编码为 WebP。原始大文件不进入运行包。
+
+[林冠](../../src/rama/canopy.ts)按屏幕投影高度分配叶簇。远近共用一组从疏到密排列的叶簇位置，缩放时保留枝条间隙。乔木枝干有三档，蕨类、草和灌木有两档。花、草和树木按世界坐标采样同一阵风，模拟时间随聚焦减速。高画质及以上在近处定期更新树影，中低画质只在切换阴影区域时更新。
+
 ## 静态光、手电与水面
 
 参考 [Afterlight 的公开技术说明](https://developers.openai.com/blog/building-afterlight-with-astra)，在本项目内实现以下做法。

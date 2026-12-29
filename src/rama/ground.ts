@@ -1,4 +1,5 @@
 import { understory } from './understory'
+import { windGLSL } from './wind'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { asset } from '../scene/paths'
@@ -28,7 +29,7 @@ function loadMaps() {
   const requests: Promise<void>[] = []
   function read(file: string, swatch: string, srgb = false) {
     // A neutral 1px fallback keeps a delayed texture from becoming a black
-    // surface. Meshes share the same six textures including their mip chains.
+    // surface. All meshes share each texture including its mip chain.
     const tmp = document.createElement('canvas')
     tmp.width = tmp.height = 1
     const c = tmp.getContext('2d')!
@@ -67,6 +68,32 @@ function loadMaps() {
   const barkN = read('park/japanese_zelkova_bark-nor_gl', '#8080ff')
   const foliage = read('park/jacaranda', '#7f8453', true)
   const coverage = read('park/jacaranda-alpha', '#ffffff')
+  const leafPair = (diff: string, mask: string) => ({
+    map: read('park/' + diff, '#72914b', true),
+    alphaMap: read('park/' + mask, '#ffffff'),
+  })
+  const broad = leafPair('tree_small_02-leaves_diff', 'tree_small_02-leaves_alpha')
+  const leaf = leafPair('island_tree_02-leaves_diff', 'island_tree_02-leaves_alpha')
+  const fern = leafPair('fern_02-Diffuse', 'fern_02-Alpha')
+  const tuft = leafPair('grass_medium_02-Diffuse', 'grass_medium_02-Alpha')
+  const shrub = leafPair('shrub_03-Diffuse', 'shrub_03-Alpha')
+  const jacaranda = { map: foliage, alphaMap: coverage }
+  const ashBark = read('park/trunk_diff', '#725441', true),
+    ashNormal = read('park/trunk_nor_gl', '#8080ff')
+  const plants: Record<string, T.BufferGeometry> = {}
+  requests.push(
+    Promise.all([
+      import('three/addons/loaders/GLTFLoader.js'),
+      import('three/addons/libs/meshopt_decoder.module.js'),
+    ]).then(async ([{ GLTFLoader }, { MeshoptDecoder }]) => {
+      const gltf = await new GLTFLoader()
+        .setMeshoptDecoder(MeshoptDecoder)
+        .loadAsync(asset('/rama/park/grove.glb'))
+      gltf.scene.traverse((o) => {
+        if (o instanceof T.Mesh || o instanceof T.Points) plants[o.name] = o.geometry
+      })
+    }),
+  )
   let light: Bake | undefined
   requests.push(
     loadBake(parkPlan(), '/rama/park.rgi').then((bake) => {
@@ -87,8 +114,15 @@ function loadMaps() {
     mossN,
     bark,
     barkN,
-    foliage,
-    coverage,
+    broad,
+    leaf,
+    fern,
+    tuft,
+    shrub,
+    jacaranda,
+    plants,
+    ashBark,
+    ashNormal,
     ready: Promise.all(requests),
     get light() {
       return light
@@ -609,16 +643,17 @@ export function meadow(root: T.Group, quality: Quality) {
       '#include <normal_fragment_begin>',
       '#include <normal_fragment_begin>\nnormal*=faceDirection;',
     )
-    s.uniforms.sway = sway
+    s.uniforms.weather = sway
     s.vertexShader =
-      'uniform float sway;\n' +
+      windGLSL +
       s.vertexShader.replace(
         '#include <project_vertex>',
         `
      #include <project_vertex>
      float stem=clamp(position.y*11.,0.,1.);
-     float ripple=sin(sway*1.4+instanceMatrix[3].x*.72+instanceMatrix[3].z*1.7);
-     vec3 displacement=vec3(.008*ripple,.0,.004*cos(ripple*3.14+sway))*stem*stem;
+     float wind=gustAt(instanceMatrix[3].xyz);
+     float ripple=sin(weather*1.4+instanceMatrix[3].x*.72+instanceMatrix[3].z*1.7);
+     vec3 displacement=vec3(.014*wind+.005*ripple,.0,.008*wind+.003*cos(ripple*3.14+weather))*stem*stem;
      mvPosition+=viewMatrix*vec4(displacement,0.);
      gl_Position=projectionMatrix*mvPosition;
    `,
