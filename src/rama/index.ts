@@ -68,7 +68,7 @@ export async function startRama() {
           .join('')}
       </div>
       <a href="${linkTo('/preview/station')}" id="workshop">← 模型工坊</a>
-      <div id="instructions">拖动观察　滚轮变焦　H 隐藏</div>
+      <div id="instructions">拖动观察　滚轮变焦<br>H 隐藏界面</div>
       <output id="meter" hidden></output>
     </div>
   </main>`,
