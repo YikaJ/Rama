@@ -42,7 +42,10 @@ export async function enterLandscape() {
 }
 
 export function waitForLandscape() {
-  const forced = pageURL().searchParams.get('touch')
+  // Shared links keep device simulation outside the hash while navigating.
+  const forced =
+    pageURL().searchParams.get('touch') ??
+    new URLSearchParams(location.search).get('touch')
   phone =
     forced === '1' ||
     handheld(

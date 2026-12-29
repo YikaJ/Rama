@@ -36,10 +36,11 @@ test('portrait blocks boot and suspends movement, landscape keeps two independen
       before ? Object.defineProperty(globalThis, k, before) : delete globalThis[k],
     )
   }
-  install('location', { href: 'https://example.invalid/rama?view=walk' })
+  // The hosted game's route changes after #. The outer query stays put.
+  install('location', new URL('https://example.invalid/?touch=1#/rama?view=walk'))
   install('innerWidth', 390)
   install('innerHeight', 844)
-  install('matchMedia', () => ({ matches: true }))
+  install('matchMedia', () => ({ matches: false }))
   const tags = new Map()
   function node(key) {
     if (tags.has(key)) return tags.get(key)
@@ -73,6 +74,7 @@ test('portrait blocks boot and suspends movement, landscape keeps two independen
     getElementById: node,
     createElement: node,
   })
+  doc.documentElement.dataset = { cradle: 'site' }
   install('document', doc)
   const phone = await vite.ssrLoadModule('/src/scene/phone.ts')
   const { thirdPerson } = await vite.ssrLoadModule('/src/scene/thirdPerson.ts')

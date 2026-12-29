@@ -403,7 +403,6 @@ html.handheld {
 .handheld .cinema .offlineLinks {
   margin-top: 1.3vh;
   font-size: 12px;
-  display: flex;
   align-items: center;
   min-height: 34px;
 }
@@ -420,6 +419,19 @@ html.handheld {
 }
 .handheld .cinema .cue {
   --unit: 42px;
+}
+.handheld .cinema .cue .command::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+}
+.handheld .cinema .cue .command kbd {
+  font-size: 13px;
+}
+.handheld .cinema .cue[aria-label^='↑'] kbd,
+.handheld .cinema .cue.adjust kbd {
+  font-size: 20px;
 }
 .handheld .cinema .balancePad {
   position: absolute;

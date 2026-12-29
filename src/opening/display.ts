@@ -160,8 +160,9 @@ export function screen() {
                         : ''
       key.textContent = beat.kind === 'focus' ? 'Q' : beat.kind === 'climb' ? 'W' : need ? 'A D' : 'E'
       if (touchGame()) {
-        key.textContent = beat.kind === 'climb' ? '↑' : need ? '↔' : '触'
-        if (!need && !verb.textContent) verb.textContent = '换手'
+        key.textContent = beat.kind === 'climb' ? '↑' : need ? '↔' : '点按'
+        if (beat.kind === 'climb') verb.textContent = '按住上爬'
+        else if (!need && !verb.textContent) verb.textContent = '换手'
       }
       cue.setAttribute('aria-label', key.textContent + ' ' + (verb.textContent || '换手'))
       cue.classList.toggle('adjust', need)
