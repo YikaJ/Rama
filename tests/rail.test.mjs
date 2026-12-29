@@ -223,20 +223,28 @@ test('both station decks have a single walking surface above the lift shafts, ri
   const { materials } = await vite.ssrLoadModule('/src/rama/rail/palette.ts')
   const tile = { floor: new MeshBasicMaterial(), fern: new MeshBasicMaterial() }
   const plants = { fern0: new BoxGeometry(), fern2: new BoxGeometry() }
-  for (const h of [ringHeight, axialHeight]) {
-    const { root } = terminal(new Group(), materials(), tile, plants, h)
+  for (const [h, through] of [
+    [ringHeight, false],
+    [axialHeight, false],
+    [ringHeight, true],
+  ]) {
+    const { root } = terminal(new Group(), materials(), tile, plants, h, through)
     root.updateMatrixWorld(true)
     const matrix = new Matrix4(),
       box = new Box3(),
       sides = [0, 0],
-      conflicts = []
+      conflicts = [],
+      obstacles = []
+    const passage = new Box3(new Vector3(-1.54, 0.035, 7.82), new Vector3(1.54, 2.68, 10.73))
     root.traverse((o) => {
-      if (!o.isInstancedMesh) return
+      if (!o.isMesh) return
       o.geometry.computeBoundingBox()
-      for (let i = 0; i < o.count; i++) {
-        o.getMatrixAt(i, matrix)
+      for (let i = 0; i < (o.isInstancedMesh ? o.count : 1); i++) {
+        if (o.isInstancedMesh) o.getMatrixAt(i, matrix)
+        else matrix.identity()
         matrix.premultiply(o.matrixWorld)
         box.copy(o.geometry.boundingBox).applyMatrix4(matrix)
+        if (through && box.intersectsBox(passage)) obstacles.push(box.min.toArray())
         // Find all structural faces that could compete with a y=0 floor.
         if (box.min.y < -0.08 && Math.abs(box.max.y) < 0.002) conflicts.push(box.min.toArray())
         if (box.min.y > -h + 0.02 || box.max.y < -1.8 || Math.abs(box.min.x) > 4) continue
@@ -245,6 +253,7 @@ test('both station decks have a single walking surface above the lift shafts, ri
       }
     })
     assert.equal(conflicts.length, 0, 'solid caps at floor level on ' + h + 'm platforms')
-    assert.deepEqual(sides, [9, 9])
+    assert.deepEqual(sides, [9, through ? 0 : 9])
+    assert.deepEqual(obstacles, [], 'the full A exit must be clear of rails and glass')
   }
 })

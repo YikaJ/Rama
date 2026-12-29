@@ -21,7 +21,7 @@ import {
   charcoal,
   black,
 } from './palette'
-import { columns, edge, otherTrack, portals } from './service'
+import { columns, deckHalf, edge, otherTrack, portals } from './service'
 import { digits, interchange, directionOf, route, type Leg } from './network'
 
 export async function floorTile() {
@@ -273,8 +273,16 @@ export function terminal(
     // Linear baffles keep the roof away from a single flat white ceiling.
     for (let j = 0; j < 19; j++) metal.add(0, 5.097, side(5.4 + j * 0.099), 92.33, 0.124, 0.049, 0x988769)
     for (let k = 0; k < 8; k++) metal.add(0, 5.108, side(1.44 + k * 0.122), 92, 0.093, 0.036, 0xa1a9a7)
-    for (const y of [0.057, 0.203, 1.213])
-      metal.add(0, y, side(10.37), 92, 0.062, 0.102, y > 1 ? gold : steel)
+    // Stop all three rails at the stone returns on the through platform.
+    // The opposite platform still needs continuous guarding.
+    const reveal = 2.02
+    for (const y of [0.057, 0.203, 1.213]) {
+      const color = y > 1 ? gold : steel
+      if (!gate) metal.add(0, y, side(10.37), 2 * deckHalf, 0.062, 0.102, color)
+      else
+        for (const s of both)
+          metal.add((s * (deckHalf + reveal)) / 2, y, side(10.37), deckHalf - reveal, 0.062, 0.102, color)
+    }
     for (const d of both) {
       metal.add(d * 45.92, 0.612, side(6.17), 0.083, 1.24, 8.45, steel)
       for (const y of [0.16, 1.173]) metal.add(d * 45.89, y, side(6.17), 0.09, 0.041, 8.48, amber)
