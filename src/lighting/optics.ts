@@ -32,7 +32,7 @@ void main(){
  for(int j=0;j<6;j++)for(int i=0;i<10;i++){
    vec2 q=(vec2(float(i),float(j))+.5)/vec2(10.,6.);
    float k=1.16-.96*dot(q-.5,q-.5);
-   float l=luminance(textureLod(src,q,5.).rgb);
+   float l=textureLod(light,q,3.).a;
    sum+=k*log2(clamp(l,.004,2.2));
    weights+=k;
  }
@@ -117,7 +117,6 @@ vec3 windowExposure(vec2 uv,vec3 base,float dist){
   if(width<.85)return base;
   vec3 sum=base;
   float count=1.;
-  float mip=clamp(log2(width/14.),0.,1.6);
   for (int j=1;j<=16;j++){
     float x=(float(j)-8.6)/16.;
     vec2 q=uv+delta*x;
@@ -125,7 +124,7 @@ vec3 windowExposure(vec2 uv,vec3 base,float dist){
     float zHit=texture2D(z,q).r;
     if(!outsideCar(unproject(q,zHit))) continue;
     float weight=1.-x*x*1.98;
-    sum+=textureLod(src,q,mip).rgb*weight;
+    sum+=texture2D(src,q).rgb*weight;
     count+=weight;
   }
   return mix(base,sum/count,smoothstep(.85,6.,width));
@@ -167,7 +166,7 @@ void main(){
     vec3 motion=col*.4+texture2D(src,uv+drift*.29).rgb*.26+texture2D(src,uv+drift*.66).rgb*.2+texture2D(src,uv+drift).rgb*.14;
     col=mix(col,motion,.43*smoothstep(.82,2.15,speed));
  }
- float dist=range(uv);
+ float dist=planes.x*planes.y/mix(planes.y,planes.x,z0);
  if(cabin.w!=0. && outsideCar(pos)) col=windowExposure(uv,col,dist);
  if(dist<46.){
     float span=clamp(dist*.045,.042,1.06);
@@ -177,10 +176,12 @@ void main(){
       contact(uv,w*vec2(.096,.131),dist,span*.42)+contact(uv,w*vec2(.131,-.096),dist,span*.42);
     col*=max(.31,1.-ao*.135);
  }
+ if(roomGain>0.){
  vec4 haze=texture2D(air,uv)*.38+
     .155*(texture2D(air,uv+texel*vec2(2.,1.))+texture2D(air,uv-texel*vec2(2.,1.))+
           texture2D(air,uv+texel*vec2(1.,-2.))+texture2D(air,uv-texel*vec2(1.,-2.)));
- if(roomGain>0.)col=col*exp(-haze.a*.85)+haze.rgb+haze.a*vec3(.058,.087,.117);
+ col=col*exp(-haze.a*.85)+haze.rgb+haze.a*vec3(.058,.087,.117);
+ }
  vec3 bloom=textureLod(light,uv,.25).rgb*.024+textureLod(light,uv,2.1).rgb*.035+
    textureLod(light,uv,4.).rgb*.037+textureLod(light,uv,5.76).rgb*.019;
  float day=1.-roomGain;
@@ -310,12 +311,12 @@ export function recorderOptics(
     a = b
     b = old
     u.reading.value = a.texture
-    air.setSize(Math.ceil(width / 3), Math.ceil(height / 3))
-    renderer.setRenderTarget(air)
     if (u.roomGain.value > 0) {
+      air.setSize(Math.ceil(width / 3), Math.ceil(height / 3))
+      renderer.setRenderTarget(air)
       quad.material = rays
       quad.render(renderer)
-    } else renderer.clear()
+    }
     renderer.setRenderTarget(null)
     quad.material = sensor
     // In HDR the last pass lives in WebGPU. Render only the top-left

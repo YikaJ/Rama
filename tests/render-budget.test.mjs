@@ -138,3 +138,24 @@ test('a burst that ended early on a 120 Hz display cannot trigger a late cut, pe
   for (let i = 0; i < 155; i++) b.add(i % 7 === 0 ? 20 : 12.5, 15.2, true)
   assert.ok(b.scale < 1)
 })
+
+test('balanced 60 Hz jitter with real GPU samples keeps coverage, repeated misses still release it', () => {
+  const b = new RenderBudget()
+  b.reset(true)
+  // The same paired delays as the high-DPI park sweep. Each late
+  // callback is followed by a shorter one, without a missed refresh.
+  for (let i = 0; i < 720; i++) {
+    const jitter = [1.97, -1.97, 0.12, -0.12, 0.4, -0.4][i % 6]
+    b.add(1000 / 60 + jitter, i % 6 === 0 ? 13.4 : undefined, true)
+  }
+  assert.equal(b.changes, 0)
+  assert.equal(b.coverage, true)
+  for (let i = 0; i < 72; i++) b.add(i % 7 === 0 ? 33.33 : 16.67, 15.8, true)
+  assert.equal(b.scale, 1)
+  assert.equal(b.coverage, false)
+  for (let i = 0; i < 180; i++) b.add(18.2, 17.3, true)
+  assert.ok(b.scale < 1)
+  // Recovery is deliberately gradual, one step per stable interval.
+  for (let i = 0; i < 30 * 60; i++) b.add(1000 / 60 + (i % 2 ? 1.98 : -1.98), 8.1, true)
+  assert.equal(b.coverage, true)
+})

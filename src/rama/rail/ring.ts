@@ -23,29 +23,34 @@ const profile = [
   [5.25, 2.11, 0x354350],
 ] as const
 export const sectionSize = profile.length
-export function ringGeometry() {
+export function ringGeometry(distant = false) {
+  // At kilometre scale group three bays into one and retain the edges,
+  // underside and divider. The authored mesh still drives the inspector.
+  const shape = distant ? [0, 1, 5, 7, 9, 13, 14].map((i) => profile[i]) : profile
+  const spans = distant ? Math.round(bayCount / 3) : bayCount
+  const row = shape.length
   const g = new T.BufferGeometry()
-  const positions = new Float32Array(3 * bayCount * sectionSize)
+  const positions = new Float32Array(3 * spans * row)
   const colors = new Float32Array(positions.length)
-  const indices = new Uint16Array(6 * bayCount * sectionSize)
-  const tints = profile.map(([, , c]) => new T.Color(c))
-  for (let i = 0; i < bayCount; i++) {
-    const a = (tau * i) / bayCount,
+  const indices = new Uint16Array(6 * spans * row)
+  const tints = shape.map(([, , c]) => new T.Color(c))
+  for (let i = 0; i < spans; i++) {
+    const a = (tau * i) / spans,
       sin = Math.sin(a),
       cos = Math.cos(a)
-    const next = (i + 1) % bayCount
-    for (let j = 0; j < sectionSize; j++) {
-      const k = (j + 1) % sectionSize
-      const [z, below] = profile[j]
-      const v = i * sectionSize + j,
-        right = i * sectionSize + k,
-        opposite = next * sectionSize + j
+    const next = (i + 1) % spans
+    for (let j = 0; j < row; j++) {
+      const k = (j + 1) % row
+      const [z, below] = shape[j]
+      const v = i * row + j,
+        right = i * row + k,
+        opposite = next * row + j
       const radial = railRadius + below
       positions[3 * v] = radial * sin
       positions[3 * v + 1] = radius - radial * cos
       positions[3 * v + 2] = z
       tints[j].toArray(colors, v * 3)
-      indices.set([v, opposite, right, right, opposite, next * sectionSize + k], v * 6)
+      indices.set([v, opposite, right, right, opposite, next * row + k], v * 6)
     }
   }
   g.setAttribute('position', new T.BufferAttribute(positions, 3))
@@ -54,9 +59,9 @@ export function ringGeometry() {
   return g
 }
 
-export function orbitalTracks(parent: T.Group) {
+export function orbitalTracks(parent: T.Group, distant = false) {
   const track = new T.InstancedMesh(
-    ringGeometry(),
+    ringGeometry(distant),
     new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }),
     rings.length,
   )

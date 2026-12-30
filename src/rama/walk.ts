@@ -100,6 +100,7 @@ export function parkSpace(open: () => number): CameraSpace {
   return {
     floorAt,
     minimumOrbit: 1.32,
+    lensClearance: 0.79,
     openSky: (x, z) => x < 159 || x > 203 || Math.abs(z - hallZ) > 17,
     clearAt: (x, z, r, _gates, eye) => mayWalk(x, z, open(), r, eye),
   }

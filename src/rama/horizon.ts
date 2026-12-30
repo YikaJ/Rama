@@ -90,7 +90,7 @@ export function horizon(
       !direct ||
       far.aspect !== camera.aspect ||
       Math.abs(far.fov - camera.fov) > 1.25 ||
-      lastEye.distanceToSquared(camera.position) > 0.19
+      lastEye.distanceToSquared(camera.position) > 0.81
     )
       return false
     corners.multiplyMatrices(clip, camera.matrixWorld).multiply(camera.projectionMatrixInverse)
@@ -101,6 +101,8 @@ export function horizon(
       }
     return true
   }
+  const previousRay = new T.Vector3(),
+    pan = new T.Vector3()
   const lastFrame = new T.Matrix4(),
     lastEye = new T.Vector3()
   const districts: T.Object3D[] = []
@@ -125,6 +127,8 @@ export function horizon(
     material.uniforms.elevated.value = elevated
     shell.position.copy(camera.position)
     camera.updateMatrixWorld()
+    pan.copy(previousRay).transformDirection(camera.matrixWorldInverse)
+    camera.getWorldDirection(previousRay)
     const aspect = camera.aspect
     // Bound the padded city projection by its share of the scene budget.
     const w = Math.max(
@@ -147,7 +151,7 @@ export function horizon(
       covered(camera)
     ) {
       direct = camera
-      return
+      return false
     }
     previous = light
     city.irradiate(light)
@@ -166,8 +170,17 @@ export function horizon(
     city.transit(time, far.position)
     far.fov = camera.fov
     far.aspect = aspect
-    far.zoom = camera.zoom * 0.88
+    far.zoom = camera.zoom * 0.86
     far.updateProjectionMatrix()
+    if (!elevated && pan.z < -0.9) {
+      // Bias the guard band in the direction of the last turn. The
+      // unpadded camera still fits, even on a sudden reversal. The
+      // corner test above is authoritative for reuse, not a frame timer.
+      const p = far.projectionMatrix.elements
+      p[8] = T.MathUtils.clamp(-pan.x * p[0] * 3.5, -0.104, 0.104)
+      p[9] = T.MathUtils.clamp(-pan.y * p[5] * 3.5, -0.104, 0.104)
+      far.projectionMatrixInverse.copy(far.projectionMatrix).invert()
+    }
     far.updateMatrixWorld()
     clip.multiplyMatrices(far.projectionMatrix, far.matrixWorldInverse)
     clip.multiply(frame)
@@ -181,5 +194,6 @@ export function horizon(
       renderer.setRenderTarget(current)
       renderer.shadowMap.needsUpdate = redrawShadow
     }
+    return true
   }
 }

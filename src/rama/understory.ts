@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { random, tau } from './plan'
 import { grassRoot } from './lawn'
-import { windGLSL } from './wind'
+import { windGLSL, plantShadowGLSL } from './wind'
+import { visibleInstances } from './kit'
 import type { Quality } from '../quality'
 import type { Daylight } from './daylight'
 
@@ -178,6 +179,7 @@ function grassMaterial(limit: number) {
         for(int i=0;i<6;i++){
           vec4 boot=prints[i];
           vec2 delta=p-boot.xy;
+          if(boot.w<.001 || dot(delta,delta)>.061)continue;
           vec2 forward=vec2(sin(boot.z),cos(boot.z));
           vec2 off=delta-forward*clamp(dot(delta,forward),-.086,.106);
           float pressure=boot.w*(1.-smoothstep(.038,.156,length(off)));
@@ -200,6 +202,7 @@ function grassMaterial(limit: number) {
     shader.fragmentShader =
       'varying float tip; uniform vec3 leafLight;\n' +
       shader.fragmentShader
+        .replace('#include <shadowmap_pars_fragment>', plantShadowGLSL)
         .replace(
           '#include <normal_fragment_begin>',
           '#include <normal_fragment_begin>\n normal*=faceDirection;',
@@ -229,21 +232,21 @@ export function understory(root: T.Group, quality: Quality) {
     const count = Math.ceil(perMetre * density * side ** 2)
     const { material, uniforms } = grassMaterial(radius)
     const shape = grassShape(kind)
-    const pool = Array.from({ length: span ** 2 }, () => {
-      const mesh = new T.InstancedMesh(shape, material, count)
-      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-      mesh.setColorAt(0, new T.Color())
-      mesh.instanceColor!.setUsage(T.DynamicDrawUsage)
-      mesh.name = 'Grass ' + kind
-      mesh.receiveShadow = true
-      mesh.visible = false
-      mesh.boundingSphere = new T.Sphere()
-      root.add(mesh)
-      return { mesh, cellX: Infinity, cellZ: Infinity }
-    })
+    const stream = visibleInstances(root, shape, material, span * span * count)
+    stream.mesh.name = 'Grass ' + kind
+    // 16 matrix entries, three linear colour channels and squared fade radius.
+    const pool = Array.from({ length: span ** 2 }, () => ({
+      cellX: Infinity,
+      cellZ: Infinity,
+      count: 0,
+      data: new Float32Array(20 * count),
+      bounds: new T.Box3(),
+    }))
+    const sphere = new T.Sphere(new T.Vector3(), kind === 'clover' ? 0.39 : 0.47)
     const m = new T.Matrix4(),
       rgb = new T.Color()
-    function plant(mesh: T.InstancedMesh, i: number, j: number) {
+    function plant(cell: (typeof pool)[number], i: number, j: number) {
+      const { data } = cell
       const r = random(Math.imul(i, 0x29a2c7d3) ^ Math.imul(j, 0x16a1813d) ^ seed)
       let n = 0,
         min = Infinity,
@@ -271,27 +274,35 @@ export function understory(root: T.Group, quality: Quality) {
             0.22 + 0.035 * dry + 0.067 * damp,
             0.034 + 0.042 * dry + 0.013 * damp,
           )
-        mesh.setColorAt(n, rgb.multiplyScalar(shade))
-        mesh.setMatrixAt(n++, m)
+        const index = 20 * n++
+        m.toArray(data, index)
+        rgb.multiplyScalar(shade).toArray(data, index + 16)
+        // Match the shader's final zero-growth distance. Leave a small
+        // tolerance for the driver's single-precision trigonometry.
+        const phase = data[index + 12] * 237.83 + data[index + 14] * 103.7
+        data[index + 19] = (radius * (0.84 + 0.16 * Math.sin(phase)) + 0.054) ** 2
         min = Math.min(min, y)
         max = Math.max(max, y)
       }
-      mesh.count = n
-      if (!n) return
-      mesh.instanceMatrix.needsUpdate = true
-      mesh.instanceColor!.needsUpdate = true
-      const b = mesh.boundingSphere!
-      b.center.set((i + 0.5) * side, (min + max) * 0.5 + 0.12, (j + 0.5) * side)
-      b.radius = Math.hypot(side * 0.7072 + 0.36, (max - min) * 0.5 + 0.29)
+      cell.count = n
+      cell.bounds.min.set(i * side - 0.49, min - 0.12, j * side - 0.49)
+      cell.bounds.max.set((i + 1) * side + 0.49, max + 0.61, (j + 1) * side + 0.49)
     }
-    return (t: number, eye: T.Vector3, day: Daylight, prints?: T.Vector4[]) => {
+    return (
+      t: number,
+      eye: T.Vector3,
+      day: Daylight,
+      prints?: T.Vector4[],
+      view?: T.Frustum,
+      changed = true,
+    ) => {
       uniforms.weather.value = t
       if (prints) uniforms.prints.value = prints
       uniforms.leafLight.value
         .copy(day.sky)
         .lerp(day.direct, 0.38)
         .multiplyScalar(0.27 + 0.63 * day.fill)
-      for (const slot of pool) slot.mesh.visible = false
+      if (!changed) return
       if (
         eye.y > radius * 1.33 + 3 ||
         eye.x > 248 ||
@@ -299,7 +310,7 @@ export function understory(root: T.Group, quality: Quality) {
         eye.z < -104 - radius ||
         eye.z > 79 + radius
       )
-        return
+        return stream.commit()
       const left = Math.floor((eye.x - radius) / side),
         right = Math.floor((eye.x + radius) / side)
       const back = Math.floor((eye.z - radius) / side),
@@ -314,19 +325,37 @@ export function understory(root: T.Group, quality: Quality) {
           if (slot.cellX !== i || slot.cellZ !== j) {
             slot.cellX = i
             slot.cellZ = j
-            plant(slot.mesh, i, j)
+            plant(slot, i, j)
           }
-          slot.mesh.visible = slot.mesh.count > 0
+          if (!slot.count || (view && !view.intersectsBox(slot.bounds))) continue
+          const data = slot.data
+          for (let offset = 0; offset < slot.count * 20; offset += 20) {
+            const x = data[offset + 12],
+              y = data[offset + 13],
+              z = data[offset + 14]
+            const d = (eye.x - x) ** 2 + ((eye.y - y) * 0.76) ** 2 + (eye.z - z) ** 2
+            if (d > data[offset + 19]) continue
+            sphere.center.set(x, y + 0.125, z)
+            if (!view || view.intersectsSphere(sphere)) stream.append(data, offset)
+          }
         }
       }
+      stream.commit()
     }
   }
   const near = layer('blade', 129, 8.15, 82173)
   const accents = layer('clover', 17, 8.4, 178)
   const far = layer('tuft', 37, 18.8, 86102)
-  return (t: number, eye: T.Vector3, day: Daylight, prints?: T.Vector4[]) => {
-    near(t, eye, day, prints)
-    accents(t, eye, day, prints)
-    far(t, eye, day, prints)
+  return (
+    t: number,
+    eye: T.Vector3,
+    day: Daylight,
+    prints?: T.Vector4[],
+    view?: T.Frustum,
+    changed = true,
+  ) => {
+    near(t, eye, day, prints, view, changed)
+    accents(t, eye, day, prints, view, changed)
+    far(t, eye, day, prints, view, changed)
   }
 }

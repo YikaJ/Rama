@@ -49,7 +49,7 @@ function percentile(sorted: Float64Array, fraction: number) {
   return sorted[Math.ceil(sorted.length * fraction) - 1] ?? 0
 }
 
-class Bucket {
+export class FrameStats {
   intervals = new Samples()
   submit = new Samples()
   gpu = new Samples()
@@ -114,9 +114,9 @@ class Bucket {
 
 /** One instance per measured quality run. Reset before changing tiers or clocks. */
 export class FerryStats {
-  private overall = new Bucket()
-  private actions = new Map<string, Bucket>()
-  private previous?: Bucket
+  private overall = new FrameStats()
+  private actions = new Map<string, FrameStats>()
+  private previous?: FrameStats
   private previousStart = 0
   private previousName = ''
   private previousCpu = 0
@@ -137,7 +137,7 @@ export class FerryStats {
   }
 
   reset(): void {
-    this.overall = new Bucket()
+    this.overall = new FrameStats()
     this.actions.clear()
     this.previous = undefined
     this.previousStart = 0
@@ -180,7 +180,7 @@ export class FerryStats {
     if (this.actions.size >= 64 && !this.actions.has(action)) action = 'other'
     let current = this.actions.get(action)
     if (!current) {
-      current = new Bucket()
+      current = new FrameStats()
       this.actions.set(action, current)
     }
     const cpu = endMs - startMs

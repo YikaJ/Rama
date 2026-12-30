@@ -1,8 +1,9 @@
 import * as T from 'three'
+import type { ParkView } from './kit'
 import { parkMaps } from './ground'
 import { grove } from './grove'
 import { random, tau } from './plan'
-import { windGLSL } from './wind'
+import { windGLSL, plantShadowGLSL } from './wind'
 import type { Quality } from '../quality'
 
 // A gust travels across the entire planting in world metres. The trunk is
@@ -23,11 +24,20 @@ vec3 bendTree(vec3 p){
 // N points cover the entire silhouette, including holes between branches.
 // As more sites resolve, each spray narrows. A tier changes draw count only.
 const tiers = [180, 624, 2240, 6400, 18432]
-export function leafBudget(height: number, distance: number, focal: number, quality: Quality) {
+const density = { low: 0.027, medium: 0.041, high: 0.072, veryHigh: 0.072, ultra: 0.083 }
+export function leafBudget(
+  height: number,
+  distance: number,
+  focal: number,
+  quality: Quality,
+  out = { tier: 0, count: 0 },
+) {
   const coverage = (height * focal) / Math.max(distance, height * 0.36)
-  const density = { low: 0.027, medium: 0.041, high: 0.072, veryHigh: 0.072, ultra: 0.083 }[quality]
-  const count = T.MathUtils.clamp(coverage * coverage * density, 135, tiers.at(-1)!)
-  return { tier: tiers.findIndex((v) => count <= v), count }
+  out.count = T.MathUtils.clamp(coverage * coverage * density[quality], 135, tiers[tiers.length - 1])
+  let i = 0
+  while (tiers[i] < out.count) i++
+  out.tier = i
+  return out
 }
 
 export function leavesAt(points: T.BufferGeometry, species: number) {
@@ -108,9 +118,12 @@ export function leavesAt(points: T.BufferGeometry, species: number) {
   return geo
 }
 
+// A 62 m ground shadow spans far fewer texels per crown than a close-up.
+// The depth pass still expands each leaf cluster to preserve its coverage.
+const shadowDensity = 0.32
 function canopyMaterial(species: number, time: { value: number }) {
   const detail = { value: 1 }
-  const lightDirection={value:new T.Vector3()}
+  const lightDirection = { value: new T.Vector3() }
   const { jacaranda, broad } = parkMaps()
   const pair = species === 1 ? broad : jacaranda
   const mat = new T.MeshLambertMaterial({ ...pair, side: T.DoubleSide, alphaTest: 0.205 })
@@ -146,18 +159,28 @@ function canopyMaterial(species: number, time: { value: number }) {
   mat.onBeforeCompile = (s) => {
     s.uniforms.weather = time
     s.uniforms.treeDetail = detail
-    s.uniforms.canopySun=lightDirection
+    s.uniforms.canopySun = lightDirection
     s.vertexShader =
       animation +
       s.vertexShader.replace('#include <begin_vertex>', displacement + '\n treeVariation=instanceColor;')
     s.fragmentShader =
       'varying vec3 treeVariation;varying vec2 lightSeed;uniform vec3 canopySun;\n' +
       s.fragmentShader
+        .replace('#include <shadowmap_pars_fragment>', plantShadowGLSL)
+        .replace(
+          '#include <map_fragment>',
+          `
+     float ratio=texture2D(alphaMap,vAlphaMapUv).g;
+     if (ratio<alphaTest) discard;
+     #include <map_fragment>
+     `,
+        )
+        .replace('#include <alphamap_fragment>', '')
+        .replace('#include <alphatest_fragment>', '')
         .replace(
           '#include <color_fragment>',
           `
      float canopyLight=pow(max(.0002,lightSeed.x),.39);
-     float ratio=texture2D(alphaMap,vAlphaMapUv).g;
      float shade=(.278+.701*canopyLight)*(.81+.291*lightSeed.y);
      vec3 leaf=diffuseColor.rgb/max(.23,ratio);
      float pollen=smoothstep(.83,.99,lightSeed.y);
@@ -182,7 +205,7 @@ function canopyMaterial(species: number, time: { value: number }) {
   }
   depth.onBeforeCompile = (s) => {
     s.uniforms.weather = time
-    s.uniforms.treeDetail = { value: 1 }
+    s.uniforms.treeDetail = { value: shadowDensity }
     s.vertexShader = animation + s.vertexShader.replace('#include <begin_vertex>', displacement)
   }
   return { mat, depth, detail, lightDirection }
@@ -219,6 +242,9 @@ function wood(species: number, limb: boolean, time: { value: number }) {
 function part(root: T.Group, g: T.BufferGeometry, m: T.Material, count: number) {
   const mesh = new T.InstancedMesh(g, m, count)
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(count * 3), 3).setUsage(
+    T.DynamicDrawUsage,
+  )
   mesh.castShadow = mesh.receiveShadow = true
   mesh.count = 0
   // CPU culling is performed per tree, not on a stale bound of the pack.
@@ -230,7 +256,8 @@ function part(root: T.Group, g: T.BufferGeometry, m: T.Material, count: number) 
 export function canopy(root: T.Group, quality: Quality) {
   const { plants } = parkMaps()
   const time = { value: 0 }
-  let primary: T.Camera, visibleHeight = 0
+  let primary: T.Camera,
+    visibleHeight = 0
   const randomPose = random(403)
   const objects = grove().trees.map((t) => {
     const tree = new T.Object3D()
@@ -238,23 +265,41 @@ export function canopy(root: T.Group, quality: Quality) {
     tree.rotation.y = t.heading
     tree.scale.set(t.f, t.h, t.f * (0.84 + 0.29 * randomPose()))
     tree.updateMatrix()
+    // A trunk beside the path can be visible while its whole crown is
+    // above the top of the screen. Bound the two independently, including
+    // branch sway. The leaf card margin also depends on projected size.
+    const box = (part: string) => {
+      const geometry = plants[part]
+      if (!geometry.boundingBox) geometry.computeBoundingBox()
+      return geometry.boundingBox!.clone().applyMatrix4(tree.matrix)
+    }
+    const scale = Math.max(tree.scale.x, tree.scale.y, tree.scale.z)
+    const woody = box('trunk' + t.species + '_0')
+      .union(box('limb' + t.species + '_0'))
+      .expandByScalar(0.065 * scale)
+    const crown = box('leaves' + t.species).expandByScalar(0.081 * scale)
     return {
       tree: t,
+      woody,
+      crown,
+      scale,
+      draw: 0,
+      leaf: { tier: 0, count: 0 },
       matrix: tree.matrix,
       center: new T.Vector3(t.x, t.bed + t.h * 0.53, t.z),
       tone: new T.Color(t.tint, t.blossom, randomPose()),
     }
   })
-  const keys: T.Vector3[]=[]
+  const keys: T.Vector3[] = []
   const groups = [0, 1, 2].map((species) => {
-    const { mat, depth, detail,lightDirection } = canopyMaterial(species, time)
+    const { mat, depth, detail, lightDirection } = canopyMaterial(species, time)
     keys.push(lightDirection.value)
     const trunk = wood(species, false, time),
       twig = wood(species, true, time)
     const geometry = leavesAt(plants['leaves' + species], species)
     const capacity = objects.filter((o) => o.tree.species === species).length
     return tiers.map((limit, i) => {
-      const id = species + '_' + (i < 2 ? 2 : i === 2 ? 1 : 0)
+      const id = species + '_' + (i < 2 ? 2 : i < 4 ? 1 : 0)
       const bark = part(root, plants['trunk' + id], trunk, capacity)
       const twigs = part(root, plants['limb' + id], twig, capacity)
       const g = new T.BufferGeometry()
@@ -267,68 +312,89 @@ export function canopy(root: T.Group, quality: Quality) {
       g.setDrawRange(0, limit * 6)
       const leaves = part(root, g, mat, capacity)
       leaves.customDepthMaterial = depth
-      const batch = { bark, twigs, leaves, requested, coverage: 0 }
+      const batch = { bark, twigs, leaves, requested, coverage: 0, visible: 0, crowns: 0, total: 0 }
+      // Directly visible instances are packed first. The suffix contributes
+      // to the sun and water only and must not shade the main framebuffer.
+      for (const piece of [bark, twigs]) {
+        piece.onBeforeRender = (_renderer, _scene, eye) => {
+          piece.count = eye === primary ? batch.visible : batch.total
+        }
+        piece.onAfterRender = () => {
+          piece.count = batch.total
+        }
+      }
+      leaves.onBeforeShadow = () => {
+        g.setDrawRange(0, Math.max(135, Math.ceil(batch.coverage * shadowDensity)) * 6)
+      }
+      leaves.onAfterShadow = () => {
+        g.setDrawRange(0, Math.ceil(batch.coverage) * 6)
+      }
       // A secondary view (e.g. the lake reflection) covers fewer pixels.
       // Draw a prefix of the same sites, widening sprays by the same ratio.
       leaves.onBeforeRender = (renderer, _scene, camera) => {
+        leaves.count = camera === primary ? batch.crowns : batch.total
         const h = renderer.getRenderTarget()?.height ?? visibleHeight
         detail.value = camera === primary ? 1 : Math.min(1, h / Math.max(1, visibleHeight)) ** 2
         const sites = Math.max(135, Math.ceil(batch.coverage * detail.value))
         g.setDrawRange(0, sites * 6)
       }
       leaves.onAfterRender = () => {
+        leaves.count = batch.total
         g.setDrawRange(0, Math.ceil(batch.coverage) * 6)
       }
       return batch
     })
   })
   const all = groups.flat()
-  const frustum = new T.Frustum(),
-    vp = new T.Matrix4(),
-    bounds = new T.Sphere()
+  const bounds = new T.Box3()
   const timber = new T.Color()
-  const previous = new T.Matrix4()
-  return (elapsed: number, camera: T.PerspectiveCamera, height: number, resetShade: boolean,direction:T.Vector3) => {
-    for(const key of keys)key.copy(direction)
+  return (elapsed: number, camera: T.PerspectiveCamera, view: ParkView, direction: T.Vector3) => {
+    for (const key of keys) key.copy(direction)
     primary = camera
     time.value = elapsed
-    vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
-    if (!resetShade && visibleHeight === height && previous.equals(vp)) return
-    previous.copy(vp)
-    visibleHeight = height
-    frustum.setFromProjectionMatrix(vp)
+    if (!view.changed) return
+    const { frustum, focal, eye } = view
+    visibleHeight = view.height
     all.forEach((o) => {
-      o.coverage = o.bark.count = o.twigs.count = o.leaves.count = 0
+      o.coverage = o.visible = o.crowns = o.total = 0
     })
-    const focal = height * camera.projectionMatrix.elements[5] * 0.5
-    for (const { tree: t, center, tone, matrix } of objects) {
-      bounds.center.copy(center)
-      bounds.radius = Math.max(t.h, t.f) * 1.05
-      const d = center.distanceTo(camera.position)
-      // Include nearby off-screen casters, as well as all silhouettes in
-      // the water. Low tiers keep the same anchor placement as the close set.
-      const direct = frustum.intersectsSphere(bounds)
-      if (!direct && d > 83 && !t.onIsland && t.x < 20) continue
-      const visible = leafBudget(t.h, d, direct ? focal : Math.min(318, focal), quality)
-      const pack = groups[t.species][visible.tier]
-      const i = pack.bark.count
-      pack.leaves.setMatrixAt(i, matrix)
-      pack.bark.setMatrixAt(i, matrix)
-      pack.twigs.setMatrixAt(i, matrix)
-      pack.leaves.setColorAt(i, tone)
-      timber.setRGB(0.731 + 0.25 * t.tint, 0.645 + 0.2 * t.tint, 0.515 + 0.29 * t.tint)
-      pack.bark.setColorAt(i, timber)
-      pack.twigs.setColorAt(i, timber)
-      pack.requested.setX(i, visible.count)
-      pack.coverage = Math.max(pack.coverage, visible.count)
-      pack.leaves.count = pack.bark.count = pack.twigs.count = i + 1
-    }
-    for (const { leaves, bark, twigs, requested, coverage } of all) {
+    // Pack first the crowns, then bare trunks, then indirect casters.
+    // All three reuse the same transformations for reflections and depth.
+    for (const draw of [2, 1, 0])
+      for (const item of objects) {
+        const { tree: t, center, tone, matrix, leaf } = item
+        if (draw === 2) {
+          const d = center.distanceTo(eye)
+          leafBudget(t.h, d, focal, quality, leaf)
+          bounds.copy(item.crown).expandByScalar((2.5 * item.scale) / Math.sqrt(leaf.count))
+          item.draw = frustum.intersectsBox(bounds) ? 2 : frustum.intersectsBox(item.woody) ? 1 : 0
+          if (!item.draw) {
+            if (d > 83 && !t.onIsland && t.x < 20) item.draw = -1
+            else leafBudget(t.h, d, Math.min(240, focal), quality, leaf)
+          }
+        }
+        if (item.draw !== draw) continue
+        const pack = groups[t.species][leaf.tier]
+        const i = pack.total++
+        if (draw) pack.visible++
+        if (draw === 2) pack.crowns++
+        pack.leaves.setMatrixAt(i, matrix)
+        pack.bark.setMatrixAt(i, matrix)
+        pack.twigs.setMatrixAt(i, matrix)
+        pack.leaves.setColorAt(i, tone)
+        timber.setRGB(0.731 + 0.25 * t.tint, 0.645 + 0.2 * t.tint, 0.515 + 0.29 * t.tint)
+        pack.bark.setColorAt(i, timber)
+        pack.twigs.setColorAt(i, timber)
+        pack.requested.setX(i, leaf.count)
+        pack.coverage = Math.max(pack.coverage, leaf.count)
+      }
+    for (const { leaves, bark, twigs, requested, coverage, total } of all) {
       // Don't ask the vertex shader to process sprays that are invisible
       // on every tree in the batch, even for the most detailed instance.
       leaves.geometry.setDrawRange(0, Math.ceil(coverage) * 6)
       requested.needsUpdate = true
       for (const mesh of [leaves, bark, twigs]) {
+        mesh.count = total
         mesh.visible = mesh.count > 0
         if (!mesh.visible) continue
         mesh.instanceMatrix.needsUpdate = true

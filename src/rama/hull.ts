@@ -506,7 +506,7 @@ export function cylinder(atlas: Atlas, activeLine?: Line) {
   const axis = spine(root, beam)
   const fog = world.fog.color
   const clouds = cloudBelts(root)
-  const rails = orbitalTracks(root)
+  const rails = orbitalTracks(root, !!activeLine)
   function irradiate(light: Daylight) {
     clouds.color.value.copy(light.haze).lerp(light.beam, 0.27).multiplyScalar(light.fill)
     clouds.key.value.copy(light.direction)
@@ -528,7 +528,7 @@ export function cylinder(atlas: Atlas, activeLine?: Line) {
     axis.copy(beam.value).multiplyScalar(3.6)
   }
   irradiate(sunlight(12))
-  const junctions = new T.Mesh(linkGeometry(), rails.material)
+  const junctions = new T.Mesh(linkGeometry(!!activeLine), rails.material)
   junctions.name = 'Rama • district approaches and crossover ramps'
   root.add(junctions)
   neighbourhood(root, atlas, activeLine)

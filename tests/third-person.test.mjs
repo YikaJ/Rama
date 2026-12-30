@@ -296,6 +296,7 @@ test('dragging the view during a held sprint keeps the run clip and ground speed
     mouse('pointerdown')
     const before = body.position.clone()
     let turn = 0
+    const facing = new T.Vector3()
     for (let j = 0; j < hz * 3; j++) {
       if (j === 0) mouse('pointermove', 331, -116)
       if (j === hz) mouse('pointermove', -245, 139)
@@ -310,6 +311,13 @@ test('dragging the view during a held sprint keeps the run clip and ground speed
         ) > 0.99998,
       )
       turn = Math.max(turn, Math.abs(driver.heading()))
+      if (j === Math.ceil(hz * 0.18) - 1) {
+        eye.getWorldDirection(facing)
+        const yaw = Math.atan2(-facing.x, -facing.z)
+        t.diagnostic(hz + ' Hz, 95 degree drag after 180 ms: ' + (-yaw * 180 / Math.PI).toFixed(1) + ' degrees')
+        assert.ok(Math.abs(yaw + 1.655) < 0.105, 'view lagged behind sprint on drag')
+        assert.ok(eye.position.distanceTo(body.position) > 2.3, 'shoulder zoomed into the runner')
+      }
       assert.ok(
         Math.abs(clip - runSpeed) < 0.001,
         'sprint at ' +

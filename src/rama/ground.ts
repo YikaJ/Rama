@@ -41,7 +41,13 @@ function loadMaps() {
     const t = new T.Texture(tmp)
     if (srgb) t.colorSpace = T.SRGBColorSpace
     t.wrapS = t.wrapT = T.RepeatWrapping
-    t.anisotropy = 8
+    // Edge-on alpha cards are a subpixel coverage mask. Reserve long
+    // anisotropic footprints for paving, lettering and lawn albedo.
+    t.anisotropy = /leaves|fern|shrub|jacaranda|grass_medium/.test(file)
+      ? 2
+      : /normal|nor_gl|lawn-ao/.test(file)
+        ? 4
+        : 8
     requests.push(
       loader
         .loadAsync(asset('/rama/' + file + '.webp'))
@@ -599,9 +605,16 @@ export function meadow(root: T.Group, quality: Quality) {
   const beds = group(root)
   const grass = understory(root, quality)
   wildflowers(beds)
-  return (t: number, eye: T.Vector3, day: Daylight, prints?: T.Vector4[]) => {
+  return (
+    t: number,
+    eye: T.Vector3,
+    day: Daylight,
+    prints?: T.Vector4[],
+    view?: T.Frustum,
+    changed = true,
+  ) => {
     beds.visible = Math.abs(eye.x) < 27 && eye.z > -18 && eye.z < 55 && eye.y < 15
-    grass(t, eye, day, prints)
+    grass(t, eye, day, prints, view, changed)
   }
 }
 

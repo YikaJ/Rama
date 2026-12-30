@@ -153,3 +153,48 @@ test('water work is local, reversible, allows time to walk, and leaves a second 
     assert.ok(audio.toString('ascii', 0, 3) === 'ID3' || audio[0] === 255)
   }
 })
+
+test('brisk low orbits clear the flower heads along the open path without clipping the runner', async (t) => {
+  const vite = await createServer({
+    configFile: false,
+    server: { middlewareMode: true, watch: null, hmr: false, ws: false },
+    optimizeDeps: { noDiscovery: true },
+  })
+  t.after(() => vite.close())
+  const { followCamera } = await vite.ssrLoadModule('/src/boardingCamera.ts')
+  const { flowerGeometry } = await vite.ssrLoadModule('/src/rama/flowers.ts')
+  const { flowerPlan } = await import('../src/rama/flowerPlan.ts')
+  const heights = [false, true].map((spike) => {
+    const geo = flowerGeometry(spike, 2)
+    geo.computeBoundingBox()
+    return geo.boundingBox.max.y
+  })
+  const maxHeight = Math.max(...flowerPlan().map((f) => f.height * heights[Number(f.kind === 1)]))
+  const camera = new PerspectiveCamera(62, 16 / 9, 0.039, 2600)
+  const space = parkSpace(() => 0),
+    rig = followCamera(camera, space),
+    gates = { outer: true, inner: true, cockpit: true }
+  let gap = Infinity
+  for (const [x, z] of [[-5.4, 32.68], [4.74, 31.7], walks.flowers]) {
+    const p = new Vector3(x, floorAt(x, z), z)
+    rig.reset(0, -0.289)
+    rig.frame(p, gates, 0, -0.289, false, 0)
+    for (let i = 0; i < 360; i++) {
+      const tilt = i < 142 ? -0.57 : i < 254 ? -1.352 : -0.32
+      rig.frame(p, gates, i * 0.033, tilt, false, 1 / 60, true)
+      const eye = camera.position
+      gap = Math.min(gap, eye.y - floorAt(eye.x, eye.z))
+      camera.updateMatrixWorld()
+      const head = p
+        .clone()
+        .add(new Vector3(0, 1.49, 0))
+        .project(camera)
+      assert.ok(
+        Math.max(Math.abs(head.x), Math.abs(head.y)) < 0.999,
+        'lost runner at ' + [x, z, i, head.x, head.y],
+      )
+    }
+  }
+  t.diagnostic('tallest flower ' + maxHeight.toFixed(3) + ' m, lowest lens ' + gap.toFixed(3) + ' m')
+  assert.ok(gap > maxHeight + 0.025)
+})

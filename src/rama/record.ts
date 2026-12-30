@@ -5,6 +5,7 @@ import * as T from 'three'
 import { pageURL, linkTo } from '../scene/paths'
 import { launch } from '../scene/launch'
 import { readQuality } from '../quality'
+import { FrameStats } from '../ferryStats'
 import { caseAudio } from '../caseAudio'
 import { createSceneRenderer } from '../rendering/film'
 import { recorderOptics } from '../lighting/optics'
@@ -152,18 +153,23 @@ export async function recording() {
     simulation = 0,
     stride = 0,
     moving = 0
+  const bench =
+    import.meta.env.DEV && params.has('bench')
+      ? (await import('./parkBench')).parkBench(params)
+      : undefined
   function size() {
-    engine.resize(innerWidth, innerHeight, quality)
-    camera.aspect = innerWidth / innerHeight
+    const w = bench?.width ?? innerWidth,
+      h = bench?.height ?? innerHeight
+    engine.resize(w, h, quality, bench?.dpr)
+    camera.aspect = w / h
     camera.updateProjectionMatrix()
   }
   size()
   engine.watch(size)
   let time = 0,
     last = 0,
-    hold = 0,
-    sum = 0,
-    frames = 0,
+    hold = 0
+  let stats: FrameStats | undefined,
     slow = 0
   let gi = true,
     flash = false,
@@ -485,6 +491,9 @@ export async function recording() {
         break
       case 'KeyP':
         meter.hidden = !meter.hidden
+        stats = meter.hidden ? undefined : new FrameStats()
+        slow = 0
+        meter.textContent = '正在采样…'
         break
       case 'KeyG':
         gi = !gi
@@ -570,6 +579,7 @@ export async function recording() {
   window.addEventListener('blur', stopAudio)
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stopAudio()
+    else last = performance.now()
   })
   window.addEventListener('focus', () => {
     if (!muted && !guide.open && !map.open) field?.resume()
@@ -577,7 +587,7 @@ export async function recording() {
   surface.addEventListener('pointerdown', () => {
     if (!muted) enableAudio()
   })
-  function render(dt: number) {
+  function render(dt: number, surveyYaw?: number) {
     time += dt
     const sim = crane.paused ? 0 : dt * focus.tick(dt)
     check.tick(sim)
@@ -599,6 +609,12 @@ export async function recording() {
       actor.fade(0)
       trains.follow()
     } else input.cameraStep(dt, focus.amount)
+    if (surveyYaw !== undefined) {
+      camera.rotation.set(0.057, surveyYaw, 0, 'YXZ')
+      camera.fov = 93
+      camera.updateProjectionMatrix()
+      camera.updateMatrixWorld()
+    }
     const travelled = Math.hypot(pos.x - x0, pos.z - z0)
     const speed = sim > 0 ? travelled / sim : 0
     const was = stride
@@ -725,27 +741,30 @@ export async function recording() {
     const rapid = journey.train && vehicle.leg.path && vehicle.phase === 'running' && !trains.overview
     const exposure = rapid ? T.MathUtils.smoothstep(vehicle.speed, 48, 790) * vehicle.leg.dir * 0.218 : 0
     optics.u.cabin.value.set(journey.center, journey.floor, platformZ, exposure)
-    post.draw(park.scene, camera, time)
+    if (surveyYaw === undefined) post.draw(park.scene, camera, time)
+    else renderer.render(park.scene, camera)
   }
   function frame(now: number) {
     const elapsed = now - last
     last = now
     if (document.hidden || guide.open || map.open) return
-    engine.frame(
+    const start = stats ? performance.now() : 0
+    const gpu = engine.frame(
       elapsed,
       'record',
       () => render(Math.min(elapsed * 0.001, 0.08)),
       optics.hdr ? 'external' : 'adaptive',
     )
-    if (elapsed < 500) {
-      sum += elapsed
-      frames++
-      if (elapsed > 20) slow++
-    }
-    if (sum >= 900) {
-      const r = renderer.info.render
+    if (!stats || elapsed <= 0) return
+    const { render: r, memory: m } = renderer.info
+    stats.interval(elapsed)
+    stats.draw(performance.now() - start, r.calls, r.triangles, m.geometries, m.textures)
+    if (gpu) stats.gpu.add(gpu.ms)
+    if (elapsed > 20) slow++
+    if (stats.duration >= 1800) {
+      const sample = stats.metrics()
       meter.textContent =
-        ((1000 * frames) / sum).toFixed(1) +
+        sample.fps.toFixed(1) +
         ' fps   ' +
         r.calls +
         ' calls   ' +
@@ -766,10 +785,19 @@ export async function recording() {
         '\n' +
         slow +
         ' / ' +
-        frames +
+        sample.frames +
         ' 帧 >20ms' +
-        (engine.gpuMs ? '    GPU ' + engine.gpuMs.toFixed(1) + 'ms' : '')
-      sum = frames = slow = 0
+        '    P95 ' +
+        sample.p95.toFixed(1) +
+        '   P99 ' +
+        sample.p99.toFixed(1) +
+        ' ms' +
+        '\n提交 P95 ' +
+        sample.cpuP95.toFixed(1) +
+        ' ms' +
+        (sample.gpuP95 ? '   WebGL GPU P95 ' + sample.gpuP95.toFixed(1) + ' ms' : '')
+      stats = new FrameStats()
+      slow = 0
     }
   }
   // Exercise the shadow projection, the RSM gather and the alternate
@@ -785,10 +813,31 @@ export async function recording() {
   flash = true
   render(0)
   flash = false
+  launch.progress(93, '罗摩号 · ' + destination, '准备周围视野')
+  await launch.paint()
+  await post.prepare(park.scene, camera)
+  // Linking a program does not upload geometry or initialise the native
+  // pipeline. Exercise the reverse and lateral views before opening input.
+  const surveyTarget = new T.WebGLRenderTarget(80, 48, {
+    type: optics.float ? T.HalfFloatType : T.UnsignedByteType,
+    samples: engine.layout?.samples ?? 0,
+  })
+  try {
+    for (const yaw of [Math.PI / 2, Math.PI, -Math.PI / 2]) {
+      renderer.setRenderTarget(surveyTarget)
+      render(0, yaw)
+      renderer.setRenderTarget(null)
+      await launch.paint()
+    }
+  } finally {
+    renderer.setRenderTarget(null)
+    surveyTarget.dispose()
+  }
   optics.u.first.value = 1
   render(0)
   launch.progress(96, '罗摩号 · ' + destination, '完成首帧')
   await launch.paint()
+  if (bench) return bench.begin(engine, quality, optics.hdr, input.keys, pos, render)
   input.enable(true)
   if (params.get('reveal') === '1' && atLawn()) reveal()
   last = performance.now()

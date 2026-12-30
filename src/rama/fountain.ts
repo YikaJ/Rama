@@ -1,4 +1,4 @@
-import { coping, basin } from './basin'
+import { coping, basin, type BasinView } from './basin'
 import * as T from 'three'
 import { grainMap } from '../opening/fabric'
 import { Batch, mesh, ring } from './kit'
@@ -7,7 +7,7 @@ import { fountainZ, tau, random } from './plan'
 
 // The crown and the perimeter share the pressure signal from the story.
 // Each drop and the stream it breaks away from use the same ballistic arc.
-export function fountain(root: T.Group) {
+export function fountain(root: T.Group, view?: BasinView) {
   const marble = finish('limestone', 0xa39880),
     bronze = finish('metal', 0xe0b870),
     z = fountainZ
@@ -175,11 +175,11 @@ export function fountain(root: T.Group) {
   cloud.boundingSphere = tube.boundingSphere
   drops.renderOrder = curtain.renderOrder + 1
   root.add(drops)
-  return (t: number, h: number, level = 1, camera?: T.Camera) => {
-    reflect(camera)
+  return (t: number, h: number, level = 1, camera?: T.PerspectiveCamera) => {
     curtain.visible = drops.visible = level > 0.01
     uniforms.timeSec.value = t
     uniforms.pressure.value = level
     uniforms.px.value = h
+    reflect(camera, view)
   }
 }

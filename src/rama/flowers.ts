@@ -1,9 +1,9 @@
 import * as T from 'three'
 import { groundAt } from './grade.ts'
 import { flowerPlan } from './flowerPlan.ts'
-import { Batch } from './kit.ts'
+import { Batch, visibleInstances, type ParkView } from './kit.ts'
 import { random, tau } from './plan.ts'
-import { windGLSL } from './wind.ts'
+import { windGLSL, plantShadowGLSL } from './wind.ts'
 import type { Quality } from '../quality'
 import type { Daylight } from './daylight'
 
@@ -168,6 +168,7 @@ export function floweringBorders(root: T.Group, quality: Quality) {
     s.fragmentShader =
       'uniform vec3 bloomLight; varying float openPetal;\n' +
       s.fragmentShader
+        .replace('#include <shadowmap_pars_fragment>', plantShadowGLSL)
         .replace(
           '#include <normal_fragment_begin>',
           `
@@ -184,34 +185,49 @@ export function floweringBorders(root: T.Group, quality: Quality) {
   }
   const distance = quality === 'low' ? 0.6 : quality === 'medium' ? 0.82 : 1
   const meshes = [false, true].map((spike) => [0, 1, 2].map((i) => flowerGeometry(spike, i)))
-  const batches = meshes.map(([g]) => new Batch(g, herb))
-  const tint = new T.Color()
-  for (const f of flowerPlan()) {
-    const batch = batches[Number(f.kind === 1)]
-    tint.setHex(f.tint)
-    batch.add(f.x, f.y, f.z, f.size, f.height, f.size, tint, f.yaw)
+  const plan = flowerPlan()
+  const beds = new Float32Array(plan.length * 20)
+  const pose = new T.Object3D(),
+    tint = new T.Color()
+  const sphere = new T.Sphere()
+  const counts = [0, 0]
+  for (const [i, f] of plan.entries()) {
+    const species = Number(f.kind === 1)
+    counts[species]++
+    pose.position.set(f.x, f.y, f.z)
+    pose.scale.set(f.size, f.height, f.size)
+    pose.rotation.y = f.yaw
+    pose.updateMatrix()
+    pose.matrix.toArray(beds, i * 20)
+    tint.setHex(f.tint).toArray(beds, i * 20 + 16)
+    beds[i * 20 + 19] = species
   }
-  const tiles = batches.flatMap((batch, i) =>
-    batch.buildTiles(root, 6).map((mesh) => {
-      mesh.computeBoundingSphere()
-      mesh.boundingSphere!.radius += 0.25
-      mesh.receiveShadow = true
-      return { mesh, shapes: meshes[i] }
-    }),
+  const streams = meshes.map((set, i) =>
+    set.map((shape) => visibleInstances(root, shape, herb, counts[i])),
   )
-  const delta = new T.Vector3()
-  return (t: number, camera: T.PerspectiveCamera, day: Daylight) => {
+  return (t: number, view: ParkView, day: Daylight) => {
     time.value = t
     glow.value
       .copy(day.sky)
       .lerp(day.direct, 0.41)
       .multiplyScalar(0.22 + 0.68 * day.fill)
-    for (const { mesh, shapes } of tiles) {
-      const center = mesh.boundingSphere!
-      const d = delta.subVectors(camera.position, center.center).length() / distance
-      mesh.visible = d < 61 + center.radius
-      if (mesh.visible) mesh.geometry = shapes[d < 7.3 ? 2 : d < 17 ? 1 : 0]
+    if (!view.changed) return
+    // Choose a mesh per plant, not by the centre of a 6 m tile. Large
+    // beds straddling the camera used to submit every detailed petal.
+    for (let i = 0; i < beds.length; i += 20) {
+      const x = beds[i + 12],
+        y = beds[i + 13],
+        z = beds[i + 14]
+      const h = beds[i + 5]
+      sphere.center.set(x, y + h * 0.24, z)
+      sphere.radius = 0.29 * h + 0.165
+      const d2 = sphere.center.distanceToSquared(view.eye) / (distance * distance)
+      if (d2 > 64 * 64 || !view.frustum.intersectsSphere(sphere)) continue
+      const species = beds[i + 19]
+      const tier = d2 < 5.6 ** 2 ? 2 : d2 < 16 ** 2 ? 1 : 0
+      streams[species][tier].append(beds, i)
     }
+    for (const species of streams) for (const stream of species) stream.commit()
   }
 }
 

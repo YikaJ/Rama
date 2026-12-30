@@ -115,8 +115,12 @@ export function film(renderer: T.WebGLRenderer, develop?: Develop) {
     depthWrite: false,
     fragmentShader: `
   uniform sampler2D src;uniform vec2 texel; varying vec2 v;
-  vec3 extract(vec2 d){vec3 c=texture2D(src,v+d*texel).rgb;return smoothstep(.78,1.87,dot(c,vec3(.26,.55,.19)))*min(vec3(9.),c);}
-  void main(){gl_FragColor=vec4(.25*(extract(vec2(-1.,1.))+extract(vec2(1.,-1.))+extract(vec2(-1.,-1.))+extract(vec2(1.,1.))),1.);}`,
+  vec4 extract(vec2 d){
+    vec3 c=texture2D(src,v+d*texel).rgb;
+    vec3 glow=smoothstep(.78,1.87,dot(c,vec3(.26,.55,.19)))*min(vec3(9.),c);
+    return vec4(glow,luminance(c));
+  }
+  void main(){gl_FragColor=.25*(extract(vec2(-1.,1.))+extract(vec2(1.,-1.))+extract(vec2(-1.,-1.))+extract(vec2(1.,1.)));}`,
   })
   const post = new T.ShaderMaterial({
     uniforms: u,
@@ -296,6 +300,14 @@ export function film(renderer: T.WebGLRenderer, develop?: Develop) {
       renderer.clear()
       return
     }
+    // A story beat may select a different output more than once before
+    // drawing. Choose storage only for the pipeline that actually runs.
+    const mipmaps = !develop
+    if (target.texture.generateMipmaps !== mipmaps) {
+      target.dispose()
+      target.texture.generateMipmaps = mipmaps
+      target.texture.minFilter = mipmaps ? T.LinearMipmapLinearFilter : T.LinearFilter
+    }
     renderer.setRenderTarget(target)
     if (far?.visible && local?.visible && sky) {
       // The three mixed-scale inserts share optics but never share a
@@ -339,6 +351,17 @@ export function film(renderer: T.WebGLRenderer, develop?: Develop) {
     },
     get height() {
       return target.height
+    },
+    // Compile the views behind the player in the same linear HDR target.
+    // A compile for the canvas instead would warm different programs.
+    prepare(scene: T.Scene, camera: T.PerspectiveCamera) {
+      const previous = renderer.getRenderTarget()
+      try {
+        renderer.setRenderTarget(target)
+        return renderer.compileAsync(scene, camera)
+      } finally {
+        renderer.setRenderTarget(previous)
+      }
     },
     output(fn?: Develop) {
       develop = fn

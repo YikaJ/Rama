@@ -1,5 +1,6 @@
 import { leafCards } from './plantAsset'
 import { parkStation } from './rail/access'
+import { planarCapture } from './planar'
 import { forestFloor } from './forestFloor'
 import { swifts } from './swifts'
 import { bridges } from './bridge'
@@ -18,7 +19,7 @@ import { fountain } from './fountain'
 import { grove } from './grove'
 import * as T from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
-import { canvas, texture, Batch, group, mesh, stone, flat, ring } from './kit'
+import { canvas, texture, Batch, group, mesh, stone, flat, ring, parkView } from './kit'
 import { random, fountainZ, cells, waterX, quayOffset, quayWidth, quayTop } from './plan'
 import { turf, promenade, meadow, islandGeometry, parkMaps } from './ground'
 import { siteLight } from '../lighting/exterior'
@@ -41,7 +42,7 @@ function orchards(root: T.Group, shadeTree: ReturnType<typeof turf>['shadeTree']
   return canopy(root, quality)
 }
 
-function water(root: T.Group, groundCover: T.Group) {
+function water(root: T.Group, groundCover: T.Group, renderer: T.WebGLRenderer, scene: T.Scene) {
   const pond = new Reflector(new T.PlaneGeometry(264, 360), {
     textureWidth: 640,
     textureHeight: 384,
@@ -90,54 +91,11 @@ function water(root: T.Group, groundCover: T.Group) {
   pond.rotation.x = -Math.PI / 2
   pond.position.set(waterX, -0.68, fountainZ)
   root.add(pond)
-  const reflect = pond.onBeforeRender
-  const lakeDirection = new T.Vector3()
-  const view = new T.Matrix4(),
-    project = new T.Matrix4()
-  pond.onBeforeRender = (renderer, scene, camera, ...args) => {
-    if (
-      camera.position.y < 0 ||
-      scene.overrideMaterial ||
-      (camera.position.x > 167 &&
-        camera.position.x < 196 &&
-        camera.position.y < 4 &&
-        Math.abs(camera.position.z - fountainZ) < 14)
-    )
-      return
-    if (
-      camera.position.x < 32 &&
-      camera.position.y < 3.2 &&
-      camera.getWorldDirection(lakeDirection).x < -0.34
-    )
-      return
-    if (
-      project.equals(camera.projectionMatrix) &&
-      view.elements.every(
-        (v, i) => Math.abs(v - camera.matrixWorld.elements[i]) < (i < 12 ? 0.001 : 0.012),
-      )
-    )
-      return
-    view.copy(camera.matrixWorld)
-    project.copy(camera.projectionMatrix)
-    // The grass and small flowers sit below the parapet from the reflected
-    // eye. Skip their instances when moving the 640 × 384 lake camera.
-    groundCover.visible = false
-    try {
-      reflect.call(pond, renderer, scene, camera, ...args)
-    } finally {
-      groundCover.visible = true
-    }
-  }
-  let previous = -1,
-    reflectedAt = -Infinity
-  return (t: number, day: Daylight, eye: T.Vector3) => {
-    // A stationary observer on the lake can still see moving trains above
-    // the water. Their reflections must advance even with the clock held.
-    if (Math.abs(day.hour - previous) > 0.04 || (eye.x > 32 && Math.abs(t - reflectedAt) > 1 / 12)) {
-      previous = day.hour
-      reflectedAt = t
-      project.identity()
-    }
+  const reflect = planarCapture(pond)
+  return (t: number, day: Daylight, camera: T.PerspectiveCamera) => {
+    const eye = camera.position
+    const indoors = eye.x > 167 && eye.x < 196 && eye.y < 4 && Math.abs(eye.z - fountainZ) < 14
+    if (!indoors && eye.y >= 0) reflect(renderer, scene, camera, t, eye.x > 29 || eye.y >= 9, groundCover)
     shader.uniforms.sunVector.value.copy(day.direction)
     shader.uniforms.sunColor.value.copy(day.direct).multiplyScalar(day.power)
     shader.uniforms.diffuseLight.value.copy(day.bounce)
@@ -145,12 +103,7 @@ function water(root: T.Group, groundCover: T.Group) {
   }
 }
 
-function architecture(
-  root: T.Group,
-  grassMat: T.MeshStandardMaterial,
-  sky: T.CubeTexture,
-  foliage: T.Material,
-) {
+function architecture(root: T.Group, grassMat: T.Material, sky: T.CubeTexture, foliage: T.Material) {
   const brass = 0xcaaa74
   const b = new Batch(),
     pillars = new Batch(new T.CylinderGeometry(1, 1, 1, 10))
@@ -296,14 +249,15 @@ export function garden(
   sprays.build(root, true)
   office(buildings)
   const shade = districtShade(renderer, scene, buildings, quality)
-  const jets = fountain(root),
-    lake = water(root, groundCover)
+  const jets = fountain(root, { renderer, scene, groundCover }),
+    lake = water(root, groundCover, renderer, scene)
   let target = -999,
     shadowTime = -Infinity
   let illuminate: ReturnType<typeof siteLight> | undefined
   const noon = sunlight(15.4),
     morningLight = sunlight(8.5)
   const lastSun = new T.Vector3()
+  const localView = parkView()
   function update(
     t: number,
     camera: T.PerspectiveCamera,
@@ -324,7 +278,7 @@ export function garden(
     const renderHeight = frame?.scene[1] ?? renderer.domElement.height
     const lightMap = parkMaps().light
     if (!illuminate && lightMap) illuminate = siteLight(root, lightMap, shade, beam)
-    skyline(camera, day, rail?.ship, frame?.scene[0], t, onTrack)
+    const redrewCity = skyline(camera, day, rail?.ship, frame?.scene[0], t, onTrack)
     root.visible = !rail?.remote
     if (rail) {
       root.matrixAutoUpdate = false
@@ -338,9 +292,6 @@ export function garden(
       camera.position.z < 55 &&
       camera.position.y < 12
     const byRoses = camera.position.x > 105 && camera.position.x < 168 && camera.position.y < 11
-    if (root.visible) updateGrass(t, camera.position, day, prints)
-    borders(t, camera, day)
-    markers(day.lamps)
     const loop = camera.position.x > 200 && camera.position.y < 13
     const next = loop
       ? 224
@@ -394,7 +345,7 @@ export function garden(
       quality !== 'medium' &&
       camera.position.y < 9 &&
       (Math.abs(camera.position.x) < 46 || byRoses || loop) &&
-      Math.abs(t - shadowTime) >= 1 / 10
+      Math.abs(t - shadowTime) >= (redrewCity ? 0.13 : 0.1)
     )
       renderer.shadowMap.needsUpdate = true
     if (renderer.shadowMap.needsUpdate) shadowTime = t
@@ -415,10 +366,14 @@ export function garden(
     scene.environmentIntensity = day.fill
     fog.color.copy(day.haze).multiplyScalar(0.45)
     if (!root.visible) return
-    foreground.visible = camera.position.x < 70
+    const view = localView(camera, root.matrix, viewHeight)
+    foreground.visible = view.eye.x < 70
+    updateGrass(t, view.eye, day, prints, view.frustum, view.changed)
+    borders(t, view, day)
+    markers(day.lamps)
     lifts(t)
-    wind(t, camera, viewHeight, renderer.shadowMap.needsUpdate, day.direction)
-    shadeBeds(t, camera, viewHeight * camera.projectionMatrix.elements[5] * 0.5)
+    wind(t, camera, view, day.direction)
+    shadeBeds(t, view)
     flock(t)
     train?.(t)
     jets(
@@ -427,7 +382,7 @@ export function garden(
       beat === 'briefing' ? T.MathUtils.smoothstep(phase, 0.05, 0.6) : waterPressure,
       camera,
     )
-    lake(t, day, camera.position)
+    lake(t, day, camera)
   }
   return { scene, update, sun, root }
 }

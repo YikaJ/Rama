@@ -11,6 +11,8 @@ export type CameraSpace = {
   clearAt: typeof ferryClear
   // A room can allow a lateral orbit when a wall closes the whole boom.
   minimumOrbit?: number
+  // Soft planting may be walkable while still filling a low camera.
+  lensClearance?: number
   // An open sky can be above the player. Keep the boom short and on
   // the shoulder side when orbiting towards the floor or the zenith.
   openSky?: (x: number, z: number) => boolean
@@ -53,6 +55,7 @@ export function followCamera(camera: PerspectiveCamera, space?: CameraSpace) {
     tilt: number,
     close: boolean,
     dt: number,
+    pointer = false,
   ) {
     let error = radians(aim - yaw)
     // Route half-turns through the opening on the right, away from the
@@ -64,11 +67,21 @@ export function followCamera(camera: PerspectiveCamera, space?: CameraSpace) {
       Math.abs(Math.cos(aim)) > 0.9
     )
       error = Math.abs(error) * (Math.cos(aim) < 0 ? 1 : -1)
-    const maxRate = 3.42 - 2.38 * smoothstep(range, 1.32, 2.29)
-    const rate = clamp(error * 6, -maxRate, maxRate)
-    omega = damp(omega, rate, 14, dt)
-    if (Math.abs(error) < 0.0005) omega = 0
-    yaw += Math.sign(omega) * Math.min(Math.abs(omega * dt), Math.abs(error))
+    // A free outdoor drag is already a position command. Following it
+    // with the assisted dolly's acceleration and speed limits builds up
+    // seconds of queued turn. Use a short, non-overshooting response.
+    const startYaw = yaw
+    if (pointer) {
+      const delta = clamp(damp(0, error, 29, dt), -14 * dt, 14 * dt)
+      yaw += delta
+      omega = dt ? delta / dt : 0
+    } else {
+      const maxRate = 3.42 - 2.38 * smoothstep(range, 1.32, 2.29)
+      const rate = clamp(error * 6, -maxRate, maxRate)
+      omega = damp(omega, rate, 14, dt)
+      if (Math.abs(error) < 0.0005) omega = 0
+      yaw += Math.sign(omega) * Math.min(Math.abs(omega * dt), Math.abs(error))
+    }
     const s = Math.sin(yaw),
       c = Math.cos(yaw)
     const front = space ? 0 : smoothstep(-p.z, 9.45, 12.52)
@@ -82,7 +95,7 @@ export function followCamera(camera: PerspectiveCamera, space?: CameraSpace) {
     nearMix = damp(nearMix, close ? 1 : 0, 12, dt)
     const boom = 2.79 - 0.86 * front - 0.51 * lobby - 0.795 * lintel
     const normalLength = lerp(boom, Math.min(1.53, boom * 0.74), nearMix)
-    const turn = smoothstep(Math.abs(omega), 0.18, 2.52)
+    const turn = pointer ? 0 : smoothstep(Math.abs(omega), 0.18, 2.52)
     shoulder = damp(
       shoulder,
       (0.48 - 0.185 * front - 0.12 * lobby) * (1 - 0.61 * turn),
@@ -97,15 +110,25 @@ export function followCamera(camera: PerspectiveCamera, space?: CameraSpace) {
       5,
       dt,
     )
-    angle = damp(angle, tilt, 13, dt)
+    angle = damp(angle, tilt, pointer ? 29 : 13, dt)
     const pitch = angle + 0.128 - 0.44 * slope
-    const orbit = space?.openSky ? smoothstep(Math.abs(pitch),.37,1.18) : 0
-    const length = lerp(normalLength,pitch<0?.89-.18*nearMix:.63-.12*nearMix,orbit)
+    const orbit = space?.openSky ? smoothstep(Math.abs(pitch), 0.37, 1.18) : 0
+    const clearance = space?.lensClearance && space.openSky?.(p.x, p.z) ? space.lensClearance : 0
+    const rising = clearance && pitch < 0 ? orbit : 0
+    const arm = pitch < 0 ? 0.89 - 0.18 * nearMix : 0.63 - 0.12 * nearMix
+    const length = lerp(normalLength, rising ? 0.68 : arm, orbit)
     const h = 1.226 + 0.14 * front + 0.136 * nearMix
-    const dy = lerp(Math.sin(pitch), (pitch<0?.299-h+.13*nearMix:normalLength)/length,orbit)
-    const offset = lerp(shoulder,.61,orbit)
+    const offset = lerp(shoulder, rising ? 0.5 : 0.61, orbit)
     const dx = s + (c * offset) / length,
       dz = c - (s * offset) / length
+    const lift = pitch < 0 ? 0.299 - h + 0.13 * nearMix : normalLength
+    let dy = lerp(Math.sin(pitch), lift / length, orbit)
+    // Follow rising flower beds before the collision sweep. At large
+    // upward angles, shorten the arm and keep the head inside the frame.
+    if (clearance && pitch < 0) {
+      const ground = floorAt(p.x + dx * length, p.z + dz * length)
+      dy = Math.max(dy, (ground + clearance - p.y - h) / length)
+    }
 
     // Probe a tapered volume, including a soft margin *before* a corner.
     // The margin influences only the lens. It never changes player collision.
@@ -182,7 +205,7 @@ export function followCamera(camera: PerspectiveCamera, space?: CameraSpace) {
     const arc =
       1 -
       smoothstep(Math.max(Math.abs(error), Math.abs(omega) * 0.29), 0.04, 0.83)
-    const target = Math.min(limit, lerp(0.98, length, arc))
+    const target = Math.min(limit, pointer ? length : lerp(0.98, length, arc))
     const desired = damp(range, target, target < range ? 10 : 4.6, dt)
     range = Math.min(hard, range + clamp(desired - range, -dt * 3.78, dt * 3.2))
     const span = range
@@ -192,7 +215,9 @@ export function followCamera(camera: PerspectiveCamera, space?: CameraSpace) {
     // camera can travel. Let the camera lag behind the shoulder while its
     // sightline stays clear. Never interpolate through solid geometry.
     travel.subVectors(goal, camera.position)
-    const step = dt * 5.95
+    // The boom sweep has already passed the clearance probes above.
+    // Allow that arc in addition to the normal linear follow speed.
+    const step = dt * 5.95 + (pointer ? Math.abs(yaw - startYaw) * Math.hypot(span, offset) : 0)
     if (dt > 0 && travel.lengthSq() > step * step) {
       travel.setLength(step)
       const start = camera.position
@@ -255,11 +280,15 @@ export function followCamera(camera: PerspectiveCamera, space?: CameraSpace) {
           }
         }
       }else if(arm>radius+.20)orbitSide=0
+      if (clearance) {
+        const floor = floorAt(goal.x, goal.z) + clearance
+        if (goal.y < floor && clearAt(goal.x, goal.z, 0.085, gates, floor)) goal.y = floor
+      }
       const bearing = radians(Math.atan2(goal.x-p.x,goal.z-p.z)-yaw)
       const margin=.285+.12*orbit
       lookYaw+=bearing-clamp(bearing,-margin,margin)
       const distance=Math.hypot(goal.x-p.x,goal.z-p.z)
-      const toBody=Math.atan2(goal.y-p.y-1.24,distance)
+      const toBody = Math.atan2(goal.y - p.y - (1.24 + 0.25 * rising), distance)
       lookPitch=clamp(pitch,toBody-.35-.104*orbit,toBody+.35)
     }
     camera.position.copy(goal)

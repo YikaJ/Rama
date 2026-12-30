@@ -91,9 +91,29 @@ test('colour runs once at display time across film, recorder and station, never 
   pipeline.output(recorder.finish)
   recorder.u.roomGain.value = 1
   pipeline.draw(scene, camera, 2)
+  const sceneTarget = passes[0].target
+  assert.equal(sceneTarget.texture.generateMipmaps, false)
+  assert.equal(passes[1].target.texture.generateMipmaps, true)
+  assert.equal(passes[1].target.width, 640)
+  let disposals = 0
+  sceneTarget.addEventListener('dispose', () => disposals++)
   check(1)
   recorder.u.filmAmount.value = 0
+  // The story selects its default and then overrides it inside the hall.
+  pipeline.output()
+  pipeline.output(recorder.finish)
   pipeline.draw(scene, camera, 3)
+  assert.equal(disposals, 0)
+  const roomPasses = passes.length
+  check(0)
+  recorder.u.roomGain.value = 0
+  pipeline.draw(scene, camera, 3.1)
+  assert.equal(passes.length, roomPasses - 1)
+  check(0)
+  pipeline.output()
+  pipeline.draw(scene, camera, 3.2)
+  assert.equal(disposals, 1)
+  assert.equal(passes[0].target.texture.generateMipmaps, true)
   check(0)
   pipeline.lens.black = 1
   pipeline.draw(scene, camera, 4)

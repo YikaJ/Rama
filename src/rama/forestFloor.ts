@@ -1,10 +1,10 @@
 import * as T from 'three'
-import { Batch } from './kit'
+import { visibleInstances, type ParkView } from './kit'
 import { parkMaps } from './ground'
 import { groundAt, islandGrade } from './grade'
 import { plantersByPath } from './grounds'
 import { grove } from './grove'
-import { windGLSL } from './wind'
+import { windGLSL, plantShadowGLSL } from './wind'
 import { random, tau, fountainZ } from './plan'
 
 // Deciduous understorey in broken drifts. Slow soil changes are shared
@@ -35,6 +35,7 @@ export function forestFloor(root: T.Group) {
       s.fragmentShader =
         'varying float tip;\n' +
         s.fragmentShader
+          .replace('#include <shadowmap_pars_fragment>', plantShadowGLSL)
           .replace(
             '#include <normal_fragment_begin>',
             '#include <normal_fragment_begin>\n normal*=faceDirection; normal=normalize(normal+mat3(viewMatrix)*vec3(.0,.87,.0));',
@@ -47,29 +48,25 @@ export function forestFloor(root: T.Group) {
       `,
           )
     }
-    return keys.map((k) => new Batch(plants[k], mat))
+    return keys.map((k) => ({ k, mat, packed: [] as number[] }))
   }
   const ferns = vegetation(['fern0', 'fern2'], fern)
   const weeds = vegetation(['shrub2', 'shrub3'], shrub)
   const grasses = vegetation(['tuft2', 'tuft3'], tuft)
-  const green = new T.Color()
-  function place(batches: Batch[], x: number, y: number, z: number, size: number) {
+  const green = new T.Color(),
+    pose = new T.Object3D()
+  function place(batches: typeof ferns, x: number, y: number, z: number, size: number) {
     const index = r() > 0.55 ? 1 : 0
     const s = size * (0.74 + r() * 0.55)
     const tint = 0.72 + r() * 0.41
     green.setRGB(tint, 0.83 + 0.28 * r(), tint * (0.64 + 0.47 * r()))
-    batches[index].add(
-      x,
-      y - 0.012,
-      z,
-      s,
-      s * (0.86 + 0.37 * r()),
-      s,
-      green,
-      tau * r(),
-      0.27 * (r() - 0.5),
-      0.139 * (r() - 0.5),
-    )
+    pose.position.set(x, y - 0.012, z)
+    pose.scale.set(s, s * (0.86 + 0.37 * r()), s)
+    const ry = tau * r(),
+      rz = 0.27 * (r() - 0.5)
+    pose.rotation.set(0.139 * (r() - 0.5), ry, rz, 'ZXY')
+    pose.updateMatrix()
+    batches[index].packed.push(...pose.matrix.elements, green.r, green.g, green.b, s)
   }
   function drift(x: number, z: number, d: number, n: number, scale: number, shore = false) {
     const type = r()
@@ -137,24 +134,58 @@ export function forestFloor(root: T.Group) {
       )
     }
   }
-  const plantKeys = new Map(Object.keys(plants).map((k) => [plants[k], k]))
-  const batches = [...ferns, ...weeds, ...grasses]
-    .flatMap((batch) => batch.buildTiles(root, 25, true))
-    .map((m) => {
-      m.computeBoundingSphere()
-      const near = m.geometry,
-        far = plants[plantKeys.get(near) + '_far']
-      return { m, near, far }
-    })
-  return (t: number, camera: T.PerspectiveCamera, focal: number) => {
-    weather.value = t
-    for (const { m, near, far } of batches) {
-      const d = m.boundingSphere!.distanceToPoint(camera.position)
-      // A one metre plant under seven pixels high has no useful detail.
-      // Hold the previous geometry near the threshold to prevent toggling.
-      m.visible = d < focal * 0.144
-      if (d > focal * 0.034) m.geometry = far
-      else if (d < focal * 0.029) m.geometry = near
+  // Gather a prefix for the eye and keep a cheap shadow-only suffix.
+  // The old 25 m cells brought entire banks of ferns into view whenever
+  // just their bounding sphere crossed the edge of the frame.
+  const batches = [...ferns, ...weeds, ...grasses].map(({ k, mat, packed }) => {
+    const data = new Float32Array(packed),
+      n = data.length / 20
+    const near = visibleInstances(root, plants[k], mat, n)
+    const far = visibleInstances(root, plants[k + '_far'], mat, n)
+    near.mesh.castShadow = far.mesh.castShadow = true
+    const detail = new Uint8Array(n)
+    let direct = 0,
+      total = 0
+    far.mesh.onBeforeRender = () => {
+      far.mesh.count = direct
     }
+    far.mesh.onAfterRender = () => {
+      far.mesh.count = total
+    }
+    const bounds = new T.Sphere()
+    return (view: T.Frustum, eye: T.Vector3, focal: number) => {
+      direct = 0
+      for (let i = 0, j = 0; i < data.length; i += 20, j++) {
+        const scale = data[i + 19]
+        bounds.center.set(data[i + 12], data[i + 13] + scale * 0.14, data[i + 14])
+        bounds.radius = scale * 0.7
+        const squared = eye.distanceToSquared(bounds.center)
+        if (squared > (focal * 0.144) ** 2) {
+          detail[j] = 0
+          continue
+        }
+        if (!view.intersectsSphere(bounds)) {
+          detail[j] = squared < 86 ** 2 ? 3 : 0
+          continue
+        }
+        const range = focal * scale * (detail[j] === 2 ? 0.015 : 0.0125)
+        if (squared < range * range) {
+          detail[j] = 2
+          near.append(data, i)
+        } else {
+          detail[j] = 1
+          far.append(data, i)
+          direct++
+        }
+      }
+      for (let j = 0; j < n; j++) if (detail[j] === 3) far.append(data, j * 20)
+      near.commit()
+      far.commit()
+      total = far.mesh.count
+    }
+  })
+  return (t: number, view: ParkView) => {
+    weather.value = t
+    if (view.changed) for (const batch of batches) batch(view.frustum, view.eye, view.focal)
   }
 }

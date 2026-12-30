@@ -184,7 +184,7 @@ export function railway(
     const origin = journey.deck ? pose.s * turnRadius : rider.x
     for (const { lift, tower, update, terminalView, low } of local) {
       const distance = Math.abs(lift.x - origin)
-      const near = distance < 283
+      const near = distance < (journey.deck || lift.height > 12 ? 283 : 160)
       low.visible = !near
       terminalView.root.visible = near
       tower.visible = distance < 1080
@@ -225,13 +225,12 @@ export function railway(
       opposite.update(oncoming.leg, oncoming.x * face, oncoming.door, oncoming.warning, k.dir)
       trackFrame(opposite.car, oncoming.x * face, line.ring)
     }
-    roadside(
-      rail,
-      time,
-      nearPark ? pose.s * turnRadius : undefined,
-      liftStop(next ? k.end : k.start) ? Infinity : station,
-      changed,
-    )
+    if (changed)
+      roadside.align(
+        rail,
+        nearPark ? pose.s * turnRadius : Infinity,
+        liftStop(next ? k.end : k.start) ? Infinity : station,
+      )
   }
   function step(dt: number, carry: (dx: number, dy: number) => void) {
     time += dt
@@ -413,6 +412,11 @@ export function railway(
     if (journey.platform) return '直达' + s.leg.end.name
     return s.canPass ? '下车' : ''
   }
+  const view = new T.Frustum(),
+    projection = new T.Matrix4()
+  const carriage = new T.Box3(new T.Vector3(-35, -1.6, -2), new T.Vector3(35, 3.8, 2))
+  const bounds = new T.Box3()
+  otherFrame.updateMatrix()
   function light() {
     keylight.intensity = 1.18 * T.MathUtils.smoothstep(rider.y, 8, 32)
     // Whole-train batches straddle the camera even when every corner ray
@@ -421,6 +425,28 @@ export function railway(
       p = camera.projectionMatrix.elements
     const maxZ = -m[10] + Math.abs(m[2] / p[0]) + Math.abs(m[6] / p[5])
     physical.visible = journey.deck || !!journey.lift || camera.position.z >= 41 || maxZ > 0
+    if (!physical.visible) return
+    // Use this frame's heading. A sudden reverse pan must see the current traffic.
+    roadside.animate(rail, time)
+    // Retain the full soffit, footings, doors and lift at eye level.
+    // Platform furniture is hidden by the slab when seen from below.
+    const high = journey.deck || camera.position.y > ringHeight - 9
+    for (const { terminalView } of local) terminalView.furnishings.visible = high
+    if (high) return
+    // A 67 m carriage bounds to a sphere reaching the grass. Test its
+    // shallow box in guideway coordinates before submitting its fittings.
+    projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(space.guide)
+    view.setFromProjectionMatrix(projection)
+    if (train.car.visible) {
+      train.car.updateMatrix()
+      train.car.visible = view.intersectsBox(bounds.copy(carriage).applyMatrix4(train.car.matrix))
+    }
+    if (otherFrame.visible) {
+      opposite.car.updateMatrix()
+      bounds.copy(carriage).applyMatrix4(opposite.car.matrix).applyMatrix4(otherFrame.matrix)
+      otherFrame.visible = view.intersectsBox(bounds)
+    }
+    train.inside.visible = opposite.inside.visible = false
   }
   return {
     journey,

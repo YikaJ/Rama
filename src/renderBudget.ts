@@ -10,6 +10,7 @@ export class RenderBudget {
   private frames = 0
   private longest = 0
   private slow = 0
+  private marginal = 0
   private firstMiss = 0
   private lastMiss = 0
   private severe = 0
@@ -34,6 +35,7 @@ export class RenderBudget {
       this.frames =
       this.longest =
       this.slow =
+      this.marginal =
       this.firstMiss =
       this.lastMiss =
       this.severe =
@@ -71,12 +73,11 @@ export class RenderBudget {
     this.frames++
     this.longest = Math.max(this.longest, ms)
     this.elapsed += ms
-    // Adjacent callbacks can straddle vsync by a millisecond even at 60 Hz.
-    // Count an actual late frame, not the positive half of scheduler jitter.
     if (ms > frameBudget * (strict ? 1.1 : 1.4)) {
       if (this.slow === 0) this.firstMiss = this.elapsed
       this.lastMiss = this.elapsed
       this.slow++
+      if (strict && ms < frameBudget * 1.2) this.marginal++
     }
     this.severe = ms > frameBudget * 1.8 ? this.severe + 1 : 0
     if (gpuMs !== undefined && gpuMs > 0) {
@@ -88,8 +89,12 @@ export class RenderBudget {
     // One upload, shader compile or missed callback is not sustained GPU
     // pressure. Keep the outlier in the frame statistics, not in this mean.
     const avg = (this.elapsed - this.longest) / (this.frames - 1)
-    const late = this.slow / this.frames
     const gpu = this.gpuCount >= 3 ? this.gpu / this.gpuCount : undefined
+    // 18.6 and 14.7 ms can alternate without a missed 60 Hz refresh.
+    // Treat small misses as pressure only with less than 10% GPU headroom.
+    // The trimmed mean still catches sustained 17–20 ms frame intervals.
+    const tight = gpu !== undefined && gpu >= frameBudget * 0.9
+    const late = (this.slow - (tight ? 0 : this.marginal)) / this.frames
     // At high refresh, a brief hitch can dominate the count long after it
     // cleared. Require misses spread over the window for this signal only.
     const recurring = this.lastMiss - this.firstMiss >= 320

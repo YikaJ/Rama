@@ -85,6 +85,7 @@ const trim = [0xbfa179, 0xe5e7dc, 0x819398, 0xaaa695, 0xf3e8cf]
 export function neighbourhood(root: T.Group, foliage: T.Material, connected = false) {
   const district = group(root)
   const r = random(64604)
+  const streets = new Batch()
   const structures = new Batch(),
     glazing = new Batch(undefined, streetGlass())
   const rounded = new Batch(new T.CylinderGeometry(1, 1, 1, 18), streetGlass())
@@ -197,17 +198,18 @@ export function neighbourhood(root: T.Group, foliage: T.Material, connected = fa
     pitch = 80
   for (let i = -n; i <= n; i++) {
     const x = i * pitch
+    // Keep kilometre-long roads out of the building bounds.
     for (const j of [-1, 1]) {
       if (i < -2 || i > 4) {
-        structures.add(x + j * 3.25, 0.063, 0, 5.21, 0.116, 1580, 0x485252)
-        structures.add(x + j * 6.12, 0.092, 0, 0.36, 0.158, 1578, 0xb9b6a3)
+        streets.add(x + j * 3.25, 0.063, 0, 5.21, 0.116, 1580, 0x485252)
+        streets.add(x + j * 6.12, 0.092, 0, 0.36, 0.158, 1578, 0xb9b6a3)
       } else {
-        structures.add(x + j * 3.25, 0.065, -553, 5.21, 0.117, 448, 0x424c55)
-        structures.add(x + j * 3.25, 0.067, 505, 5.21, 0.115, 547, 0x434f50)
+        streets.add(x + j * 3.25, 0.065, -553, 5.21, 0.117, 448, 0x424c55)
+        streets.add(x + j * 3.25, 0.067, 505, 5.21, 0.115, 547, 0x434f50)
       }
     }
     if (i <= -5 || i >= 3)
-      for (let q = -780; q <= 780; q += 20) structures.add(q, 0.086, x, 20.02, 0.103, 12, 0x4d585d)
+      for (let q = -780; q <= 780; q += 20) streets.add(q, 0.086, x, 20.02, 0.103, 12, 0x4d585d)
   }
   for (let i = -10; i < 10; i++)
     for (let j = -10; j < 10; j++) {
@@ -250,8 +252,10 @@ export function neighbourhood(root: T.Group, foliage: T.Material, connected = fa
       bush(x + r() * 4, 0.14, z + 3.5, 4 + r() * 3)
     }
   }
-  structures.buildTiles(district, 414)
-  for (const b of [glazing, rounded, rims, trees, lamps]) b.build(district)
+  streets.build(district)
+  structures.buildTiles(district, 320)
+  for (const b of [rounded, rims]) b.buildTiles(district, 480)
+  for (const b of [glazing, trees, lamps]) b.build(district)
   gradeDistrict(district)
   return district
 }

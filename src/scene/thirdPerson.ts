@@ -44,6 +44,7 @@ export function thirdPerson(
   let events: AbortController | undefined, cinema: CinemaInput | undefined
   let drag = false,
     steering = false,
+    pointerLook = false,
     close = false,
     awake = 3,
     manual = 0,
@@ -72,7 +73,7 @@ export function thirdPerson(
     lookId = undefined
     pad?.reset()
     previous = ''
-    drag = false
+    drag = pointerLook = false
     steering = false
   }
   function take(next?: CinemaInput) {
@@ -98,7 +99,8 @@ export function thirdPerson(
     lens.reset(yaw, pitch)
     toggleDistance(false)
   }
-  function look(x: number, y: number) {
+  function look(x: number, y: number, pointer = false) {
+    pointerLook = pointer
     awake = 3
     aim -= x
     if (x) steering = true
@@ -216,10 +218,10 @@ export function thirdPerson(
           return
         if (e.pointerType === 'touch') {
           const gain = 2.51 / Math.max(360, innerHeight)
-          look((e.clientX - lastX) * gain, (e.clientY - lastY) * gain * 0.78)
+          look((e.clientX - lastX) * gain, (e.clientY - lastY) * gain * 0.78, true)
           lastX = e.clientX
           lastY = e.clientY
-        } else look(e.movementX * 0.005, e.movementY * 0.0038)
+        } else look(e.movementX * 0.005, e.movementY * 0.0038, true)
       },
       { signal },
     )
@@ -309,9 +311,17 @@ export function thirdPerson(
     p.y = route.floor(p)
   }
   function cameraStep(dt: number, amount: number) {
-    if (route.space?.openSky && !route.space.openSky(p.x, p.z))
-      tilt = clamp(tilt, -0.56, 0.81)
-    const opacity = lens.frame(p, route.gates(), aim, tilt, close, dt)
+    const sky = route.space?.openSky?.(p.x, p.z)
+    if (sky === false) tilt = clamp(tilt, -0.56, 0.81)
+    const opacity = lens.frame(
+      p,
+      route.gates(),
+      aim,
+      tilt,
+      close,
+      dt,
+      !!sky && pointerLook && manual > 0,
+    )
     actor.fade(opacity)
     const fov = 62 - 5 * amount
     if (camera.fov !== fov) {

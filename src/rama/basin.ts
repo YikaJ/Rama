@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { planarCapture } from './planar'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { grainMap } from '../opening/fabric'
 import { parkMaps } from './ground'
@@ -83,6 +84,7 @@ export function coping(root: T.Group) {
 
 // The impact ring moves with pressure. Secondary waves expand away from
 // each landing site and feed the same normal used for Fresnel and glare.
+export type BasinView = { renderer: T.WebGLRenderer; scene: T.Scene; groundCover: T.Group }
 export function basin(root: T.Group, clock: { value: number }, head: { value: number }) {
   const pool = new Reflector(new T.CircleGeometry(8.501, 144), {
     textureWidth: 640,
@@ -158,29 +160,12 @@ export function basin(root: T.Group, clock: { value: number }, head: { value: nu
   u.eddies.value = grainMap()
   u.t = clock
   u.head = head
-  let direct: T.Camera | undefined
-  const draw = pool.onBeforeRender
-  const view = new T.Matrix4(),
-    projection = new T.Matrix4()
-  let at = -1
-  pool.onBeforeRender = (renderer, scene, camera, ...args) => {
-    if (scene.overrideMaterial || direct !== camera) return
-    const d = camera.position.distanceTo(pool.position)
+  const capture = planarCapture(pool)
+  return (camera?: T.PerspectiveCamera, view?: BasinView) => {
+    const d = camera?.position.distanceTo(pool.position) ?? Infinity
     u.reflected.value = 1 - T.MathUtils.smoothstep(d, 21, 30)
-    if (u.reflected.value === 0) return
-    if (
-      view.equals(camera.matrixWorld) &&
-      projection.equals(camera.projectionMatrix) &&
-      Math.abs(at - clock.value) < 1 / 24
-    )
-      return
-    at = clock.value
-    view.copy(camera.matrixWorld)
-    projection.copy(camera.projectionMatrix)
+    if (!camera || !view || u.reflected.value === 0) return
     pool.camera.layers.mask = camera.layers.mask
-    draw.call(pool, renderer, scene, camera, ...args)
-  }
-  return (camera?: T.Camera) => {
-    direct = camera
+    capture(view.renderer, view.scene, camera, clock.value, true, view.groundCover)
   }
 }

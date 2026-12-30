@@ -90,6 +90,7 @@ export function terminal(
   throughLift = false,
 ) {
   const root = group(parent),
+    furnishings = group(root),
     b = parts(m),
     { shell, dark, metal, glass, round, rods, lit } = b
   root.name = 'Island platform and east concourse'
@@ -167,10 +168,10 @@ export function terminal(
     dark.add(0, 0.004, side(6.61), 91.93, 0.008, 0.47, 0x536d72)
     for (let i = 0; i < portals.length; i++) {
       const x = portals[i]
-      const signBoard = caution.install(root, x, 0.03, side(2.329), 1.97, 0.174)
+      const signBoard = caution.install(furnishings, x, 0.03, side(2.329), 1.97, 0.174)
       signBoard.rotation.x = -Math.PI / 2
       if (sign < 0) signBoard.rotateZ(Math.PI)
-      const number = gateDigit[i].install(root, x, 0.012, side(3.88), 0.476, 0.476)
+      const number = gateDigit[i].install(furnishings, x, 0.012, side(3.88), 0.476, 0.476)
       number.rotation.x = -Math.PI / 2
       if (sign < 0) number.rotateZ(Math.PI)
       for (const dx of both) {
@@ -294,7 +295,15 @@ export function terminal(
       const z = side(5.34)
       for (const r of both) {
         rods.add(x, 4.337, z + r * 1.638, 0.023, 1.71, 0.023, charcoal)
-        gantry[sign > 0 ? 1 : 0].install(root, x + r * 0.079, 3.465, z, 4.438, 0.647, (r * Math.PI) / 2)
+        gantry[sign > 0 ? 1 : 0].install(
+          furnishings,
+          x + r * 0.079,
+          3.465,
+          z,
+          4.438,
+          0.647,
+          (r * Math.PI) / 2,
+        )
       }
       dark.add(x, 3.465, z, 0.147, 0.693, 4.5, ink)
       metal.add(x, 3.084, z, 0.127, 0.047, 4.49, gold)
@@ -305,9 +314,9 @@ export function terminal(
       dark.add(x, y, z, 5.05, 1.333, 0.175, ink)
       metal.add(x, y + 0.683, z, 5.08, 0.052, 0.18, gold)
       for (const d of both) rods.add(x + d * 1.91, 3.986, z, 0.029, 2.34, 0.029, graphite)
-      station.install(root, x, y, z - sign * 0.094, 4.879, 1.221, mirror)
-      station.install(root, x, y, z + sign * 0.094, 4.879, 1.221, mirror + Math.PI)
-      routeBand.install(root, x, y + 0.998, z - sign * 0.104, 4.97, 0.469, mirror)
+      station.install(furnishings, x, y, z - sign * 0.094, 4.879, 1.221, mirror)
+      station.install(furnishings, x, y, z + sign * 0.094, 4.879, 1.221, mirror + Math.PI)
+      routeBand.install(furnishings, x, y + 0.998, z - sign * 0.104, 4.97, 0.469, mirror)
     }
     // Destination displays have a dark housing, back lighting, status and
     // transfer text. Content changes only when the train or stop changes.
@@ -329,19 +338,19 @@ export function terminal(
       }
     }
     lit.add(0, 3.174, side(7.921), 2.88, 0.065, 0.071, 0xa0fbe0)
-    transfer.install(root, 0, 3.781, side(gate ? 7.94 : 8.054), 5.244, 0.98, mirror)
+    transfer.install(furnishings, 0, 3.781, side(gate ? 7.94 : 8.054), 5.244, 0.98, mirror)
     for (const r of both) {
       const x = 18.4 * r
       dark.add(x, 3.497, side(7.189), 3.19, 1.45, 0.19, ink)
-      if (sign > 0) clock.install(root, x, 3.497, side(7.082), 3.089, 1.363, mirror)
-      else station.install(root, x, 3.497, side(7.082), 3.089, 0.774, mirror)
+      if (sign > 0) clock.install(furnishings, x, 3.497, side(7.082), 3.089, 1.363, mirror)
+      else station.install(furnishings, x, 3.497, side(7.082), 3.089, 0.774, mirror)
       for (const q of both) rods.add(x + q * 1.171, 4.602, side(7.189), 0.022, 1.12, 0.022, charcoal)
     }
     for (const x of [-15.6, 8.4, 32.39]) {
       const next = signs[sign > 0 ? 1 : 0]
       dark.add(x, 3.25, side(2.086), 3.86, 0.831, 0.099, ink)
-      next.install(root, x, 3.25, side(2.15), 3.775, 0.697, mirror + Math.PI)
-      next.install(root, x, 3.25, side(2.023), 3.775, 0.697, mirror)
+      next.install(furnishings, x, 3.25, side(2.15), 3.775, 0.697, mirror + Math.PI)
+      next.install(furnishings, x, 3.25, side(2.023), 3.775, 0.697, mirror)
       for (const s of both) rods.add(x + s * 1.645, 4.239, side(2.086), 0.019, 1.556, 0.019, charcoal)
     }
   }
@@ -378,12 +387,12 @@ export function terminal(
       lit.add(j, shaftY, z + side * 2.893, 0.036, shaftHeight, 0.134, 0xa6dfe9)
     }
   }
-  for (const fern of ferns) fern.build(root)
+  for (const fern of ferns) fern.build(furnishings)
   stone.build(root, true)
-  touch.build(root)
-  yellow.build(root)
-  slat.build(root, true)
-  shade.build(root)
+  touch.build(furnishings)
+  yellow.build(furnishings)
+  slat.build(furnishings, true)
+  shade.build(furnishings)
   b.build(root)
 
   let prev = '',
@@ -457,5 +466,5 @@ export function terminal(
       type(c, '4 节编组', 957, 350, 45, 600, '#a2bfbe', 'right')
     })
   }
-  return { root, info }
+  return { root, info, furnishings }
 }

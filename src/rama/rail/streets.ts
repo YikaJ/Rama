@@ -265,15 +265,11 @@ export function streets(root: T.Group, m: Palette, leaves: T.Material) {
   const aligned = new T.Group(),
     pose = new T.Matrix4()
   const flowSpan = ringLength / Math.round(ringLength / 1545)
-  return (
-    rail: Corridor,
-    time: number,
-    parkX: number | undefined = Infinity,
-    yard = Infinity,
-    changed = true,
-  ) => {
+  let parkX = Infinity
+  function align(rail: Corridor, park: number, yard: number) {
+    parkX = park
     const station = rail.phase(period)
-    if (changed) pave(rail, station, parkX)
+    pave(rail, station, parkX)
     for (const { cell, center, site } of units) {
       const dx =
         T.MathUtils.euclideanModulo(center * side + station + period * 0.5, period) - period * 0.5
@@ -281,6 +277,8 @@ export function streets(root: T.Group, m: Palette, leaves: T.Material) {
       site.visible = Math.abs(dx - yard) > 104
       if (cell.visible) rail.place(cell, dx, ringHeight)
     }
+  }
+  function animate(rail: Corridor, time: number) {
     for (const { s, parts } of movers) {
       const offset = rail.phase(flowSpan) + time * s * 13.17
       for (const { mesh, local } of parts) {
@@ -296,4 +294,5 @@ export function streets(root: T.Group, m: Palette, leaves: T.Material) {
       }
     }
   }
+  return { align, animate }
 }
