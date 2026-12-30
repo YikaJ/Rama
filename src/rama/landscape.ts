@@ -4,7 +4,7 @@ import * as T from 'three'
 import { Batch, canvas, texture, flat, ring, group } from './kit'
 import { memorials, fountainZ, random, tau, sideWalk } from './plan'
 import { groundAt, pitch, walkBack, walkCount } from './grade'
-import { grainMap } from '../opening/fabric'
+import { grainMap } from '../rendering/grain'
 
 // Sample in metres, even on the long sides of instanced objects. The same
 // noise field keeps adjacent slabs and different island LODs in register.

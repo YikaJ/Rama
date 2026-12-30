@@ -1,7 +1,17 @@
+import {
+  createEngine,
+  preparePrograms,
+  warmupPass,
+  planarCapture,
+  SceneSlot,
+  resolveGLSL,
+  profiles,
+  readQuality,
+  type Quality,
+} from './rendering'
 import { filmAmount, filmColor } from './lighting/filmColor'
 import { pageURL } from './scene/paths.ts'
 import { residentialCamera } from './scene/residentialCamera'
-import { SceneSlot } from './scene/residency'
 import { stationOperations } from './stationOperations'
 import { renderComparison } from './scene/renderComparison'
 import { stationOutput } from './scene/stationOutput'
@@ -9,9 +19,6 @@ import { ShuttleResidence } from './models/ferry/residence'
 import { BoardingDepth } from './boardingDepth'
 import { boarding } from './boarding'
 import { mannequin } from './models/mannequin'
-import { profiles, readQuality, type Quality } from './quality'
-import { createEngine } from './rendering/engine'
-import { resolveGLSL } from './rendering/resolve'
 import type { Reflector } from 'three/addons/objects/Reflector.js'
 import {
   recordDraw,
@@ -328,6 +335,9 @@ function drawScene(probe: ReturnType<ReturnType<typeof renderComparison>['sample
       }
     }
   }
+  if (bay?.visible && id === 'shuttle' && !probe?.skip && !probe?.empty) {
+    reflectApron?.(renderer, scene, camera, performance.now() * 0.001)
+  }
   contact.enabled = live && id === 'shuttle'
   gradeFocus.value = contact.enabled && aboard() ? onboard?.focus.amount ?? 0 : 0
   if (contact.enabled) {
@@ -548,10 +558,13 @@ engine.attach(({ scene: [pw, ph], upscale }) => {
 }, false)
 function resize() {
   const w = innerWidth, h = innerHeight
-  engine.resize(w, h, id === 'shuttle' || id === 'station' || id === 'ring' ? quality : 'high')
-  camera.aspect = w / h
+  engine.resizeView(
+    camera,
+    w,
+    h,
+    id === 'shuttle' || id === 'station' || id === 'ring' ? quality : 'high',
+  )
   offset()
-  camera.updateProjectionMatrix()
   scene.background = id === 'shuttle' && inBay ? night : background
   const ratio = camera.aspect / 1.6
   background.repeat.set(Math.min(1, ratio), Math.min(1, 1 / ratio))
@@ -570,6 +583,7 @@ export function offset() {
 const night = new T.Color(0x05080d)
 const atmosphere = new T.FogExp2(0x223748, 0.0085)
 let bay: T.Group | undefined
+let reflectApron: ReturnType<typeof planarCapture> | undefined
 let inBay = true
 const accent = new T.PointLight(0xff843a, 0, 31)
 accent.position.set(-12, 1, 12)
@@ -583,6 +597,7 @@ function lightRig() {
     bay = hangar()
     scene.add(bay)
     const mirror = bay.getObjectByName('apron') as Reflector
+    reflectApron = planarCapture(mirror)
     setMirror(mirror)
   }
   if (bay) bay.visible = stage
@@ -1102,41 +1117,33 @@ async function warmCabin() {
   if (prepared) return
   // Compile while targeting the same linear HDR format as RenderPass.
   // Scene traversal includes the cockpit even before its doors unlock.
-  const target = renderer.getRenderTarget()
-  let done: Promise<unknown>
-  try {
-    if (live) renderer.setRenderTarget(post.readBuffer)
-    done = renderer.compileAsync(scene, camera)
-  } finally {
-    renderer.setRenderTarget(target)
-  }
-  const textures = new Set<T.Texture>()
-  for (const group of [onboard!.frame, model])
-    group.traverse((o) => {
-      if (o instanceof T.Mesh && o.material.map instanceof T.Texture)
-        textures.add(o.material.map)
-    })
-  for (const map of textures) renderer.initTexture(map)
-  await done
+  await preparePrograms(
+    renderer,
+    scene,
+    camera,
+    live ? post.readBuffer : renderer.getRenderTarget(),
+    [onboard!.frame, model],
+  )
   if (!onboard || !aboard()) return
-  const small = new T.WebGLRenderTarget(48, 32, {
-    type: live ? T.HalfFloatType : T.UnsignedByteType,
+  const survey = warmupPass(renderer, 48, 32, {
+    type: live ? post.readBuffer.texture.type : T.UnsignedByteType,
   })
   const lens = new T.PerspectiveCamera(88, 1.5, 0.052, 185)
   const apron = bay?.getObjectByName('apron'),
     visible = apron?.visible
   try {
     if (apron) apron.visible = false
-    renderer.setRenderTarget(small)
-    onboard.prime((eye, look) => {
-      lens.position.copy(eye)
-      lens.lookAt(look)
-      renderer.render(scene, lens)
-    })
+    const cabin = onboard
+    survey.draw(() =>
+      cabin.prime((eye, look) => {
+        lens.position.copy(eye)
+        lens.lookAt(look)
+        renderer.render(scene, lens)
+      }),
+    )
   } finally {
     if (apron) apron.visible = !!visible
-    renderer.setRenderTarget(target)
-    small.dispose()
+    survey.dispose()
     sun.shadow.needsUpdate = true
   }
   prepared = true
@@ -1148,19 +1155,17 @@ async function warmCabin() {
 function warmGallery() {
   const city = operations
   if (!city || !live) return
-  const previous = renderer.getRenderTarget()
-  const small = new T.WebGLRenderTarget(64, 36, {
-    type: T.HalfFloatType,
+  const survey = warmupPass(renderer, 64, 36, {
+    type: post.readBuffer.texture.type,
     depthTexture: new T.DepthTexture(64, 36, T.UnsignedIntType),
   })
   const saved = camera.clone()
   const aim = new T.Vector3()
   function prime() {
     city!.prepare('')
-    if (!city!.background(renderer, small, '')) {
-      renderer.setRenderTarget(small)
-      renderer.render(scene, camera)
-    }
+    survey.draw((small) => {
+      if (!city!.background(renderer, small, '')) renderer.render(scene, camera)
+    })
     city!.rendered()
   }
   try {
@@ -1189,8 +1194,7 @@ function warmGallery() {
     }
   } finally {
     camera.copy(saved, false)
-    renderer.setRenderTarget(previous)
-    small.dispose()
+    survey.dispose()
     sun.shadow.needsUpdate = true
   }
 }

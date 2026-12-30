@@ -5,9 +5,11 @@ import { passageDoors, type PassageDoor } from './models/ferry/passageDoors'
 import type { GateId } from './models/ferry/layout'
 import { stepControls } from './stepControls'
 import * as T from 'three'
+import { SceneView } from './rendering/visibility'
 import { releaseOwned, geometryBudget } from './scene/resources'
 import { thirdPerson } from './scene/thirdPerson'
-import { radians } from './boardingCamera'
+import { boardingSpace } from './boardingCamera'
+import { radians } from './scene/followCamera'
 import {
   boardingStairs,
   cabinDoors,
@@ -71,13 +73,15 @@ export function boarding(
     frame,
   )
   const ownedBytes = geometryBudget(frame).bytes
-  const frustum = new T.Frustum(),
-    projectionView = new T.Matrix4()
+  const view = new SceneView()
+  const {frustum} = view
   const portal = new T.Box3(
     new T.Vector3(-deck.portal - 0.09, deck.main - 0.07, -7.94),
     new T.Vector3(deck.portal + 0.09, 1.96, -7.56),
   )
   const player = thirdPerson(camera, actor, canvas, {
+    space: boardingSpace,
+    deckGait: true,
     gates: () => hatches.clear,
     floor: (p) => floorAt(p.x, p.z),
     pace: (fast) => paceAt(p.x, p.z, fast, test >= 0 ? undefined : pace.rates),
@@ -307,12 +311,7 @@ export function boarding(
   function visibility() {
     // The partition is the only sightline out of the hold. Test the
     // complete aperture even when focus changes the field of view.
-    frustum.setFromProjectionMatrix(
-      projectionView.multiplyMatrices(
-        camera.projectionMatrix,
-        camera.matrixWorldInverse,
-      ),
-    )
+    view.update(camera)
     let enclosed = false
     if (
       camera.position.z > -7.48 &&

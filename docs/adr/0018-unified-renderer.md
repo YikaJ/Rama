@@ -35,14 +35,12 @@ P 面板展示场景尺寸、相对 screen 的宽度百分比和输出尺寸。�
 
 ## 接入新内容
 
-在已有连续世界里新增地点时，把几何挂到现有场景，随世界更新可见性和灯光。例如站台、电梯、车厢与公园共用同一个漫游入口。只有独立加载的世界才创建渲染器。
+共享入口、独立示例和按需接入的能力见 [0021 · 场景复用](0021-shared-rendering.md)。在已有连续世界里新增地点时，把几何挂到现有场景，随世界更新可见性和灯光。例如站台、电梯、车厢与公园共用同一个漫游入口。只有独立加载的世界才创建渲染器。
 
 ```ts
 const {engine, renderer, post} = createSceneRenderer(canvas)
 function resize() {
-  engine.resize(innerWidth, innerHeight, readQuality())
-  camera.aspect = innerWidth / innerHeight
-  camera.updateProjectionMatrix()
+  engine.resizeView(camera, innerWidth, innerHeight, readQuality())
 }
 engine.watch(resize)
 resize()

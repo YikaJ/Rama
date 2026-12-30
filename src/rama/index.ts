@@ -1,10 +1,9 @@
+import { createSceneRenderer, readQuality, toggleFrameMeter, prepareOnce } from '../rendering'
 import * as T from 'three'
 import { launch } from '../scene/launch'
 import { pageURL, linkTo, replacePage } from '../scene/paths'
 import { paintAtlas } from './atlas'
 import { cylinder } from './hull'
-import { readQuality } from '../quality'
-import { createSceneRenderer } from '../rendering/film'
 import { parkMaps } from './ground'
 import { garden, islandSection } from './garden'
 import { districts, mapUV, point, radius, mainView } from './plan'
@@ -106,8 +105,8 @@ export async function startRama() {
   launch.progress(80, '罗摩号', '准备镜头')
   await launch.paint()
   const quality = readQuality()
-  let park: ReturnType<typeof garden> | undefined
-  let section: ReturnType<typeof islandSection> | undefined
+  let park: Awaited<ReturnType<typeof garden>> | undefined
+  let section: Awaited<ReturnType<typeof islandSection>> | undefined
   let active = '',
     pose = views.city,
     up = new T.Vector3(0, 1, 0)
@@ -116,12 +115,9 @@ export async function startRama() {
     dir = new T.Vector3()
   let dirty = true,
     last = 0,
-    time = 0,
-    ms = 0,
-    frames = 0
+    time = 0
   function resize() {
-    engine.resize(innerWidth, innerHeight, quality)
-    camera.aspect = innerWidth / innerHeight
+    engine.resizeView(camera, innerWidth, innerHeight, quality)
     dirty = true
     if (!map.hidden) arrange()
   }
@@ -149,14 +145,45 @@ export async function startRama() {
     chart.firstChild!.textContent = open ? '返回场景 ' : '全城展开图 '
     dirty = true
   }
+  const prepareSection = prepareOnce(async () => {
+    await parkMaps().ready
+    return islandSection()
+  })
+  const prepareGround = prepareOnce(async () => {
+    await parkMaps().ready
+    const ground = await garden(renderer, city, quality)
+    const warm = new T.PerspectiveCamera(60, 16 / 9, 0.17, 2600)
+    ground.prepareLighting()
+    await post.prepare(ground.scene, warm, [views.rose, views.park], (angle) => {
+      warm.position.set(...angle.eye)
+      warm.lookAt(...angle.target)
+      warm.fov = angle.fov
+      warm.updateProjectionMatrix()
+      ground.update(0, warm, { day: dial.light, warming: true })
+      renderer.render(ground.scene, warm)
+    })
+    return ground
+  })
   let viewRequest = 0
   async function show(key: string, idx = -1, line?: Line): Promise<void> {
     const request = ++viewRequest
     const district = districts[idx]
     if (district) key = district.s === 0 && district.a === 0 ? 'park' : 'city'
-    if (!park && key !== 'city' && key !== 'section') {
-      await parkMaps().ready
-      if (request !== viewRequest) return
+    const heading = $('rama').querySelector<HTMLElement>('h1 span')!
+    heading.textContent = pose.name
+    if (key !== 'city' && (key === 'section' ? !section : !park)) {
+      heading.textContent = '正在准备' + views[key].name
+      try {
+        if (key === 'section') section = await prepareSection()
+        else park = await prepareGround()
+        if (request !== viewRequest) return
+      } catch (error) {
+        if (request !== viewRequest) return
+        if (!active) throw error
+        console.error(error)
+        heading.textContent = '载入中断，请重选地点'
+        return
+      }
     }
     toggleMap(false)
     pose = views[key] ?? views.city
@@ -218,31 +245,7 @@ export async function startRama() {
     camera.near = close ? 0.17 : 12
     camera.far = close ? 2600 : 78000
     $('legend').hidden = key !== 'section'
-    if (key === 'section') section ??= islandSection()
-    else if (close && !park) {
-      park = garden(renderer, city, quality)
-      // Warm both sides of the reservoir before exposing the ground camera.
-      renderer.toneMapping = T.ACESFilmicToneMapping
-      const warm = camera.clone(),
-        sample = new T.WebGLRenderTarget(64, 36)
-      const previous = renderer.getRenderTarget()
-      renderer.setRenderTarget(sample)
-      try {
-        for (const angle of [views.rose, views.park]) {
-          warm.position.set(...angle.eye)
-          warm.lookAt(...angle.target)
-          warm.fov = angle.fov
-          warm.aspect = 16 / 9
-          warm.updateProjectionMatrix()
-          park.update(0, warm)
-          renderer.render(park.scene, warm)
-        }
-      } finally {
-        renderer.setRenderTarget(previous)
-        sample.dispose()
-      }
-    }
-    $('rama').querySelector('h1 span')!.textContent = pose.name
+    heading.textContent = pose.name
     $('explorer')
       .querySelectorAll<HTMLButtonElement>('[data-view]')
       .forEach((b) => b.setAttribute('aria-pressed', String(key === b.dataset.view)))
@@ -305,8 +308,8 @@ export async function startRama() {
     .forEach((b) => {
       b.onclick = () => show(b.dataset.view!)
       if (!['city', 'section'].includes(b.dataset.view!))
-        b.onpointerenter = () => {
-          parkMaps()
+        b.onpointerenter = b.onfocus = () => {
+          if (!park) void prepareGround().catch(() => {})
         }
     })
   const opts = pageURL().searchParams
@@ -373,7 +376,7 @@ export async function startRama() {
       dirty = true
     }
     if (e.code === 'KeyP') {
-      $('meter').hidden = !$('meter').hidden
+      toggleFrameMeter(engine, $('meter'))
       dirty = true
     }
     if (e.code === 'KeyM') {
@@ -437,29 +440,13 @@ export async function startRama() {
         section.jets(time, surface.height)
         post.lens.daylight = 0
       } else if (park) {
-        park.update(time, camera, '', 1, true, undefined, 1, engine.layout, light)
+        park.update(time, camera, { frame: engine.layout, day: light })
         post.lens.daylight = 1
       }
       post.lens.exposure = post.lens.daylight ? 0.9 : 1
       post.sun.copy(light.direction)
       post.draw(scene, camera, time)
     })
-    if (elapsed > 0 && elapsed < 500) {
-      ms += elapsed
-      frames++
-    }
-    if (ms >= 800) {
-      const r = renderer.info.render
-      $('meter').textContent =
-        ((1000 * frames) / ms).toFixed(1) +
-        ' fps   ' +
-        r.calls +
-        ' calls   ' +
-        r.triangles.toLocaleString() +
-        ' tris\n' +
-        engine.description
-      ms = frames = 0
-    }
   }
   draw(performance.now())
   renderer.setAnimationLoop(draw)

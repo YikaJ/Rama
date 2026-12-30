@@ -1,3 +1,5 @@
+import type { RenderEngine } from './engine'
+
 export type Metrics = {
   fps: number
   /** Percentiles and maximum of draw-start intervals, in milliseconds. */
@@ -56,6 +58,7 @@ export class FrameStats {
   duration = 0
   max = 0
   slow = 0
+  late = 0
   overBudget = 0
   calls = 0
   triangles = 0
@@ -66,17 +69,12 @@ export class FrameStats {
     this.intervals.add(ms)
     this.duration += ms
     this.max = Math.max(this.max, ms)
+    if (ms > 20) this.late++
     if (ms > 33.34) this.slow++
     if (ms > 1000 / 60) this.overBudget++
   }
 
-  draw(
-    ms: number,
-    calls: number,
-    triangles: number,
-    geometries: number,
-    textures: number,
-  ) {
+  draw(ms: number, calls: number, triangles: number, geometries: number, textures: number) {
     this.submit.add(ms)
     this.calls = Math.max(this.calls, calls)
     this.triangles = Math.max(this.triangles, triangles)
@@ -113,7 +111,7 @@ export class FrameStats {
 }
 
 /** One instance per measured quality run. Reset before changing tiers or clocks. */
-export class FerryStats {
+export class FrameHistory {
   private overall = new FrameStats()
   private actions = new Map<string, FrameStats>()
   private previous?: FrameStats
@@ -153,17 +151,13 @@ export class FerryStats {
     geometries: number,
     textures: number,
   ): void {
-    if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs)
-      return
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs) return
     if (this.previous && startMs < this.previousStart) return
     // The preceding draw owns the elapsed interval even across a cue change.
     // The last draw has no known interval; never fabricate one from CPU time.
     if (this.previous) {
       const elapsed = startMs - this.previousStart
-      if (
-        this.spikes.length < 8 ||
-        elapsed > this.spikes[this.spikes.length - 1].intervalMs
-      ) {
+      if (this.spikes.length < 8 || elapsed > this.spikes[this.spikes.length - 1].intervalMs) {
         this.spikes.push({
           area: this.previousName,
           atSeconds: this.overall.duration / 1000,
@@ -205,4 +199,36 @@ export class FerryStats {
     )
     return { overall: this.overall.metrics(), byAction }
   }
+}
+
+// Scene labels and extra diagnostics stay in the owning screen.
+export function toggleFrameMeter(engine: RenderEngine, panel: HTMLElement, extra?: () => string) {
+  panel.hidden = !panel.hidden
+  if (panel.hidden) {
+    engine.observe()
+    return
+  }
+  panel.textContent = '正在采样…'
+  engine.observe((s) => {
+    const r = engine.renderer.info.render
+    panel.textContent = [
+      s.fps.toFixed(1) + ' fps   ' + r.calls + ' calls   ' + r.triangles.toLocaleString() + ' tris',
+      engine.description,
+      extra?.(),
+      s.late +
+        ' / ' +
+        s.frames +
+        ' 帧 >20ms    P95 ' +
+        s.p95.toFixed(1) +
+        '   P99 ' +
+        s.p99.toFixed(1) +
+        ' ms',
+      '提交 P95 ' +
+        s.cpuP95.toFixed(1) +
+        ' ms' +
+        (s.gpuP95 ? '   WebGL GPU P95 ' + s.gpuP95.toFixed(1) + ' ms' : ''),
+    ]
+      .filter(Boolean)
+      .join('\n')
+  })
 }

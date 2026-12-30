@@ -1,11 +1,11 @@
 import * as T from 'three'
+import { SceneView } from '../rendering/visibility'
 
 // Static service hardware shares a draw per finish. Reorder its triangles
 // once along the shaft without moving any vertices or splitting materials.
 // Every range is conservative: long conduits retain their full span.
 export function serviceVisibility(...groups: T.Group[]) {
-  const view = new T.Frustum(),
-    vp = new T.Matrix4()
+  const view = new SceneView()
   const clips: ((frustum: T.Frustum) => void)[] = []
   function clip(box: T.Box3, apply: (a: number, b: number) => void) {
     const { min, max } = box
@@ -92,9 +92,6 @@ export function serviceVisibility(...groups: T.Group[]) {
       })
     })
   return (camera: T.PerspectiveCamera) => {
-    view.setFromProjectionMatrix(
-      vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
-    )
-    for (const update of clips) update(view)
+    if (view.update(camera).changed) for (const update of clips) update(view.frustum)
   }
 }

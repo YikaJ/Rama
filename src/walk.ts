@@ -16,7 +16,7 @@ import { caseAudio } from './caseAudio'
 import { framePlan } from './scene/framePlan'
 import { cinematic } from './scene/cinematic'
 import { thirdPerson } from './scene/thirdPerson'
-import type { CameraSpace } from './boardingCamera'
+import type { CameraSpace } from './scene/followCamera'
 
 const { clamp, smoothstep, smootherstep } = T.MathUtils
 const orientation = new T.Quaternion().setFromAxisAngle(
@@ -27,7 +27,7 @@ const yard = (x: number, y: number, z: number) =>
   new T.Vector3(z + galleryX, quay.floor + y, quay.radius - x)
 const plane = () => 0.01
 const doorZone = (z: number) => Math.abs(z) <= 0.43 + radius
-export const gallerySpace: CameraSpace = {
+export const gallerySpace: CameraSpace<Clearances> = {
   floorAt: plane,
   clearAt(x, z, r, gates, eye) {
     if (

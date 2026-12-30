@@ -128,3 +128,152 @@ test('an extra coverage pass gives way before native pixels and incomplete GPU t
   assert.equal(engine.layout.upscale, false)
   assert.deepEqual(sizes, [[3424, 1964]])
 })
+
+test('a new world can import the public renderer without loading an existing world or a vehicle', async () => {
+  const { build } = await import('esbuild')
+  const { metafile } = await build({
+    entryPoints: ['src/rendering/index.ts', 'src/scene/thirdPerson.ts', 'examples/renderer/main.ts'],
+    outdir: 'dev-only',
+    bundle: true,
+    packages: 'external',
+    write: false,
+    metafile: true,
+    format: 'esm',
+  })
+  const inputs = Object.keys(metafile.inputs)
+  assert.ok(inputs.includes('src/rendering/engine.ts'))
+  assert.ok(inputs.includes('examples/renderer/main.ts'))
+  assert.deepEqual(
+    inputs.filter((p) => /^src\/(?:opening|rama|story|models)\//.test(p)),
+    [],
+  )
+})
+
+test('a single live meter spans the current viewport, skips untimed draws and stops when closed', async (t) => {
+  const { engine } = await renderer(t)
+  const { PerspectiveCamera } = await import('three')
+  const cam = new PerspectiveCamera(62, 1, 0.05, 1600)
+  engine.resizeView(cam, 1712, 982, 'high', 2)
+  assert.equal(cam.aspect, 1712 / 982)
+  assert.ok(
+    Math.abs(cam.projectionMatrix.elements[5] / cam.projectionMatrix.elements[0] - cam.aspect) < 1e-7,
+  )
+  engine.resizeView(cam, 0, 0, 'high', 1)
+  assert.equal(cam.aspect, 1712 / 982)
+  const reports = []
+  Object.assign(engine.renderer.info, {
+    render: { calls: 4, triangles: 328 },
+    memory: { textures: 2, geometries: 8 },
+  })
+  engine.observe((report) => reports.push(report))
+  engine.gpu.read = () => ({ area: 'exterior', ms: 8 })
+  const frame = (ms = 16) => engine.frame(ms, 'exterior', () => {}, 'fixed')
+  frame(8200)
+  for (let i = 0; i < 64; i++) frame()
+  engine.frame(9000, 'warmup', () => {}, 'untimed')
+  frame(5400)
+  for (let i = 0; i < 64; i++) frame()
+  assert.equal(reports.length, 0)
+  engine.resetTiming()
+  frame(400)
+  for (let i = 0; i < 112; i++) frame(i === 4 ? 32 : 16)
+  assert.equal(reports.length, 1)
+  const r = reports[0]
+  assert.equal(r.frames, 112)
+  assert.equal(r.late, 1)
+  assert.equal(r.p95, 16)
+  assert.equal(r.max, 32)
+  assert.equal(r.gpuP95, 8)
+  assert.equal(r.triangles, 328)
+  engine.observe()
+  for (let i = 0; i < 150; i++) frame()
+  assert.equal(reports.length, 1)
+})
+
+test('disposing a world detaches screen and DPI listeners and stops the frame callback', async (t) => {
+  const { engine } = await renderer(t)
+  const before = globalThis.window
+  t.after(() => {
+    if (before) globalThis.window = before
+    else delete globalThis.window
+  })
+  const events = new EventTarget(),
+    screens = []
+  globalThis.window = Object.assign(events, {
+    devicePixelRatio: 1,
+    matchMedia: () => {
+      const next = new EventTarget()
+      screens.push(next)
+      return next
+    },
+  })
+  let changes = 0,
+    disposed = 0
+  engine.renderer.setAnimationLoop = (callback) => assert.equal(callback, null)
+  engine.renderer.dispose = () => {
+    disposed++
+  }
+  engine.watch(() => changes++)
+  events.dispatchEvent(new Event('resize'))
+  screens[0].dispatchEvent(new Event('change'))
+  assert.equal(changes, 2)
+  engine.dispose()
+  events.dispatchEvent(new Event('resize'))
+  screens[1].dispatchEvent(new Event('change'))
+  assert.equal(disposed, 1)
+  assert.equal(changes, 2)
+})
+
+test('an independent layered shot specifies its own depth range and cannot leak it into the next frame', async (t) => {
+  const vite = await createServer({
+    configFile: false,
+    server: { middlewareMode: true, watch: null, hmr: false, ws: false },
+    optimizeDeps: { noDiscovery: true },
+  })
+  t.after(() => vite.close())
+  const { film } = await vite.ssrLoadModule('/src/rendering/film.ts')
+  const { PerspectiveCamera, Group, Scene } = await import('three')
+  const scene = new Scene(),
+    camera = new PerspectiveCamera(62, 1.65, 0.05, 280)
+  const { near, far } = camera
+  const layers = { distant: new Group(), foreground: new Group(), sky: new Group(), near: 71, far: 89000 }
+  layers.sky.visible = false
+  const draws = []
+  let fail = 0
+  const gl = {
+    autoClear: true,
+    shadowMap: { needsUpdate: true },
+    extensions: { has: () => true },
+    setRenderTarget() {},
+    clearDepth() {
+      draws.push('clear')
+    },
+    render(root, lens) {
+      if (root !== scene) return
+      draws.push([
+        lens.near,
+        lens.far,
+        layers.distant.visible,
+        layers.foreground.visible,
+        this.shadowMap.needsUpdate,
+      ])
+      if (fail === draws.length) throw Error('cancel shot')
+    },
+  }
+  const pipeline = film(gl)
+  pipeline.resize({ scene: [720, 540], samples: 2, upscale: false })
+  for (fail of [1, 3, 0]) {
+    draws.length = 0
+    const act = () => pipeline.draw(scene, camera, 0, layers)
+    if (fail) assert.throws(act, /cancel shot/)
+    else {
+      act()
+      assert.deepEqual(draws, [[71, 89000, true, false, false], 'clear', [near, far, false, true, true]])
+    }
+    assert.ok(layers.distant.visible && layers.foreground.visible && !layers.sky.visible)
+    assert.ok(gl.autoClear && gl.shadowMap.needsUpdate)
+    assert.equal(camera.near, near)
+    assert.equal(camera.far, far)
+  }
+  pipeline.dispose()
+})

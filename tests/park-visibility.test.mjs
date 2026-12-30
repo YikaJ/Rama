@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { Group, PerspectiveCamera, Matrix4, Vector3, Frustum, PlaneGeometry, Scene, Vector4 } from 'three'
 import { createServer } from 'vite'
 import { Reflector } from 'three/addons/objects/Reflector.js'
-import { planarCapture } from '../src/rama/planar.ts'
+import { planarCapture } from '../src/rendering/planar.ts'
 import { sunlight } from '../src/rama/daylight.ts'
 import { flowerPlan } from '../src/rama/flowerPlan.ts'
 
@@ -13,7 +13,7 @@ const vite = await createServer({
   optimizeDeps: { noDiscovery: true },
 })
 test.after(() => vite.close())
-const { parkView } = await vite.ssrLoadModule('/src/rama/kit.ts')
+const { SceneView } = await vite.ssrLoadModule('/src/rendering/visibility.ts')
 
 function cameraAt(x, y, z, tilt = 0) {
   const c = new PerspectiveCamera(62, 16 / 9, 0.039, 2600)
@@ -88,7 +88,7 @@ test('the winding flower path keeps individual blooms in view without submitting
   const c = cameraAt(23, 1.83, 30, -0.25)
   const view = frustum(c),
     p = new Vector3()
-  update(0, parkView()(c, new Matrix4(), 982), day)
+  update(0, new SceneView().update(c, 982), day)
   const seen = drawSet(group)
   assert.ok(seen.roots.size > 600)
   for (const f of flowerPlan()) {
@@ -169,20 +169,20 @@ test('distant rail proxies close all seven loops and leave the inspected guidewa
 test('visibility tracks both the moving rail frame and the logical screen size', () => {
   const c = cameraAt(2, 4, 8),
     m = new Matrix4(),
-    query = parkView()
-  const view = query(c, m, 982)
+    query = new SceneView()
+  const view = query.update(c, 982, m)
   assert.equal(view.changed, true)
   assert.ok(view.eye.equals(c.position))
   assert.ok(view.frustum.containsPoint(new Vector3(2, 4, 0)))
-  assert.equal(query(c, m, 982).changed, false)
+  assert.equal(query.update(c, 982, m).changed, false)
   m.makeRotationZ(0.2).setPosition(200, 0, 0)
-  assert.ok(query(c, m, 982).changed)
+  assert.ok(query.update(c, 982, m).changed)
   assert.ok(!view.frustum.containsPoint(new Vector3(2, 4, 0)))
   const expected = new Vector3(2, 4, 0).applyMatrix4(m.clone().invert())
   assert.ok(view.frustum.containsPoint(expected))
   assert.ok(view.eye.clone().applyMatrix4(m).distanceTo(c.position) < 1e-6)
   const f = view.focal
-  assert.equal(query(c, m, 491).changed, true)
+  assert.equal(query.update(c, 491, m).changed, true)
   assert.equal(view.focal, f / 2)
 })
 

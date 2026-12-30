@@ -1,10 +1,11 @@
 import * as T from 'three'
-import { visibleInstances, type ParkView } from './kit'
+import { visibleInstances } from '../rendering/instances'
+import type { SceneView } from '../rendering/visibility'
 import { parkMaps } from './ground'
 import { groundAt, islandGrade } from './grade'
 import { plantersByPath } from './grounds'
 import { grove } from './grove'
-import { windGLSL, plantShadowGLSL } from './wind'
+import { windGLSL, plantShadowGLSL } from '../rendering/foliage'
 import { random, tau, fountainZ } from './plan'
 
 // Deciduous understorey in broken drifts. Slow soil changes are shared
@@ -184,7 +185,7 @@ export function forestFloor(root: T.Group) {
       total = far.mesh.count
     }
   })
-  return (t: number, view: ParkView) => {
+  return (t: number, view: SceneView) => {
     weather.value = t
     if (view.changed) for (const batch of batches) batch(view.frustum, view.eye, view.focal)
   }

@@ -1,9 +1,10 @@
 import * as T from 'three'
-import type { ParkView } from './kit'
+import type { SceneView } from '../rendering/visibility'
+import { uploadInstances, uploadPrefix } from '../rendering/instances'
 import { parkMaps } from './ground'
 import { grove } from './grove'
 import { random, tau } from './plan'
-import { windGLSL, plantShadowGLSL } from './wind'
+import { windGLSL, plantShadowGLSL } from '../rendering/foliage'
 import type { Quality } from '../quality'
 
 // A gust travels across the entire planting in world metres. The trunk is
@@ -348,7 +349,7 @@ export function canopy(root: T.Group, quality: Quality) {
   const all = groups.flat()
   const bounds = new T.Box3()
   const timber = new T.Color()
-  return (elapsed: number, camera: T.PerspectiveCamera, view: ParkView, direction: T.Vector3) => {
+  return (elapsed: number, camera: T.PerspectiveCamera, view: SceneView, direction: T.Vector3) => {
     for (const key of keys) key.copy(direction)
     primary = camera
     time.value = elapsed
@@ -392,14 +393,8 @@ export function canopy(root: T.Group, quality: Quality) {
       // Don't ask the vertex shader to process sprays that are invisible
       // on every tree in the batch, even for the most detailed instance.
       leaves.geometry.setDrawRange(0, Math.ceil(coverage) * 6)
-      requested.needsUpdate = true
-      for (const mesh of [leaves, bark, twigs]) {
-        mesh.count = total
-        mesh.visible = mesh.count > 0
-        if (!mesh.visible) continue
-        mesh.instanceMatrix.needsUpdate = true
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
-      }
+      uploadPrefix(requested, total)
+      for (const mesh of [leaves, bark, twigs]) uploadInstances(mesh, total)
     }
   }
 }

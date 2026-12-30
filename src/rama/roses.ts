@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Batch } from './kit'
-import { windGLSL } from './wind'
+import { windGLSL } from '../rendering/foliage'
 
 // Use the world position of each vertex. Touching stems, leaves and
 // flowers follow exactly the same displacement, including their bases.

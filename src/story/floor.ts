@@ -1,5 +1,5 @@
 import { FootprintIndex, type Footprint } from '../scene/footprintIndex.ts'
-import type { CameraSpace } from '../boardingCamera'
+import type { CameraSpace } from '../scene/followCamera'
 import type { Room } from './script'
 
 export const anchors: Record<string, [number, number, number]> = {

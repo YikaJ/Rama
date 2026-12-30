@@ -1,4 +1,4 @@
-import type { CameraSpace } from '../boardingCamera'
+import type { CameraSpace } from '../scene/followCamera'
 import { flowerPath } from './flowerPlan.ts'
 import { parkBounds, lawnClear, islandPath } from './grounds.ts'
 import { fountainZ, lakeLiftX, liftZ, sideWalk, quayEdge, quayWidth, quayTop } from './plan.ts'

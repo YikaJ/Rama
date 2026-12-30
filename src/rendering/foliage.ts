@@ -15,7 +15,7 @@ float gustAt(vec3 p){
 export const plantShadowGLSL = `
 #include <shadowmap_pars_fragment>
 #if defined(USE_SHADOWMAP) && defined(SHADOWMAP_TYPE_PCF_SOFT)
-float parkPlantShadow(sampler2D surface,vec2 size,float intensity,float bias,float blur,vec4 coord){
+float foliageShadow(sampler2D surface,vec2 size,float intensity,float bias,float blur,vec4 coord){
   vec3 q=coord.xyz/coord.w;
   q.z+=bias;
   if(any(lessThan(q.xy,vec2(0.))) || any(greaterThan(q,vec3(1.))))return 1.;
@@ -28,6 +28,6 @@ float parkPlantShadow(sampler2D surface,vec2 size,float intensity,float bias,flo
   float d=texture2DCompare(surface,base+stepSize,q.z);
   return mix(1.,mix(mix(a,b,f.x),mix(c,d,f.x),f.y),intensity);
 }
-#define getShadow parkPlantShadow
+#define getShadow foliageShadow
 #endif
 `

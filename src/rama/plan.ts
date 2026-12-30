@@ -21,9 +21,7 @@ export function point(s: number, a: number, h = 0): [number, number, number] {
 export function mapUV(s: number, a: number) {
   return [atArc(s) / circumference + 0.5, a / length + 0.5] as const
 }
-export function random(seed: number) {
-  return () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
-}
+export { random } from '../scene/random.ts'
 export type District = {
   name: string
   en: string

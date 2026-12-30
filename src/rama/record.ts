@@ -1,13 +1,11 @@
+import { createSceneRenderer, readQuality, toggleFrameMeter } from '../rendering'
 import { enterFullscreen, touchGame } from '../scene/phone'
 import { ambience, waterCheck } from './listen'
 import { parkReveal } from './reveal'
 import * as T from 'three'
 import { pageURL, linkTo } from '../scene/paths'
 import { launch } from '../scene/launch'
-import { readQuality } from '../quality'
-import { FrameStats } from '../ferryStats'
 import { caseAudio } from '../caseAudio'
-import { createSceneRenderer } from '../rendering/film'
 import { recorderOptics } from '../lighting/optics'
 import { cylinder } from './hull'
 import { paintAtlas } from './atlas'
@@ -130,7 +128,7 @@ export async function recording() {
   const [assets, tiles] = await ready
   launch.progress(50, '罗摩号 · ' + destination, '准备公园与月季花径')
   await launch.paint()
-  const park = garden(renderer, city, quality, true, true)
+  const park = await garden(renderer, city, quality, true, true)
   const hall = buildHall(renderer, park.scene, quality, assets)
   const { actor, light, look, relax } = await parkActor(renderer, hall.room, hall.uniforms)
   launch.progress(80, '罗摩号 · ' + destination, '准备过肩镜头')
@@ -160,17 +158,13 @@ export async function recording() {
   function size() {
     const w = bench?.width ?? innerWidth,
       h = bench?.height ?? innerHeight
-    engine.resize(w, h, quality, bench?.dpr)
-    camera.aspect = w / h
-    camera.updateProjectionMatrix()
+    engine.resizeView(camera, w, h, quality, bench?.dpr)
   }
   size()
   engine.watch(size)
   let time = 0,
     last = 0,
     hold = 0
-  let stats: FrameStats | undefined,
-    slow = 0
   let gi = true,
     flash = false,
     opening = false,
@@ -490,10 +484,15 @@ export async function recording() {
         reveal()
         break
       case 'KeyP':
-        meter.hidden = !meter.hidden
-        stats = meter.hidden ? undefined : new FrameStats()
-        slow = 0
-        meter.textContent = '正在采样…'
+        toggleFrameMeter(engine, meter, () =>
+          [
+            hall.bake.samples + ' spp · ' + hall.bake.depth + ' 次反弹',
+            (optics.float ? 'FP16' : '8 bit') +
+              (optics.hdr ? ' → HDR' : ' → SDR') +
+              (gi ? '   GI ON' : '   GI OFF') +
+              (fixed || !gi ? '   EV LOCK' : ''),
+          ].join('\n'),
+        )
         break
       case 'KeyG':
         gi = !gi
@@ -587,7 +586,7 @@ export async function recording() {
   surface.addEventListener('pointerdown', () => {
     if (!muted) enableAudio()
   })
-  function render(dt: number, surveyYaw?: number) {
+  function render(dt: number, survey?: { yaw: number }) {
     time += dt
     const sim = crane.paused ? 0 : dt * focus.tick(dt)
     check.tick(sim)
@@ -609,8 +608,8 @@ export async function recording() {
       actor.fade(0)
       trains.follow()
     } else input.cameraStep(dt, focus.amount)
-    if (surveyYaw !== undefined) {
-      camera.rotation.set(0.057, surveyYaw, 0, 'YXZ')
+    if (survey) {
+      camera.rotation.set(0.057, survey.yaw, 0, 'YXZ')
       camera.fov = 93
       camera.updateProjectionMatrix()
       camera.updateMatrixWorld()
@@ -641,20 +640,16 @@ export async function recording() {
     if (!journey.deck && !journey.lift) light(camera, day.direction)
     else hall.uniforms.casts.value = 0
     trains.light()
-    park.update(
-      simulation,
-      camera,
-      '',
-      1,
+    park.update(simulation, camera, {
       gi,
-      hall.transport.u,
-      check.pressure,
-      engine.layout,
+      beam: hall.transport.u,
+      waterPressure: check.pressure,
+      frame: engine.layout,
       day,
-      trains.frame,
-      journey.deck && !journey.lift,
-      contact(simulation),
-    )
+      rail: trains.frame,
+      onTrack: journey.deck && !journey.lift,
+      prints: contact(simulation),
+    })
     hall.transport.setSun(day.direction, day.direct, day.power)
     optics.u.solarWorld.value.copy(day.direction)
     optics.u.airLight.value.copy(day.haze).multiplyScalar(0.52 + 0.67 * day.fill)
@@ -741,64 +736,19 @@ export async function recording() {
     const rapid = journey.train && vehicle.leg.path && vehicle.phase === 'running' && !trains.overview
     const exposure = rapid ? T.MathUtils.smoothstep(vehicle.speed, 48, 790) * vehicle.leg.dir * 0.218 : 0
     optics.u.cabin.value.set(journey.center, journey.floor, platformZ, exposure)
-    if (surveyYaw === undefined) post.draw(park.scene, camera, time)
+    if (!survey) post.draw(park.scene, camera, time)
     else renderer.render(park.scene, camera)
   }
   function frame(now: number) {
     const elapsed = now - last
     last = now
     if (document.hidden || guide.open || map.open) return
-    const start = stats ? performance.now() : 0
-    const gpu = engine.frame(
+    engine.frame(
       elapsed,
       'record',
       () => render(Math.min(elapsed * 0.001, 0.08)),
       optics.hdr ? 'external' : 'adaptive',
     )
-    if (!stats || elapsed <= 0) return
-    const { render: r, memory: m } = renderer.info
-    stats.interval(elapsed)
-    stats.draw(performance.now() - start, r.calls, r.triangles, m.geometries, m.textures)
-    if (gpu) stats.gpu.add(gpu.ms)
-    if (elapsed > 20) slow++
-    if (stats.duration >= 1800) {
-      const sample = stats.metrics()
-      meter.textContent =
-        sample.fps.toFixed(1) +
-        ' fps   ' +
-        r.calls +
-        ' calls   ' +
-        r.triangles.toLocaleString() +
-        ' tris\n' +
-        engine.description +
-        '\n' +
-        hall.bake.samples +
-        ' spp · ' +
-        hall.bake.depth +
-        ' 次反弹\n' +
-        (optics.float ? 'FP16' : '8 bit') +
-        (optics.hdr ? ' → HDR' : ' → SDR') +
-        '   ' +
-        (gi ? 'GI ON' : 'GI OFF') +
-        (fixed || !gi ? '   EV LOCK' : '')
-      meter.textContent +=
-        '\n' +
-        slow +
-        ' / ' +
-        sample.frames +
-        ' 帧 >20ms' +
-        '    P95 ' +
-        sample.p95.toFixed(1) +
-        '   P99 ' +
-        sample.p99.toFixed(1) +
-        ' ms' +
-        '\n提交 P95 ' +
-        sample.cpuP95.toFixed(1) +
-        ' ms' +
-        (sample.gpuP95 ? '   WebGL GPU P95 ' + sample.gpuP95.toFixed(1) + ' ms' : '')
-      stats = new FrameStats()
-      slow = 0
-    }
   }
   // Exercise the shadow projection, the RSM gather and the alternate
   // lighting programs behind the loading curtain before control is live.
@@ -815,24 +765,9 @@ export async function recording() {
   flash = false
   launch.progress(93, '罗摩号 · ' + destination, '准备周围视野')
   await launch.paint()
-  await post.prepare(park.scene, camera)
-  // Linking a program does not upload geometry or initialise the native
-  // pipeline. Exercise the reverse and lateral views before opening input.
-  const surveyTarget = new T.WebGLRenderTarget(80, 48, {
-    type: optics.float ? T.HalfFloatType : T.UnsignedByteType,
-    samples: engine.layout?.samples ?? 0,
-  })
-  try {
-    for (const yaw of [Math.PI / 2, Math.PI, -Math.PI / 2]) {
-      renderer.setRenderTarget(surveyTarget)
-      render(0, yaw)
-      renderer.setRenderTarget(null)
-      await launch.paint()
-    }
-  } finally {
-    renderer.setRenderTarget(null)
-    surveyTarget.dispose()
-  }
+  await post.prepare(park.scene, camera, [Math.PI / 2, Math.PI, -Math.PI / 2], (yaw) =>
+    render(0, { yaw }),
+  )
   optics.u.first.value = 1
   render(0)
   launch.progress(96, '罗摩号 · ' + destination, '完成首帧')

@@ -1,16 +1,26 @@
 import * as T from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import { grainMap } from '../opening/fabric'
+import { grainMap } from './grain'
 import { filmAmount, filmColor, lensLight } from '../lighting/filmColor'
 import { createEngine, type TargetLayout } from './engine'
 import { resolveGLSL } from './resolve'
+import { preparePrograms, warmupPass, waitForUploads } from './passes'
+import { frameSlice } from '../scene/residency'
 
 export function createSceneRenderer(canvas: HTMLCanvasElement) {
   const engine = createEngine(canvas)
   const post = film(engine.renderer)
   engine.attach(post.resize)
-  return { engine, renderer: engine.renderer, post }
+  return {
+    engine,
+    renderer: engine.renderer,
+    post,
+    dispose() {
+      post.dispose()
+      engine.dispose()
+    },
+  }
 }
 
 export function reflections(renderer: T.WebGLRenderer) {
@@ -48,6 +58,14 @@ export type Optics = {
   lampY: number
   streak: number
 }
+export type DepthLayers = {
+  distant: T.Object3D
+  foreground: T.Object3D
+  sky: T.Object3D
+  near: number
+  far: number
+}
+
 export type Develop = (
   hdr: T.WebGLRenderTarget,
   highlights: T.Texture,
@@ -271,14 +289,7 @@ export function film(renderer: T.WebGLRenderer, develop?: Develop) {
     u.texel.value.set(1 / w, 1 / h)
     u.aspect.value = w / h
   }
-  function draw(
-    scene: T.Scene,
-    camera: T.PerspectiveCamera,
-    time: number,
-    far?: T.Group,
-    local?: T.Group,
-    sky?: T.Mesh,
-  ) {
+  function draw(scene: T.Scene, camera: T.PerspectiveCamera, time: number, layers?: DepthLayers) {
     u.lamp.value.set(lens.lampX, lens.lampY, lens.lampPower, lens.streak)
     u.scan.value = lens.scan
     u.t.value = time
@@ -309,28 +320,38 @@ export function film(renderer: T.WebGLRenderer, develop?: Develop) {
       target.texture.minFilter = mipmaps ? T.LinearMipmapLinearFilter : T.LinearFilter
     }
     renderer.setRenderTarget(target)
-    if (far?.visible && local?.visible && sky) {
-      // The three mixed-scale inserts share optics but never share a
-      // depth interval. Keep the orbit and the hands accurate with early Z.
-      const near = camera.near,
-        end = camera.far
-      local.visible = false
-      camera.near = 26
-      camera.far = 22000
-      camera.updateProjectionMatrix()
-      renderer.shadowMap.needsUpdate = false
-      renderer.render(scene, camera)
-      camera.near = near
-      camera.far = end
-      camera.updateProjectionMatrix()
-      local.visible = true
-      far.visible = sky.visible = false
-      renderer.autoClear = false
-      renderer.clearDepth()
-      renderer.shadowMap.needsUpdate = true
-      renderer.render(scene, camera)
-      renderer.autoClear = true
-      far.visible = sky.visible = true
+    if (layers?.distant.visible && layers.foreground.visible) {
+      // The scene supplies its own optical distances. The same frame may
+      // contain both a distant world and an object centimetres from the eye.
+      const { distant, foreground, sky } = layers
+      const { near, far } = camera
+      const skyVisible = sky.visible,
+        clear = renderer.autoClear
+      const requested = renderer.shadowMap.needsUpdate
+      try {
+        foreground.visible = false
+        camera.near = layers.near
+        camera.far = layers.far
+        camera.updateProjectionMatrix()
+        renderer.shadowMap.needsUpdate = false
+        renderer.render(scene, camera)
+      } finally {
+        camera.near = near
+        camera.far = far
+        camera.updateProjectionMatrix()
+        foreground.visible = true
+        renderer.shadowMap.needsUpdate = requested
+      }
+      try {
+        distant.visible = sky.visible = false
+        renderer.autoClear = false
+        renderer.clearDepth()
+        renderer.render(scene, camera)
+      } finally {
+        renderer.autoClear = clear
+        distant.visible = true
+        sky.visible = skyVisible
+      }
     } else renderer.render(scene, camera)
     renderer.setRenderTarget(spread)
     quad.material = pre
@@ -354,14 +375,35 @@ export function film(renderer: T.WebGLRenderer, develop?: Develop) {
     },
     // Compile the views behind the player in the same linear HDR target.
     // A compile for the canvas instead would warm different programs.
-    prepare(scene: T.Scene, camera: T.PerspectiveCamera) {
-      const previous = renderer.getRenderTarget()
+    async prepare<V>(
+      scene: T.Scene,
+      camera: T.PerspectiveCamera,
+      ...views: [] | [readonly V[], (view: V) => void]
+    ) {
+      await preparePrograms(renderer, scene, camera, target)
+      if (!views.length) return
+      const [angles, submit] = views
+      const yieldFrame = frameSlice()
+      const survey = warmupPass(renderer, 80, 48, { type: target.texture.type, samples: target.samples })
       try {
-        renderer.setRenderTarget(target)
-        return renderer.compileAsync(scene, camera)
+        for (const view of angles) {
+          await yieldFrame(true)
+          survey.draw(() => submit(view))
+        }
+        await waitForUploads(renderer)
       } finally {
-        renderer.setRenderTarget(previous)
+        survey.dispose()
       }
+    },
+    warmup(width: number, height: number) {
+      return warmupPass(renderer, width, height, { type: target.texture.type, samples: target.samples })
+    },
+    dispose() {
+      target.dispose()
+      spread.dispose()
+      pre.dispose()
+      post.dispose()
+      quad.dispose()
     },
     output(fn?: Develop) {
       develop = fn

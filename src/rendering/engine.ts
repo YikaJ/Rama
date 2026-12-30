@@ -1,10 +1,11 @@
 import * as T from 'three'
 import { frameSize, resolutionText, type FrameSize, type Quality } from '../quality'
-import { GpuTimer, RenderBudget } from '../renderBudget'
+import { GpuTimer, RenderBudget } from './budget'
+import { FrameStats, type Metrics } from './metrics'
 import { touchGame } from '../scene/phone'
 
 export type TargetLayout = FrameSize & { samples: number; upscale: boolean }
-type FrameMode = 'adaptive' | 'external' | 'fixed' | 'untimed'
+export type FrameMode = 'adaptive' | 'external' | 'fixed' | 'untimed'
 
 // Probe both attachments once. MAX_SAMPLES alone describes neither FP16 nor
 // depth resolves, and some drivers advertise only 4x, not 2x.
@@ -65,9 +66,11 @@ export class RenderEngine {
   private viewport?: [number, number, Quality, number]
   private fit?: (layout: TargetLayout) => void
   private geometryAA = false
+  private readonly listeners = new AbortController()
   private samples = 0
   private current?: TargetLayout
-  gpuMs = 0
+  private live?: FrameStats
+  private report?: (snapshot: Metrics & { late: number }) => void
 
   constructor(renderer: T.WebGLRenderer) {
     this.renderer = renderer
@@ -93,6 +96,13 @@ export class RenderEngine {
     if (!this.current) return ''
     const n = this.current.samples
     return resolutionText(this.current) + (n ? '  MSAA ' + n + '×' : '')
+  }
+
+  resizeView(camera: T.PerspectiveCamera, width: number, height: number, quality: Quality, dpr?: number) {
+    if (!(width > 0 && height > 0)) return
+    this.resize(width, height, quality, dpr)
+    camera.aspect = width / height
+    camera.updateProjectionMatrix()
   }
 
   resize(width: number, height: number, quality: Quality, dpr = window.devicePixelRatio) {
@@ -135,6 +145,7 @@ export class RenderEngine {
 
   // A monitor change can change devicePixelRatio without a CSS resize.
   watch(onChange: () => void) {
+    const { signal } = this.listeners
     const listen = () => {
       const dpi = window.matchMedia('(resolution: ' + window.devicePixelRatio + 'dppx)')
       dpi.addEventListener(
@@ -143,16 +154,31 @@ export class RenderEngine {
           listen()
           onChange()
         },
-        { once: true },
+        { once: true, signal },
       )
     }
     listen()
-    window.addEventListener('resize', onChange)
+    window.addEventListener('resize', onChange, { signal })
+  }
+
+  // A live monitor is opt-in. Stop sorting, storing or reading CPU
+  // timings as soon as the scene closes its panel.
+  observe(report?: (snapshot: Metrics & { late: number }) => void) {
+    this.report = report
+    this.live = report ? new FrameStats() : undefined
   }
 
   resetTiming() {
     this.gpu.reset()
-    this.gpuMs = 0
+    if (this.live) this.live = new FrameStats()
+  }
+
+  dispose() {
+    this.listeners.abort()
+    this.renderer.setAnimationLoop(null)
+    this.observe()
+    this.gpu.dispose()
+    this.renderer.dispose()
   }
 
   reset() {
@@ -165,7 +191,6 @@ export class RenderEngine {
   frame(ms: number, area: string, draw: () => void, mode: FrameMode = 'adaptive') {
     const timed = mode !== 'untimed'
     const sample = timed ? this.gpu.read() : undefined
-    if (sample) this.gpuMs = sample.ms
     // A second compositor (e.g. WebGPU HDR) runs outside the WebGL timer.
     // Keep the partial sample for diagnostics, but use actual frame pacing
     // for control in that case, as on a device without timer queries.
@@ -174,12 +199,33 @@ export class RenderEngine {
       this.budget.add(ms, mode === 'external' ? undefined : sample?.ms, true)
     )
       this.apply()
+    const measuring = timed ? this.live : undefined
+    const start = measuring ? performance.now() : 0
     this.renderer.info.reset()
     if (timed) this.gpu.begin(area)
     try {
       draw()
     } finally {
       if (timed) this.gpu.end()
+    }
+    if (this.live && (!timed || this.live === measuring)) {
+      const cpu = timed ? performance.now() - start : 0
+      const stats = this.live
+      // The interval belongs to the preceding draw. The first frame of
+      // a fresh window has no predecessor and can't measure startup time.
+      if (!timed || ms <= 0 || !Number.isFinite(ms)) this.live = new FrameStats()
+      else if (stats.submit.count) {
+        stats.interval(ms)
+        if (sample) stats.gpu.add(sample.ms)
+        if (stats.duration >= 1800) {
+          this.live = new FrameStats()
+          this.report?.({ ...stats.metrics(), late: stats.late })
+        }
+      }
+      if (timed && this.live) {
+        const { render: r, memory: m } = this.renderer.info
+        this.live.draw(cpu, r.calls, r.triangles, m.geometries, m.textures)
+      }
     }
     return sample
   }

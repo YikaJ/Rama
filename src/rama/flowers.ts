@@ -1,9 +1,10 @@
 import * as T from 'three'
 import { groundAt } from './grade.ts'
 import { flowerPlan } from './flowerPlan.ts'
-import { Batch, visibleInstances, type ParkView } from './kit.ts'
+import { Batch, visibleInstances } from '../rendering/instances.ts'
+import type { SceneView } from '../rendering/visibility.ts'
 import { random, tau } from './plan.ts'
-import { windGLSL, plantShadowGLSL } from './wind.ts'
+import { windGLSL, plantShadowGLSL } from '../rendering/foliage.ts'
 import type { Quality } from '../quality'
 import type { Daylight } from './daylight'
 
@@ -205,7 +206,7 @@ export function floweringBorders(root: T.Group, quality: Quality) {
   const streams = meshes.map((set, i) =>
     set.map((shape) => visibleInstances(root, shape, herb, counts[i])),
   )
-  return (t: number, view: ParkView, day: Daylight) => {
+  return (t: number, view: SceneView, day: Daylight) => {
     time.value = t
     glow.value
       .copy(day.sky)

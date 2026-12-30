@@ -143,7 +143,7 @@ test('the boarding shoulder rig stays outside the white model on both zoom level
     optimizeDeps: { noDiscovery: true },
   })
   t.after(() => vite.close())
-  const { followCamera } = await vite.ssrLoadModule('/src/boardingCamera.ts')
+  const { followCamera } = await vite.ssrLoadModule('/src/scene/followCamera.ts')
   const { advance } = await vite.ssrLoadModule('/src/models/ferry/layout.ts')
   const cam = new PerspectiveCamera(62, 16 / 9, 0.039, 2600)
   let door = 0

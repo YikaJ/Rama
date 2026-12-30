@@ -100,3 +100,24 @@ export class SceneSlot<T> {
     }
   }
 }
+
+// The first request starts preparation. Speculation and activation share
+// the promise. A failed attempt is never published as a ready resource.
+export function prepareOnce<T>(load:()=>Promise<T>){
+  let pending:Promise<T>|undefined
+  return ()=>pending??=load().catch(error=>{
+    pending=undefined
+    throw error
+  })
+}
+
+// A build yields at explicit boundaries, never while changing GPU state.
+// Leave room for input, animation and composition of the active view.
+export function frameSlice(milliseconds=6){
+  let started=performance.now()
+  return async(force=false)=>{
+    if(!force&&performance.now()-started<milliseconds)return
+    if(typeof document!=='undefined' && !document.hidden)await new Promise<number>(resolve=>requestAnimationFrame(resolve))
+    started=performance.now()
+  }
+}

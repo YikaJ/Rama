@@ -85,7 +85,7 @@ test('the high and low over-shoulder views see the cylinder axis, retain the ava
     optimizeDeps: { noDiscovery: true },
   })
   t.after(() => vite.close())
-  const { followCamera } = await vite.ssrLoadModule('/src/boardingCamera.ts')
+  const { followCamera } = await vite.ssrLoadModule('/src/scene/followCamera.ts')
   const camera = new PerspectiveCamera(62, 16 / 9, 0.039, 2600)
   const rig = followCamera(
     camera,
@@ -161,7 +161,7 @@ test('brisk low orbits clear the flower heads along the open path without clippi
     optimizeDeps: { noDiscovery: true },
   })
   t.after(() => vite.close())
-  const { followCamera } = await vite.ssrLoadModule('/src/boardingCamera.ts')
+  const { followCamera } = await vite.ssrLoadModule('/src/scene/followCamera.ts')
   const { flowerGeometry } = await vite.ssrLoadModule('/src/rama/flowers.ts')
   const { flowerPlan } = await import('../src/rama/flowerPlan.ts')
   const heights = [false, true].map((spike) => {

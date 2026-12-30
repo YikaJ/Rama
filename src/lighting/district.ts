@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { captureScene } from '../rendering/passes'
 import type { Quality } from '../quality'
 
 // The park shadow follows the actor at centimetre precision. Keep a second,
@@ -30,24 +31,12 @@ export function districtShade(
   })
   function align(direction: T.Vector3) {
     if (last.distanceToSquared(direction) < 0.000064) return
-    last.copy(direction)
     clip.position.copy(direction).setLength(1370)
     clip.lookAt(0, 0, 0)
     clip.updateMatrixWorld()
     vp.multiplyMatrices(clip.projectionMatrix, clip.matrixWorldInverse)
-    const active = renderer.getRenderTarget(),
-      previous = scene.overrideMaterial
-    const dirty = renderer.shadowMap.needsUpdate
-    try {
-      renderer.shadowMap.needsUpdate = false
-      scene.overrideMaterial = depth
-      renderer.setRenderTarget(target)
-      renderer.render(scene, clip)
-    } finally {
-      renderer.setRenderTarget(active)
-      renderer.shadowMap.needsUpdate = dirty
-      scene.overrideMaterial = previous
-    }
+    captureScene(renderer, target, scene, clip, depth)
+    last.copy(direction)
   }
   return {
     align,

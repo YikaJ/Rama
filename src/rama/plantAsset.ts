@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { asset } from '../scene/paths'
+import { prepareOnce } from '../scene/residency'
 import { canvas, texture } from './kit'
 import { random, tau } from './plan'
 
@@ -18,10 +19,7 @@ async function decode() {
   })
   return plants
 }
-let cache: ReturnType<typeof decode> | undefined
-export function plantsForScene() {
-  return (cache ??= decode())
-}
+export const plantsForScene = prepareOnce(decode)
 
 // Garden terraces and street medians occupy a few pixels in the distance.
 // Reuse a projection of the actual crown there, including the skylight at

@@ -1,8 +1,8 @@
 import * as T from 'three'
 import { random, tau } from './plan'
 import { grassRoot } from './lawn'
-import { windGLSL, plantShadowGLSL } from './wind'
-import { visibleInstances } from './kit'
+import { windGLSL, plantShadowGLSL } from '../rendering/foliage'
+import { visibleInstances } from '../rendering/instances'
 import type { Quality } from '../quality'
 import type { Daylight } from './daylight'
 

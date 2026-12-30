@@ -1,6 +1,6 @@
 import { leafCards } from './plantAsset'
 import { parkStation } from './rail/access'
-import { planarCapture } from './planar'
+import { planarCapture } from '../rendering/planar'
 import { forestFloor } from './forestFloor'
 import { swifts } from './swifts'
 import { bridges } from './bridge'
@@ -19,13 +19,15 @@ import { fountain } from './fountain'
 import { grove } from './grove'
 import * as T from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
-import { canvas, texture, Batch, group, mesh, stone, flat, ring, parkView } from './kit'
+import { canvas, texture, Batch, group, mesh, stone, flat, ring } from './kit'
+import { SceneView } from '../rendering/visibility'
+import { frameSlice } from '../scene/residency'
 import { random, fountainZ, cells, waterX, quayOffset, quayWidth, quayTop } from './plan'
 import { turf, promenade, meadow, islandGeometry, parkMaps } from './ground'
 import { siteLight } from '../lighting/exterior'
 import type { Uniforms } from '../lighting/surfaces'
 import { pavilion } from './villa'
-import { grainMap } from '../opening/fabric'
+import { grainMap } from '../rendering/grain'
 import type { FrameSize, Quality } from '../quality'
 import { profiles } from '../quality'
 import { finish, remembrance, softContacts, parkServices, basinRim } from './landscape'
@@ -188,13 +190,14 @@ function office(root: T.Group) {
 
 // Reflections reuse an environment probe. The direct view projects the
 // moving city separately from grass, water, buildings and the actors.
-export function garden(
+export async function garden(
   renderer: T.WebGLRenderer,
   city: Cylinder,
   quality: Quality,
   interior = false,
   connected = false,
 ) {
+  const checkpoint = frameSlice()
   const sky = new T.WebGLCubeRenderTarget(quality === 'low' ? 512 : 1024, {
     generateMipmaps: true,
     minFilter: T.LinearMipMapLinearFilter,
@@ -202,6 +205,7 @@ export function garden(
   const probe = new T.CubeCamera(3, 79000, sky)
   probe.position.set(0, 4, 0)
   probe.update(renderer, city)
+  await checkpoint()
   const scene = new T.Scene(),
     root = group(scene)
   scene.environment = sky.texture
@@ -220,6 +224,7 @@ export function garden(
   scene.add(ambient, sun, sun.target)
   const { grass, shadeTree } = turf(root)
   promenade(root)
+  await checkpoint()
   if (!connected) parkStation(root)
   const inlays = new Batch(undefined, finish('metal'))
   for (const side of sides) {
@@ -230,21 +235,27 @@ export function garden(
   const foliage = leafCards(parkMaps().plants.leaves0)
   const buildings = group(root)
   const lifts = architecture(buildings, grass, sky.texture, foliage)
+  await checkpoint()
   neighbourhood(buildings, foliage, connected)
+  await checkpoint()
   const iris = pavilion(root, foliage, sky.texture, interior)
-  memorial(root)
+  await memorial(root)
   const foreground = group(root)
   remembrance(foreground)
+  await checkpoint()
   const groundCover = group(root)
   const updateGrass = meadow(groundCover, quality)
   const borders = floweringBorders(groundCover, quality)
   const markers = aisleLights(groundCover)
+  await checkpoint()
   const sprays = new Batch(new T.PlaneGeometry(), foliage)
   precinct(buildings, sprays)
   const train = parkServices(root, sprays, connected)
   basinRim(root)
   const flock = swifts(root)
+  await checkpoint()
   const wind = orchards(root, shadeTree, quality)
+  await checkpoint()
   const shadeBeds = forestFloor(groundCover)
   sprays.build(root, true)
   office(buildings)
@@ -257,28 +268,49 @@ export function garden(
   const noon = sunlight(15.4),
     morningLight = sunlight(8.5)
   const lastSun = new T.Vector3()
-  const localView = parkView()
+  const localView = new SceneView()
+  // Install the final shader variants before asynchronous compilation.
+  function prepareLighting(beam?: Uniforms) {
+    const lightMap = parkMaps().light
+    if (!illuminate && lightMap) illuminate = siteLight(root, lightMap, shade, beam)
+  }
   function update(
     t: number,
     camera: T.PerspectiveCamera,
-    beat = '',
-    phase = 1,
-    gi = true,
-    beam?: Uniforms,
-    waterPressure = 1,
-    frame?: FrameSize,
-    day = beat === 'dawn' || beat === 'list' ? morningLight : noon,
-    rail?: { ship: T.Matrix4; park: T.Matrix4; remote: boolean; overview: boolean },
-    onTrack = false,
-    prints?: T.Vector4[],
+    {
+      beat = '',
+      phase = 1,
+      gi = true,
+      beam,
+      waterPressure = 1,
+      frame,
+      day = beat === 'dawn' || beat === 'list' ? morningLight : noon,
+      rail,
+      onTrack = false,
+      prints,
+      warming = false,
+    }: {
+      beat?: string
+      phase?: number
+      gi?: boolean
+      beam?: Uniforms
+      waterPressure?: number
+      frame?: FrameSize
+      day?: Daylight
+      rail?: { ship: T.Matrix4; park: T.Matrix4; remote: boolean; overview: boolean }
+      onTrack?: boolean
+      prints?: T.Vector4[]
+      warming?: boolean
+    } = {},
   ) {
     // Vegetation density follows apparent size in the logical viewport.
     // Particle footprints, unlike LOD, are measured in scene texels.
     const viewHeight = frame?.viewport[1] ?? renderer.domElement.clientHeight
     const renderHeight = frame?.scene[1] ?? renderer.domElement.height
-    const lightMap = parkMaps().light
-    if (!illuminate && lightMap) illuminate = siteLight(root, lightMap, shade, beam)
-    const redrewCity = skyline(camera, day, rail?.ship, frame?.scene[0], t, onTrack)
+    prepareLighting(beam)
+    // During speculative uploads the overview still owns the live city,
+    // its selected line and its sunlight. Only touch the new foreground.
+    const redrewCity = !warming && skyline(camera, day, rail?.ship, frame?.scene[0], t, onTrack)
     root.visible = !rail?.remote
     if (rail) {
       root.matrixAutoUpdate = false
@@ -366,7 +398,7 @@ export function garden(
     scene.environmentIntensity = day.fill
     fog.color.copy(day.haze).multiplyScalar(0.45)
     if (!root.visible) return
-    const view = localView(camera, root.matrix, viewHeight)
+    const view = localView.update(camera, viewHeight, root.matrix)
     foreground.visible = view.eye.x < 70
     updateGrass(t, view.eye, day, prints, view.frustum, view.changed)
     borders(t, view, day)
@@ -384,17 +416,17 @@ export function garden(
     )
     lake(t, day, camera)
   }
-  return { scene, update, sun, root }
+  return { scene, update, sun, root, prepareLighting }
 }
 
 // An authoring-only alternative. It never replaces the villa in the novel.
-export function islandSection() {
+export async function islandSection() {
   const scene = new T.Scene(),
     island = group(scene),
     cap = group(island, 1, 0, -13)
   scene.background = new T.Color(0x112330)
   cap.rotation.y = -Math.PI / 2
-  memorial(cap, true)
+  await memorial(cap, true)
   const jets = fountain(cap)
   const body = new Batch(),
     lights = new Batch(undefined, flat(0xffffff))

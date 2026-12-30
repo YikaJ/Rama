@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>罗摩号 · 独立渲染示例</title>
+    <style>
+      body { margin: 0; background: #050b13; color: #fcf6e6; font: 14px/1.6 system-ui, sans-serif }
+      canvas { display: block; width: 100vw; height: 100dvh }
+      header, output, footer { position: fixed; pointer-events: none; text-shadow: 0 2px 6px #040b13 }
+      header { top: 5%; left: 4%; font-size: 21px; letter-spacing: .15em }
+      small { display:block; font: 12px/1.8 ui-monospace, monospace; color: #efc987 }
+      footer { left: 4%; bottom: 5%; color: #dae5ea }
+      output { top: 5%; right: 4%; padding: 12px 16px; background: #07151ddd; font-family: monospace; white-space: pre-line }
+    </style>
+  </head>
+  <body>
+    <canvas aria-label="可旋转的光环和镜面测试场"></canvas>
+    <header><small>RAMA　/　RENDER</small>独立渲染示例</header>
+    <output hidden></output>
+    <footer>拖动环顾　·　滚轮缩放　·　P 显示性能</footer>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

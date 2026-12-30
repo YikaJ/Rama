@@ -1,3 +1,4 @@
+import { shaderTextures } from '../rendering/passes'
 import { plantsForScene } from './plantAsset'
 import { understory } from './understory'
 import { soil } from './lawn'
@@ -124,7 +125,10 @@ function loadMaps() {
     plants,
     ashBark,
     ashNormal,
-    ready: Promise.all(requests),
+    ready: Promise.all(requests).catch((error) => {
+      cache = undefined
+      throw error
+    }),
     get light() {
       return light
     },
@@ -136,7 +140,7 @@ export function parkMaps() {
 }
 
 function grassMaterial() {
-  const { turf, normal, occlusion } = parkMaps()
+  const { turf, normal, occlusion, moss, mossN } = parkMaps()
   const mat = new T.MeshStandardMaterial({
     map: turf,
     normalMap: normal,
@@ -146,8 +150,8 @@ function grassMaterial() {
     roughness: 0.94,
     vertexColors: true,
   })
+  shaderTextures(mat, moss, mossN)
   mat.onBeforeCompile = (s) => {
-    const { moss, mossN } = parkMaps()
     s.uniforms.litter = { value: moss }
     s.uniforms.litterN = { value: mossN }
     s.vertexShader =

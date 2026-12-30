@@ -1,4 +1,7 @@
 import * as T from 'three'
+import { SceneView } from '../rendering/visibility'
+import { warmupPass } from '../rendering/passes'
+import { uploadInstances } from '../rendering/instances'
 import {
   sampleFlight,
   vesselPose,
@@ -142,9 +145,8 @@ export function trafficFleet(count: number, source: T.Group) {
   const flyby = detailed(1)
   flyby.ship.visible = false
   function warmFlyby(renderer: T.WebGLRenderer, scene: T.Scene) {
-    const previous = renderer.getRenderTarget()
     const lens = new T.PerspectiveCamera(42, 1.6, 0.1, 280)
-    const target = new T.WebGLRenderTarget(32, 20, { type: T.HalfFloatType })
+    const survey = warmupPass(renderer, 32, 20)
     lens.layers.set(trafficWarmLayer)
     lens.position.copy(flyby.ship.position).add(new T.Vector3(0, 2, 84))
     lens.lookAt(flyby.ship.position)
@@ -152,12 +154,10 @@ export function trafficFleet(count: number, source: T.Group) {
     flyby.ship.traverse((o) => o.layers.enable(trafficWarmLayer))
     try {
       flyby.ship.visible = true
-      renderer.setRenderTarget(target)
-      renderer.render(scene, lens)
+      survey.draw(() => renderer.render(scene, lens))
     } finally {
       flyby.ship.visible = false
-      renderer.setRenderTarget(previous)
-      target.dispose()
+      survey.dispose()
     }
   }
   const flame = plumeMaterial()
@@ -167,8 +167,8 @@ export function trafficFleet(count: number, source: T.Group) {
     point = new T.Vector3(),
     axis = new T.Quaternion()
   const matrix = new T.Matrix4(),
-    view = new T.Matrix4(),
-    frustum = new T.Frustum()
+    fleetView = new SceneView()
+  const { clip: view, frustum, eye } = fleetView
   const sphere = new T.Sphere(new T.Vector3(), 38)
   // A 38 m sphere includes plumes in flight. With the jets off, use the
   // actual 42 m hull envelope as a tighter test through the glass.
@@ -177,8 +177,7 @@ export function trafficFleet(count: number, source: T.Group) {
   const pose = vesselPose()
   const levels = new Uint8Array(capacity + count)
   let focal = 0
-  const eye = new T.Vector3(),
-    relativeEye = new T.Vector3()
+  const relativeEye = new T.Vector3()
   const { position, rotation } = pose
   function at(x: number, y: number, z: number) {
     return point.set(x, y, z).applyQuaternion(rotation).add(position)
@@ -345,12 +344,8 @@ export function trafficFleet(count: number, source: T.Group) {
   ) {
     const { now, angle } = sim
     focal = detail.focal
-    eye.copy(camera.position)
     const heading = source.parent!
-    camera.updateMatrixWorld()
-    view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
-    if (detail.glazing) view.premultiply(detail.glazing)
-    frustum.setFromProjectionMatrix(view)
+    fleetView.update(camera, 0, undefined, detail.glazing ?? undefined)
     for (const b of batches) b.count = 0
     for (const copy of copies) copy.ship.visible = false
     nextCopy = 1
@@ -449,13 +444,7 @@ export function trafficFleet(count: number, source: T.Group) {
       remoteBay(-1, left)
       remoteBay(1, work[i])
     }
-    for (const b of batches) {
-      b.visible = b.count > 0
-      if (!b.visible) continue
-      b.instanceMatrix.clearUpdateRanges()
-      b.instanceMatrix.addUpdateRange(0, 16 * b.count)
-      b.instanceMatrix.needsUpdate = true
-    }
+    for (const b of batches) uploadInstances(b)
     beacons.flush()
     return counts
   }

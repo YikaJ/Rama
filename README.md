@@ -8,6 +8,12 @@
 
 执行 `npm ci`、`npm run dev -- --port 5186`，使用支持 WebGL 2 的浏览器。执行 `npm run build` 检查 TypeScript 并输出静态站点到 dist。静态部署时将 `/opening`、`/preview/*`、`/story` 与 `/rama` 回退到 index.html，保留这些目录下的静态资源。
 
+## 新场景接入
+
+[引擎入口](src/rendering/index.ts) · [接入指南](docs/adr/0021-shared-rendering.md) · [独立示例源码](examples/renderer/main.ts) · [本机运行示例](http://127.0.0.1:5186/examples/renderer/)
+
+新地点复用所在世界的渲染器、相机和时钟。独立世界可以从示例开始，按需接入远景、批量绘制、镜面、预热和性能统计。示例与固定输入回放仅用于开发。
+
 ## 电脑体验
 
 电脑浏览器打开后进入游戏。手机和移动平板横竖屏都只展示公园封面与「请在电脑上体验」。点「复制游戏链接」可把当前站点或章节发到电脑。浏览器不允许写剪贴板时可长按链接手动复制。离线版直接把完整 HTML 文件传到电脑。

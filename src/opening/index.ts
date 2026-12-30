@@ -1,8 +1,16 @@
+import {
+  createSceneRenderer,
+  reflections,
+  FrameHistory,
+  waitForUploads,
+  readQuality,
+  profiles,
+  type DepthLayers,
+} from '../rendering'
 import { touchGame, enterFullscreen } from '../scene/phone'
 import { linkTo, pageURL } from '../scene/paths.ts'
 import { launch } from '../scene/launch'
 import { serviceVisibility } from './visibility'
-import { FerryStats } from '../ferryStats'
 import { heatExchange } from './manifold'
 import { loadSuit } from './evaRig'
 import * as T from 'three'
@@ -20,12 +28,10 @@ import { loadSurfaces } from './fabric'
 import { cast } from './actors'
 import { director } from './camera'
 import { industrialOne, interlock } from './space'
-import { createSceneRenderer, reflections } from '../rendering/film'
 import { gasSky } from './sky'
 import { screen } from './display'
 import { soundtrack } from './sound'
 import { installHullMaps } from '../models/parts'
-import { readQuality, profiles } from '../quality'
 import { previewActivity } from '../scene/previewActivity'
 
 const url = pageURL(),
@@ -50,6 +56,7 @@ const cooling = interlock(),
   manifold = heatExchange()
 const map = Math.min(profiles[quality].shadow, 2048)
 world.sun.shadow.mapSize.set(map, map)
+let layers: DepthLayers
 let workers: ReturnType<typeof cast>,
   frame: ReturnType<typeof director>,
   visibleHardware: ReturnType<typeof serviceVisibility>
@@ -63,7 +70,7 @@ let dirty = true,
   finish = 0,
   last = 0,
   ready = false
-const stats = new FerryStats()
+const stats = new FrameHistory()
 let rehearsal = false,
   sampleTime = 0
 function resetMetrics() {
@@ -119,9 +126,7 @@ function capture() {
 }
 function resize() {
   const css = ui.stage.getBoundingClientRect()
-  engine.resize(css.width, css.height, quality)
-  camera.aspect = css.width / css.height
-  camera.updateProjectionMatrix()
+  engine.resizeView(camera, css.width, css.height, quality)
   needsSize = false
 }
 function drawPose(clock: OpeningClock) {
@@ -142,7 +147,7 @@ function drawPose(clock: OpeningClock) {
   if ((clock.shot >= 6 && clock.shot <= 10) || clock.shot === 20) workers.service.group.visible = false
   renderer.shadowMap.needsUpdate = workers.stage.visible
   if (t < 33 || t >= 41) world.update(camera, t, clock.world, ui.stage.clientHeight, y)
-  post.draw(scene, camera, clock.real, world.frame, workers.stage, sky.mesh)
+  post.draw(scene, camera, clock.real, layers)
 }
 function render() {
   if (needsSize) resize()
@@ -545,22 +550,7 @@ async function primeFramebuffers() {
     clock.seek(pose)
     render()
   }
-  const gl = renderer.getContext() as WebGL2RenderingContext
-  const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
-  if (!fence) return
-  const t0 = performance.now()
-  gl.flush()
-  try {
-    while (
-      !document.hidden &&
-      !gl.isContextLost() &&
-      performance.now() - t0 < 3000 &&
-      gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED
-    )
-      await new Promise<number>((resolve) => requestAnimationFrame(resolve))
-  } finally {
-    gl.deleteSync(fence)
-  }
+  await waitForUploads(renderer)
 }
 async function start() {
   // Prepare the actual camera path in a small HDR target. This does not
@@ -576,6 +566,13 @@ async function start() {
   launch.progress(87, '正在组装检修现场', '舱外服与机械装置')
   await launch.paint()
   workers = cast(source)
+  layers = {
+    distant: world.frame,
+    foreground: workers.stage,
+    sky: sky.mesh,
+    near: 26,
+    far: 22000,
+  }
   visibleHardware = serviceVisibility(workers.rib.detail, cooling, manifold)
   workers.stage.add(cooling, manifold)
   scene.add(workers.stage)
@@ -634,6 +631,22 @@ async function start() {
     .map(Number)
     .filter((n) => Number.isFinite(n) && n >= 0 && n <= duration)
   if (frames?.length) return sheet(frames)
+  if (import.meta.env.DEV && options.get('bench') === 'shots') {
+    const { runBenchmark } = await import('../rendering/benchmark')
+    const start = clamp(Number(options.get('at')) || 0, 0, duration)
+    inspect(toPose(start))
+    resize()
+    runBenchmark(engine, options, {
+      name: 'Opening',
+      quality,
+      input(i) {
+        clock.seek(toPose(Math.min(duration, start + i / 60)))
+      },
+      draw: render,
+      finish: () => ({ start, end: clock.timecode, shot: clock.shot }),
+    })
+    return
+  }
   if (options.has('shot') || options.has('at') || options.has('review')) {
     const id = Math.floor(clamp(Number(options.get('shot')) || 1, 1, 20))
     const t = options.has('at')

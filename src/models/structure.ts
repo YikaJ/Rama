@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { random } from '../scene/random'
 import { m, tau, type V } from './parts'
 import config from '../station.json'
 import { harbor } from './portLayout'
@@ -11,10 +12,7 @@ export const quay = {
   doorHeight: 2.5,
   person: 1.8,
 }
-export function random(seed: number) {
-  return () =>
-    (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
-}
+export { random }
 export const skins = new Set<T.Material>()
 // A window is ~1.6 m high. Concentric inhabited drums have independent floor grids.
 function frontage(length: number, height: number, decks: number, seed: number) {

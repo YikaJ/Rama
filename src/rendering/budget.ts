@@ -164,6 +164,11 @@ export class GpuTimer {
     this.pending.length = 0
     this.tick = 0
   }
+  dispose(){
+    this.reset()
+    for (const query of this.free) this.gl.deleteQuery(query)
+    this.free.length=0
+  }
   begin(area: string) {
     const ext = this.ext,
       gl = this.gl

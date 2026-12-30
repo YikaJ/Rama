@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { captureScene } from '../rendering/passes'
 import { handLight } from './beam'
 import { irradianceUniforms, type Bake } from './transport'
 import type { Quality } from '../quality'
@@ -87,21 +88,12 @@ export function roomLight(renderer: T.WebGLRenderer, scene: T.Scene, bake: Bake,
     beamScene = scene,
   ) {
     camera.updateMatrixWorld()
-    const saved = renderer.getRenderTarget()
     const refresh = Number(gi) !== u.giGain.value
     u.time.value = t
     u.giGain.value = gi ? 1 : 0
     if (sunChanged) {
-      const original = scene.overrideMaterial
-      try {
-        renderer.setRenderTarget(solar)
-        scene.overrideMaterial = depthOnly
-        renderer.render(scene, sun)
-        sunChanged = false
-      } finally {
-        renderer.setRenderTarget(saved)
-        scene.overrideMaterial = original
-      }
+      captureScene(renderer, solar, scene, sun, depthOnly)
+      sunChanged = false
     }
     if (!lit || refresh) {
       // Never use the dynamic beam or recurse into the mirror while baking
@@ -176,10 +168,8 @@ export function roomLight(renderer: T.WebGLRenderer, scene: T.Scene, bake: Bake,
     e[10] = cp.z + 1
     e[14] = cp.w
     try {
-      renderer.setRenderTarget(mirror)
-      renderer.render(scene, mirrorCamera)
+      captureScene(renderer, mirror, scene, mirrorCamera)
     } finally {
-      renderer.setRenderTarget(saved)
       u.mirrorBuffer.value = mirror.texture
       u.mirrorGain.value = 1
     }

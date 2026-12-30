@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { FerryStats } from '../src/ferryStats.ts'
+import { FrameHistory } from '../src/rendering/metrics.ts'
 
 test('first draw records CPU and resources without inventing a frame interval', () => {
-  const stats = new FerryStats()
+  const stats = new FrameHistory()
   const empty = stats.summary()
   assert.deepEqual(empty.byAction, {})
   assert.ok(Object.values(empty.overall).every((v) => v === 0))
@@ -35,7 +35,7 @@ test('first draw records CPU and resources without inventing a frame interval', 
 })
 
 test('start intervals belong to the preceding draw, even across repeated actions', () => {
-  const stats = new FerryStats()
+  const stats = new FrameHistory()
   stats.frame(0, 3, 'A', 11, 200, 5, 6)
   stats.frame(10, 19, 'A', 10, 300, 2, 3)
   stats.frame(50, 51, 'B', 3, 400, 3, 7)
@@ -74,7 +74,7 @@ test('start intervals belong to the preceding draw, even across repeated actions
 })
 
 test('strict slow threshold, nearest-rank quantiles and snapshot consistency', () => {
-  const stats = new FerryStats()
+  const stats = new FrameHistory()
   const draw = (t) => stats.frame(t, t, 'test', 0, 0, 0, 0)
   draw(0)
   draw(33.34)
@@ -91,7 +91,7 @@ test('strict slow threshold, nearest-rank quantiles and snapshot consistency', (
 })
 
 test('long runs preserve global counts, elapsed time and peaks beyond the sample cap', () => {
-  const stats = new FerryStats()
+  const stats = new FrameHistory()
   stats.frame(0, 7, 'boost', 9, 10, 4, 2)
   for (let i = 1; i <= 20000; i++)
     stats.frame(60 + i * 10, 61 + i * 10, 'boost', 3, 7, 2, 2)
@@ -105,7 +105,7 @@ test('long runs preserve global counts, elapsed time and peaks beyond the sample
 })
 
 test('the eight worst frames retain the right region, wall time and CPU cost', () => {
-  const stats = new FerryStats()
+  const stats = new FrameHistory()
   for (let i = 0; i <= 11; i++)
     stats.frame(i * i * 10, i * i * 10 + i, 'area' + i, 1, 1, 1, 1)
   const list = stats.slowest()

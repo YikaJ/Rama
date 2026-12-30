@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { Batch, flat, group } from './kit'
 import { platformZ, random } from './plan'
-import { grainMap } from '../opening/fabric'
+import { grainMap } from '../rendering/grain'
 import { districtBed } from './grade'
 
 // Bake the slope into the instance transforms once. This keeps the floors,

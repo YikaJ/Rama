@@ -13,7 +13,7 @@ import {
   storyCycle,
   hangar,
 } from '../src/scene/bayCycle.ts'
-import { RenderBudget } from '../src/renderBudget.ts'
+import { RenderBudget } from '../src/rendering/budget.ts'
 
 const up = new Vector3(0, 1, 0)
 test('inbound traffic meets a rotating pad in both position and velocity', () => {

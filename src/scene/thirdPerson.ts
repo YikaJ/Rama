@@ -1,14 +1,14 @@
 import { touchGame, movementPad } from './phone'
 import { MathUtils, type PerspectiveCamera, type Vector3 } from 'three'
-import { followCamera, radians, type CameraSpace } from '../boardingCamera'
+import { followCamera, radians, type CameraSpace } from './followCamera'
 import type { Protagonist } from '../models/mannequin'
-import type { Clearances } from '../models/ferry/layout'
 import type { DeckTravel, Flight } from '../models/stairMotion'
 
-type Route = {
-  space?: CameraSpace
+type Route<G> = {
+  space?: CameraSpace<G>
+  deckGait?: boolean
   stairs?: () => Flight | undefined
-  gates: () => Clearances
+  gates: () => G
   pace: (fast: boolean) => number
   floor: (p: Vector3) => number
   steer?: (vx: number, vz: number, yaw: number) => number
@@ -29,11 +29,11 @@ export type CinemaInput = {
 
 // The route owns the floor and its interactables. This is the only owner
 // of player intent, heading, acceleration and the shoulder camera.
-export function thirdPerson(
+export function thirdPerson<G>(
   camera: PerspectiveCamera,
-  actor: Protagonist,
+  actor: Pick<Protagonist, 'root' | 'fade' | 'ready' | 'update'>,
   canvas: HTMLCanvasElement,
-  route: Route,
+  route: Route<G>,
 ) {
   const lens = followCamera(camera, route.space)
   const p = actor.root.position
@@ -210,12 +210,7 @@ export function thirdPerson(
     canvas.addEventListener(
       'pointermove',
       (e) => {
-        if (
-          cinema ||
-          !drag ||
-          (e.pointerId !== undefined && e.pointerId !== lookId)
-        )
-          return
+        if (cinema || !drag || (e.pointerId !== undefined && e.pointerId !== lookId)) return
         if (e.pointerType === 'touch') {
           const gain = 2.51 / Math.max(360, innerHeight)
           look((e.clientX - lastX) * gain, (e.clientY - lastY) * gain * 0.78, true)
@@ -230,11 +225,7 @@ export function thirdPerson(
       lookId = undefined
       drag = false
     }
-    for (const kind of [
-      'pointerup',
-      'pointercancel',
-      'lostpointercapture',
-    ] as const)
+    for (const kind of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
       canvas.addEventListener(kind, stopLook, { signal })
   }
   const down = (code: string) => Number(keys.has(code))
@@ -248,9 +239,7 @@ export function thirdPerson(
     const ay = down('ArrowDown') - down('ArrowUp')
     if (ax || ay) look(ax * dt * 1.84, ay * dt * 1.48)
     awake =
-      busy || keys.size || drag || pad?.state.x || pad?.state.z
-        ? 3
-        : Math.max(0, awake - dt)
+      busy || keys.size || drag || pad?.state.x || pad?.state.z ? 3 : Math.max(0, awake - dt)
   }
   function move(dt: number) {
     const stick = pad?.state
@@ -274,12 +263,8 @@ export function thirdPerson(
     const x = p.x,
       z = p.z
     const goal = !cinema && !side && !forward ? route.waypoint?.() : undefined
-    const norm = goal
-      ? Math.hypot(goal.x - x, goal.z - z)
-      : Math.hypot(side, forward)
-    const fast = usingStick
-      ? stick.fast
-      : keys.has('ShiftLeft') || keys.has('ShiftRight')
+    const norm = goal ? Math.hypot(goal.x - x, goal.z - z) : Math.hypot(side, forward)
+    const fast = usingStick ? stick.fast : keys.has('ShiftLeft') || keys.has('ShiftRight')
     const step = norm && !cinema ? route.pace(fast && !goal) : 0
     speed = damp(speed, step, norm ? 14 : 25, dt)
     if (norm && !cinema) {
@@ -289,13 +274,8 @@ export function thirdPerson(
         vz = (goal ? goal.z - z : -side * sin - forward * cos) / norm
       // Automatic framing never steers a held input. Only pace and actual
       // contact with the world may reduce ground speed during a turn.
-      if (!manual && !drag && !steering && route.steer)
-        aim = route.steer(vx, vz, aim)
-      route.advance(
-        vx,
-        vz,
-        Math.min(goal ? norm : Infinity, dt * Math.min(speed, step)),
-      )
+      if (!manual && !drag && !steering && route.steer) aim = route.steer(vx, vz, aim)
+      route.advance(vx, vz, Math.min(goal ? norm : Infinity, dt * Math.min(speed, step)))
       const heading =
         Math.hypot(p.x - x, p.z - z) > 0.0001
           ? Math.atan2(x - p.x, z - p.z)
@@ -320,7 +300,7 @@ export function thirdPerson(
       tilt,
       close,
       dt,
-      !!sky && pointerLook && manual > 0,
+      (route.space?.directLook ?? sky ?? true) && pointerLook && manual > 0,
     )
     actor.fade(opacity)
     const fov = 62 - 5 * amount
@@ -346,11 +326,7 @@ export function thirdPerson(
     move,
     cameraStep,
     animate: (dt: number) =>
-      actor.update(
-        dt,
-        actual,
-        route.space && !travel.flight ? undefined : travel,
-      ),
+      actor.update(dt, actual, route.deckGait || travel.flight ? travel : undefined),
     heading: lens.heading,
     get mode() {
       return cinema ? 'cinematic' : 'thirdPerson'
@@ -359,13 +335,7 @@ export function thirdPerson(
       return close
     },
     get awake() {
-      return (
-        awake > 0 ||
-        keys.size > 0 ||
-        !!cinema ||
-        !!pad?.state.x ||
-        !!pad?.state.z
-      )
+      return awake > 0 || keys.size > 0 || !!cinema || !!pad?.state.x || !!pad?.state.z
     },
     wake: () => {
       awake = 3

@@ -9,6 +9,8 @@ import {
 } from '../scene/habitatMotion'
 import { radius, skins, random } from './structure'
 import type { Visibility } from './rimDetail'
+import { SceneView } from '../rendering/visibility'
+import { uploadInstances } from '../rendering/instances'
 
 export const rotorName = 'habitat rotor'
 export const transferName = 'transfer cabins'
@@ -499,14 +501,10 @@ export function packetVisibility(root: T.Object3D, horizon = Infinity) {
     o.frustumCulled = false
     o.instanceMatrix.setUsage(T.DynamicDrawUsage)
   })
-  const clip = new T.Matrix4(),
-    frustum = new T.Frustum(),
-    eye = new T.Vector3()
+  const frame = new SceneView()
   return (view: Visibility, vp: T.Matrix4) => {
     root.updateMatrix()
-    clip.multiplyMatrices(vp, root.matrix)
-    frustum.setFromProjectionMatrix(clip)
-    eye.copy(view.eye).applyQuaternion(inverse.copy(root.quaternion).invert())
+    const { frustum, eye } = frame.relativeTo(vp, view.eye, root.matrix, view.focal)
     for (const { meshes, boxes, range, transforms, visible } of sets.values()) {
       let changed = false
       for (let i = 0; i < boxes.length; i++) {
@@ -532,19 +530,10 @@ export function packetVisibility(root: T.Object3D, horizon = Infinity) {
         for (const mesh of meshes) mesh.setMatrixAt(used, transforms[i])
         used++
       }
-      for (const mesh of meshes) {
-        mesh.count = used
-        mesh.visible = used > 0
-        if (used) {
-          mesh.instanceMatrix.clearUpdateRanges()
-          mesh.instanceMatrix.addUpdateRange(0, used * 16)
-          mesh.instanceMatrix.needsUpdate = true
-        }
-      }
+      for (const mesh of meshes) uploadInstances(mesh, used)
     }
   }
 }
-const inverse = new T.Quaternion()
 
 export function driveHabitat(rim: T.Object3D) {
   const rotor = rim.getObjectByName(rotorName)!

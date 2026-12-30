@@ -1,12 +1,12 @@
 import { pageURL, replacePage } from './scene/paths.ts'
 import type { boarding } from './boarding'
 import type { WebGLInfo } from 'three'
-import { FerryStats, type Metrics } from './ferryStats'
+import { FrameHistory, type Metrics } from './rendering/metrics'
 import { profiles, readQuality, resolutionText, type Quality } from './quality'
 import type { RenderEngine } from './rendering/engine'
 import { actions, isAction } from './models/ferry/sequence'
 
-const meter = new FerryStats(),
+const meter = new FrameHistory(),
   hud = document.createElement('div')
 hud.id = 'perf'
 hud.hidden = true

@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { asset as resource } from '../scene/paths'
-import { Parts, tau, type V } from '../models/parts'
-import { random } from '../models/structure'
+import { Parts, type V } from '../models/parts'
+import { grainMap } from '../rendering/grain'
+export { grainMap }
 
 export const vec = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
 export const right = vec(1),
@@ -10,42 +11,6 @@ export const right = vec(1),
 export const xyz = (p: T.Vector3) => p.toArray() as V
 export const origin: V = [0, 0, 0]
 
-// Reusable surface grain. The macro scratches on rails have physical scale,
-// while the pressure suit uses a much finer weave and dark recessed seams.
-let grain: T.DataTexture | undefined
-export function grainMap() {
-  if (grain) return grain
-  const size = 512,
-    bytes = new Uint8Array(size * size * 4),
-    rng = random(78191)
-  for (let i = 0; i < size * size; i++) {
-    const v = rng()
-    bytes[i * 4] = 255 * v
-    bytes[i * 4 + 1] = Math.floor(255 * rng())
-    bytes[i * 4 + 2] = Math.floor(255 * rng())
-    bytes[i * 4 + 3] = 255
-  }
-  for (let i = 0; i < 1200; i++) {
-    const x = Math.floor(rng() * size),
-      y = Math.floor(rng() * size),
-      w = 1 + rng() ** 5 * 53,
-      a = rng() * tau
-    for (let j = 0; j < w; j++) {
-      const u = (x + Math.floor(j * Math.cos(a)) + size) % size,
-        v = (y + Math.floor(j * Math.sin(a)) + size) % size
-      bytes[(v * size + u) * 4 + 2] = 255
-      bytes[(v * size + u) * 4 + 1] = 0
-    }
-  }
-  const tex = new T.DataTexture(bytes, size, size)
-  tex.wrapS = tex.wrapT = T.RepeatWrapping
-  tex.magFilter = T.LinearFilter
-  tex.minFilter = T.LinearMipmapLinearFilter
-  tex.generateMipmaps = true
-  tex.needsUpdate = true
-  grain = tex
-  return tex
-}
 type Surface = 'fabric' | 'plate' | 'rubber' | 'enamel' | 'rail' | 'cord'
 const photos = ['denmin_fabric_02', 'metal_plate_02', 'rusty_metal_03'] as const
 const library = new Map<string, T.Texture>()

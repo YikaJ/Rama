@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { grainMap } from '../opening/fabric'
+import { grainMap } from '../rendering/grain'
 
 // A strip of office bays on the curved facade. Local X follows the perimeter,
 // Y counts actual storeys. Trace the refracted ray to the first wall, floor

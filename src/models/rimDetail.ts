@@ -1,3 +1,5 @@
+import { uploadInstances } from '../rendering/instances'
+import { tierFor } from '../rendering/visibility'
 import * as T from 'three'
 import { tau, Parts } from './parts'
 import { bakeParts, metal, lights } from './trafficGeometry'
@@ -29,21 +31,6 @@ export function belowApron(view: Visibility, bounds: T.Box3) {
   const drop = view.eye.y - bounds.max.y
   return drop * drop > slope * slope * (dx * dx + dz * dz)
 }
-export function tierFor(
-  old: number,
-  distance: number,
-  levels: readonly number[],
-) {
-  let level = old
-  while (level > 0 && distance < levels[level] * (old < 0 ? 1 : 0.88)) level--
-  while (
-    level + 1 < levels.length &&
-    distance >= levels[level + 1] * (old < 0 ? 1 : 1.12)
-  )
-    level++
-  return level
-}
-
 const cuts = [0, 2, 5, 10, 16, 25, 34, 44, 58, 76]
 type Row = { matrix: T.Matrix4; color: T.Color; weight: number }
 type Bin = { box: T.Box3; rows: Row[] }
@@ -153,14 +140,7 @@ function structureBatches(ring: T.Group, root: T.Group) {
         batch.instanceColor?.array.set(palette.subarray(0, n * 3), cursor * 3)
         cursor += n
       }
-      batch.visible = cursor > 0
-      batch.count = cursor
-      for (const attr of [batch.instanceMatrix, batch.instanceColor])
-        if (attr && cursor) {
-          attr.clearUpdateRanges()
-          attr.addUpdateRange(0, cursor * attr.itemSize)
-          attr.needsUpdate = true
-        }
+      uploadInstances(batch, cursor)
     }
   })
   return (view: Visibility) => {
@@ -271,10 +251,7 @@ export function rimDetail(ring: T.Group) {
           const mesh = levels[cell.level]
           mesh.setMatrixAt(mesh.count++, cell.matrix)
         }
-        for (const mesh of levels) {
-          mesh.visible = mesh.count > 0
-          if (mesh.visible) mesh.instanceMatrix.needsUpdate = true
-        }
+        for (const mesh of levels) uploadInstances(mesh)
       }
     },
     dispose() {

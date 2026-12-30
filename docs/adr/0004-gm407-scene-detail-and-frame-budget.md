@@ -32,7 +32,7 @@
 
 **局部场景使用合适的深度范围。** 共享渲染器支持大尺度对数深度。在登艇的 0.052 至 185 米裁剪范围内，[局部材质](../../src/boardingDepth.ts)恢复常规深度，给 GPU 提前剔除被挡片元的机会。[接触遮蔽](../../src/models/ferry/camera.ts)同步采用相应深度还原，退出恢复原编译钩子。升级 Three.js 时复查 [r180 的深度说明](https://github.com/mrdoob/three.js/blob/r180/src/renderers/WebGLRenderer.js#L3217-L3218)、[着色器缓存键](https://threejs.org/docs/pages/Material.html#customProgramCacheKey)和进出场景后的接缝。
 
-**按帧预算调节。** 登艇默认开启[自适应渲染](../../src/renderBudget.ts)，目标 60 FPS。极致档保留完整倒影，其余四档的粗糙地面只反射灯光。主光在外门行程端点更新阴影，辉光用半尺寸。移动和停下沿用相同设置。
+**按帧预算调节。** 登艇默认开启[自适应渲染](../../src/rendering/budget.ts)，目标 60 FPS。极致档保留完整倒影，其余四档的粗糙地面只反射灯光。主光在外门行程端点更新阴影，辉光用半尺寸。移动和停下沿用相同设置。
 
 | 负载变化 | GM-407 的响应 |
 |---|---|

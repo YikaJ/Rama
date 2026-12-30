@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { uploadPrefix } from '../../rendering/instances'
 import { Batch, flat, group } from '../kit'
 import { radius, random } from '../plan'
 import { streetGlass } from '../quarter'
@@ -290,7 +291,7 @@ export function streets(root: T.Group, m: Palette, leaves: T.Material) {
           mesh.setMatrixAt(i++, pose.multiplyMatrices(aligned.matrix, m))
         }
         mesh.count = i
-        mesh.instanceMatrix.needsUpdate = true
+        uploadPrefix(mesh.instanceMatrix, i)
       }
     }
   }

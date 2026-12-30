@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { captureScene, withTarget } from '../rendering/passes'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import type { Layout } from './layout'
 
@@ -219,18 +220,8 @@ export function handLight(layout: Layout, worldToSite: T.Matrix4, high: boolean)
       .multiplyMatrices(shadowCamera.projectionMatrix, shadowCamera.matrixWorldInverse)
       .multiply(siteToWorld)
     inv.copy(uniforms.beamVP.value).invert()
-    const saved = renderer.getRenderTarget(),
-      override = room.overrideMaterial
-    try {
-      room.overrideMaterial = capture
-      renderer.setRenderTarget(rsm)
-      renderer.render(room, shadowCamera)
-      renderer.setRenderTarget(grid)
-      resolve.render(renderer)
-    } finally {
-      room.overrideMaterial = override
-      renderer.setRenderTarget(saved)
-    }
+    captureScene(renderer, rsm, room, shadowCamera, capture)
+    withTarget(renderer, grid, () => resolve.render(renderer))
   }
   return { uniforms, update }
 }

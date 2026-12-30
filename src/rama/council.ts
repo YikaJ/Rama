@@ -2,7 +2,7 @@ import * as T from 'three'
 import { Batch, group, mesh, flat } from './kit'
 import { Skin } from './facade'
 import { random, tau } from './plan'
-import { grainMap } from '../opening/fabric'
+import { grainMap } from '../rendering/grain'
 
 const radius = (y: number) => 23.7 - 9.42 * Math.pow(Math.max(0, y) / 150, 1.42)
 const deckColor = 0xdcdbcf,

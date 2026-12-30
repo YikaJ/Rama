@@ -6,7 +6,8 @@ import { residentialDeck } from '../models/residentialDeck'
 import { homeRadius } from './habitatMotion'
 import { rimDetail } from '../models/rimDetail'
 import { hubDetail } from '../models/hub'
-import { projectedPixels } from './residency'
+import { SceneView } from '../rendering/visibility'
+import { uploadInstances } from '../rendering/instances'
 import { exteriorDetails, parkedEnvelope } from '../models/ferry/trafficHull'
 import { finishStructure } from '../models/stationFinish'
 import { galleryAperture } from './galleryAperture'
@@ -45,23 +46,11 @@ export function wheelView(city: T.Group) {
   // No cost for the interior in a port or exterior shot.
   let home: ReturnType<typeof residentialDeck> | undefined
 
-  const view = {
-    eye: new T.Vector3(),
-    frustum: new T.Frustum(),
-    focal: 0,
-    apronSlope: 0,
-  }
-  const vp = new T.Matrix4()
+  const view = Object.assign(new SceneView(), {apronSlope:0})
+  const vp = view.clip
   function project(camera: T.PerspectiveCamera, height: number) {
-    camera.updateMatrixWorld()
-    city.updateMatrix()
-    view.eye.copy(camera.position).applyAxisAngle(axis, -city.rotation.y)
-    vp.multiplyMatrices(
-      camera.projectionMatrix,
-      camera.matrixWorldInverse,
-    ).multiply(city.matrix)
-    view.frustum.setFromProjectionMatrix(vp)
-    view.focal = projectedPixels(1, 1, height, camera.fov)
+    city.updateWorldMatrix(true, false)
+    view.update(camera, height, city.matrixWorld)
   }
   function update(seconds: number, enclosed = false) {
     const r = Math.hypot(view.eye.x, view.eye.z)
@@ -223,10 +212,7 @@ export function stationDetail(city: T.Group, count: number, arm: number) {
     state.glazing = m.white.wireframe
       ? undefined
       : aperture(view.eye, wheel.vp, shutter.position.x)
-    if (state.glazing) {
-      wheel.vp.premultiply(state.glazing)
-      view.frustum.setFromProjectionMatrix(wheel.vp)
-    }
+    if (state.glazing) view.narrow(state.glazing)
     // From anywhere inside the gallery, the apron completely covers
     // the solar wings and axial drive, including the shortest hub option.
     view.apronSlope = state.glazing
@@ -287,12 +273,8 @@ export function stationDetail(city: T.Group, count: number, arm: number) {
         state.remote++
       }
     }
-    for (const buffers of [local, far])
-      for (const mesh of buffers) {
-        mesh.count = buffers === local ? state.close : state.remote
-        mesh.visible = mesh.count !== 0
-        if (mesh.visible) mesh.instanceMatrix.needsUpdate = true
-      }
+    for (const mesh of local) uploadInstances(mesh, state.close)
+    for (const mesh of far) uploadInstances(mesh, state.remote)
     dock.visible = state.port
     point.copy(ship.position).add(dock.position)
     const shipPx = (42 * view.focal) / Math.max(1, point.distanceTo(view.eye))

@@ -1,17 +1,23 @@
+import {
+  createSceneRenderer,
+  reflections,
+  SceneSlot,
+  prepareOnce,
+  readQuality,
+  isQuality,
+  toggleFrameMeter,
+} from '../rendering'
 import { touchGame } from '../scene/phone'
 import * as T from 'three'
 import { thirdPerson } from '../scene/thirdPerson'
 import { focusClock } from '../scene/focusClock'
 import { cinematic } from '../scene/cinematic'
-import { SceneSlot } from '../scene/residency'
 import { releaseOwned } from '../scene/resources'
 import { advance, walkSpeed, runSpeed, type Clearances } from '../models/ferry/layout'
 import { caseAudio } from '../caseAudio'
 import { launch } from '../scene/launch'
 import { linkTo, pageURL, replacePage } from '../scene/paths'
 import { loadSurfaces, vec } from '../opening/fabric'
-import { createSceneRenderer, reflections } from '../rendering/film'
-import { readQuality, isQuality } from '../quality'
 import { cylinder } from '../rama/hull'
 import { paintAtlas } from '../rama/atlas'
 import { garden } from '../rama/garden'
@@ -84,9 +90,7 @@ export async function playStory() {
   world.environmentIntensity = 0.51
   let quality = readQuality()
   function resize() {
-    engine.resize(innerWidth, innerHeight, quality)
-    camera.aspect = innerWidth / innerHeight
-    camera.updateProjectionMatrix()
+    engine.resizeView(camera, innerWidth, innerHeight, quality)
   }
   engine.watch(() => {
     resize()
@@ -140,7 +144,7 @@ export async function playStory() {
   let cue: ReturnType<typeof cinematic> | undefined
   let scope = deckSpace(beat.room)
   const sets = new Map<Room, SceneSlot<ReturnType<typeof setPiece>>>()
-  let park: ReturnType<typeof garden> | undefined
+  let park: Awaited<ReturnType<typeof garden>> | undefined
   let hall:ReturnType<typeof import('../rama/hall').buildHall>|undefined
   let lensFX:ReturnType<typeof import('../lighting/optics').recorderOptics>|undefined
   let priorAngle=''
@@ -380,16 +384,16 @@ export async function playStory() {
   }
   // The garden builds instanced meshes from the decoded grove. This also
   // runs for cold chapter entry, a rewind and direct storyboard links.
-  async function prepareRoom(next: Room) {
-    if (next !== 'office' || park) return
+  const loadGround = prepareOnce(async () => {
     await parkMaps().ready
-    park ??= garden(renderer, cylinder(paintAtlas()), quality, params.has('review'))
+    return garden(renderer, cylinder(paintAtlas()), quality, params.has('review'))
+  })
+  async function prepareRoom(next: Room) {
+    if (next === 'office' && !park) park = await loadGround()
   }
   function setRoom(next: Room) {
     if (room === next) return
     if (room && !params.has('review')) engine.reset()
-    sum = count = 0
-    intervals.length = 0
     if (current) current.root.visible = false
     if (room) sets.get(room)?.release()
     room = next
@@ -438,17 +442,11 @@ export async function playStory() {
           curve(warm.position, bottom)
           warm.rotateOnWorldAxis(up, bottom.yaw)
           model.visible = true
-          const target = new T.WebGLRenderTarget(64, 40, {
-            type: renderer.extensions.has('EXT_color_buffer_float')
-              ? T.HalfFloatType
-              : T.UnsignedByteType,
-          })
+          const survey = post.warmup(64, 40)
           try {
-            renderer.setRenderTarget(target)
-            renderer.render(world, warm)
+            survey.draw(() => renderer.render(world, warm))
           } finally {
-            renderer.setRenderTarget(null)
-            target.dispose()
+            survey.dispose()
             model.visible = false
           }
         }
@@ -633,13 +631,10 @@ export async function playStory() {
     )
   window.addEventListener('keydown', (e) => {
     if (e.repeat) return
-    if (e.code === 'KeyP') el('meter').hidden = !el('meter').hidden
+    if (e.code === 'KeyP') toggleFrameMeter(engine, el('meter'), () => labels[beat.room])
     if (e.code === 'Escape' && paused) resume()
   })
-  let last = performance.now(),
-    sum = 0,
-    count = 0
-  const intervals: number[] = []
+  let last = performance.now()
   function tick(dt: number) {
     const scale = focus.tick(dt),
       sim = dt * scale
@@ -714,13 +709,11 @@ export async function playStory() {
     post.output()
     if (room === 'office' && park) {
       const inside=Object.hasOwn(hallAngles,angle)
-      park.update(
-        stage.elapsed,
-        camera,
-        stage.id,
-        stage.shot === 'express' || stage.shot === 'crown' ? stage.u : 1,
-        true, undefined, 1, engine.layout,
-      )
+      park.update(stage.elapsed, camera, {
+        beat: stage.id,
+        phase: stage.shot === 'express' || stage.shot === 'crown' ? stage.u : 1,
+        frame: engine.layout,
+      })
       if(hall&&lensFX){
         camera.layers.enable(1)
         hall.update(camera,stage.elapsed,sim,false,false,true,inside)
@@ -750,29 +743,6 @@ export async function playStory() {
     )
       return
     engine.frame(ms, room ?? 'story', () => tick(Math.min(0.08, ms / 1000)))
-    sum += ms
-    count++
-    intervals.push(ms)
-    if (sum >= 750) {
-      const r = renderer.info.render
-      intervals.sort((a, b) => a - b)
-      const p95 = intervals[Math.ceil(intervals.length * 0.95) - 1]
-      intervals.length = 0
-      el('meter').textContent =
-        labels[beat.room] +
-        '   ' +
-        ((1000 * count) / sum).toFixed(1) +
-        ' fps    P95 ' +
-        p95.toFixed(1) +
-        ' ms\n' +
-        r.calls +
-        ' calls    ' +
-        r.triangles.toLocaleString() +
-        ' tris\n' +
-        engine.description +
-        (engine.gpuMs ? '  GPU ' + engine.gpuMs.toFixed(1) + ' ms' : '')
-      sum = count = 0
-    }
   }
   if (params.has('review')) {
     const { review } = await import('./review')
@@ -801,9 +771,7 @@ export async function playStory() {
         draw(dt, angle)
       },
       (width, height) => {
-        if (!width || !height) return
-        engine.resize(width, height, quality)
-        camera.aspect = width / height
+        engine.resizeView(camera, width, height, quality)
       },
     )
   }

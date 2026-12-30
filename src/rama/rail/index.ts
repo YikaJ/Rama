@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { group } from '../kit'
+import { SceneView } from '../../rendering/visibility'
 import { leafCards } from '../plantAsset'
 import { atArc, platformZ } from '../plan'
 import type { caseAudio } from '../../caseAudio'
@@ -412,8 +413,7 @@ export function railway(
     if (journey.platform) return '直达' + s.leg.end.name
     return s.canPass ? '下车' : ''
   }
-  const view = new T.Frustum(),
-    projection = new T.Matrix4()
+  const trackView = new SceneView()
   const carriage = new T.Box3(new T.Vector3(-35, -1.6, -2), new T.Vector3(35, 3.8, 2))
   const bounds = new T.Box3()
   otherFrame.updateMatrix()
@@ -435,8 +435,7 @@ export function railway(
     if (high) return
     // A 67 m carriage bounds to a sphere reaching the grass. Test its
     // shallow box in guideway coordinates before submitting its fittings.
-    projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(space.guide)
-    view.setFromProjectionMatrix(projection)
+    const view = trackView.update(camera, 0, space.guide).frustum
     if (train.car.visible) {
       train.car.updateMatrix()
       train.car.visible = view.intersectsBox(bounds.copy(carriage).applyMatrix4(train.car.matrix))

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { RenderBudget, GpuTimer, scales } from '../src/renderBudget.ts'
-import { FerryStats } from '../src/ferryStats.ts'
+import { RenderBudget, GpuTimer, scales } from '../src/rendering/budget.ts'
+import { FrameHistory } from '../src/rendering/metrics.ts'
 function frames(control, count, ms, gpu) {
   for (let i = 0; i < count; i++) control.add(ms, gpu)
 }
@@ -39,7 +39,7 @@ test('sustained GPU overload can drop two steps quickly without waiting on a que
   assert.equal(b.scale, 0.75)
 })
 test('GPU samples are optional, belong to the submitted room, and never substitute for frame time', () => {
-  const stats = new FerryStats()
+  const stats = new FrameHistory()
   stats.frame(0, 2, 'stairs', 9, 200, 1, 1)
   stats.frame(20, 22, 'lobby', 12, 300, 1, 1)
   stats.recordGpu('stairs', 8)

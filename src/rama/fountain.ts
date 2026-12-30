@@ -1,6 +1,6 @@
 import { coping, basin, type BasinView } from './basin'
 import * as T from 'three'
-import { grainMap } from '../opening/fabric'
+import { grainMap } from '../rendering/grain'
 import { Batch, mesh, ring } from './kit'
 import { finish } from './landscape'
 import { fountainZ, tau, random } from './plan'

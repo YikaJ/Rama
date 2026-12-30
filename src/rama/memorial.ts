@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { Batch, canvas } from './kit'
+import { Batch, alphaAtlas, prepareOnce, shaderTextures } from '../rendering'
 import { groundAt } from './grade'
 import { memorialGrid, memorials, random, tau } from './plan'
 import { parkMaps } from './ground'
@@ -7,19 +7,16 @@ import { inscriptions } from './inscriptions'
 
 // Millimetre-scale cuts in the surface use the same normals and incident
 // light as the marble. One red-channel atlas holds the whole register.
-let relief: T.DataTexture | undefined
-function engravings() {
-  if (relief) return relief
+const engravings = prepareOnce(async () => {
   const w = 304,
     h = 402
-  const c = canvas(w * 10, h * 10)
-  c.fillStyle = 'white'
-  c.strokeStyle = 'white'
-  c.textAlign = 'center'
-  c.textBaseline = 'middle'
-  inscriptions.forEach(({ name, team, line }, i) => {
-    c.save()
-    c.translate(w * ((i % 10) + 0.5), h * Math.floor(i / 10))
+  const map = await alphaAtlas(w, h, 10, inscriptions.length, (c, i) => {
+    const { name, team, line } = inscriptions[i]
+    c.fillStyle = 'white'
+    c.strokeStyle = 'white'
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.translate(w * 0.5, 0)
     c.font = '600 34px "Songti SC","STSong",serif'
     c.fillText([...name].join(' '), 0, 142, w * 0.8)
     c.fillRect(-15, 179, 30, 1.25)
@@ -29,32 +26,23 @@ function engravings() {
     if (line) c.fillText(line, 0, 272)
     c.font = '13px Georgia,serif'
     c.fillText('R A M A    ·    ' + String(i + 1).padStart(3, '0'), 0, 359)
-    c.restore()
   })
-  const rgba = c.getImageData(0, 0, c.canvas.width, c.canvas.height).data
-  const height = new Uint8Array(w * h * 100)
-  for (let i = 0; i < height.length; i++) height[i] = rgba[4 * i + 3]
-  relief = new T.DataTexture(height, w * 10, h * 10, T.RedFormat)
-  relief.generateMipmaps = true
-  relief.minFilter = T.LinearMipmapLinearFilter
-  relief.magFilter = T.LinearFilter
-  relief.anisotropy = 4
-  relief.needsUpdate = true
-  c.canvas.width = c.canvas.height = 1
-  return relief
-}
+  map.anisotropy = 4
+  return map
+})
 
 // A continuous cut from each slab, with the stone returning over the
 // bevels. The surface is honed on the face and split along the side edges.
-function limestone() {
+function limestone(cuts: T.DataTexture) {
   const { marble, stria, pits } = parkMaps()
   const mat = new T.MeshStandardMaterial({ color: 0xfffcf4, roughness: 0.65 })
+  shaderTextures(mat, marble, stria, pits, cuts)
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, {
       bedrock: { value: marble },
       fissures: { value: stria },
       poreNormal: { value: pits },
-      cuts: { value: engravings() },
+      cuts: { value: cuts },
     })
     const varying = 'varying vec3 slab,face;varying vec2 tablet; varying float slabId;\n'
     s.vertexShader =
@@ -115,7 +103,7 @@ function limestone() {
   }
   return mat
 }
-export function memorial(root: T.Group, level = false) {
+export async function memorial(root: T.Group, level = false) {
   const { halfWidth: x, halfDepth: z, height: y } = memorialGrid
   const edge = 0.005,
     w = x - edge
@@ -135,7 +123,7 @@ export function memorial(root: T.Group, level = false) {
     curveSegments: 9,
   })
   geo.translate(0, 0, -z + edge)
-  const stones = new Batch(geo, limestone())
+  const stones = new Batch(geo, limestone(await engravings()))
   // Four faceted leaves of metal let the axial light catch one edge.
   const vertices: number[] = []
   const xy = (i: number) => {
