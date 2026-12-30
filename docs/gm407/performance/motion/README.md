@@ -2,6 +2,8 @@
 
 2026-12-26 · [执行顺序与依赖](../../../adr/0009-motion-scheduling.md) · [空间查询](../../../adr/0010-scene-queries.md)
 
+本页为 GM-407 探索期的历史记录。画质比例与分辨率按当时的配置解释。新场景测量见 [ADR-0003](../../../adr/0003-rendering-and-performance.md)。
+
 ## 真实场景
 
 [打开性能面板](http://127.0.0.1:5186/preview/shuttle?view=walk&stats=1)，展开“运动调度”可看活动物件、当前目标、倍率、系统依赖和运行次数。选择“测试登艇路线”或“测试开箱”。每轮完成后导出 JSON。报告检查命令为 `node scripts/check-boarding.mjs docs/gm407/performance/motion/*.json`。

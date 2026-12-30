@@ -1,6 +1,8 @@
-# ADR-0004 按镜头尺度加载细节，按帧预算调节绘制成本
+# ADR-0004 · GM-407 的细节预取、驻留和释放
 
-已采纳 · 2026-12-26 · 当前实施范围为 GM-407 工坊和登艇段
+前期探索 · 2026-12-26 · GM-407 工坊和登艇段
+
+此处记录运输艇的试验。大型场景的分区、预热、缓存与释放见 [ADR-0021](0021-shared-rendering.md)，轨道城分区见 [ADR-0011](0011-orbital-operations.md)。
 
 **用屏幕覆盖决定何时需要细节，用门后视线决定能否隐藏，用资源归属决定能否释放。** 镜头拉近后才开始创建全部内装，会把加载成本推到玩家最关注的时刻。一直保留整套内装，又会增加远景开销。我们采用提前准备、按需显示和延时释放。
 
@@ -32,18 +34,8 @@
 
 **局部场景使用合适的深度范围。** 共享渲染器支持大尺度对数深度。在登艇的 0.052 至 185 米裁剪范围内，[局部材质](../../src/boardingDepth.ts)恢复常规深度，给 GPU 提前剔除被挡片元的机会。[接触遮蔽](../../src/models/ferry/camera.ts)同步采用相应深度还原，退出恢复原编译钩子。升级 Three.js 时复查 [r180 的深度说明](https://github.com/mrdoob/three.js/blob/r180/src/renderers/WebGLRenderer.js#L3217-L3218)、[着色器缓存键](https://threejs.org/docs/pages/Material.html#customProgramCacheKey)和进出场景后的接缝。
 
-**按帧预算调节。** 登艇默认开启[自适应渲染](../../src/rendering/budget.ts)，目标 60 FPS。极致档保留完整倒影，其余四档的粗糙地面只反射灯光。主光在外门行程端点更新阴影，辉光用半尺寸。移动和停下沿用相同设置。
-
-| 负载变化 | GM-407 的响应 |
-|---|---|
-| 短暂波动 | 约 800 毫秒评估一次。GPU 样本充足时，避免因明显的非 GPU 瓶颈降低分辨率 |
-| 持续超预算 | 在 100%、87.5%、75%、62.5% 四个内部宽高比例间调节。连续六次严重超时可提前降两级 |
-| 负载回落 | 调整后冷却 1.3 秒，有余量持续约 6 秒才尝试回升。回升后很快再次过载会限制上调 25 秒。采样与恢复规则见 [0018](0018-unified-renderer.md) |
-
-用[预算测试](../../tests/render-budget.test.mjs)检查单次长帧、持续压力和恢复，再按 [ADR-0003](0003-rendering-and-performance.md)分开验收固定画质与自适应。调节策略参考 [Unreal 动态分辨率](https://dev.epicgames.com/documentation/unreal-engine/dynamic-resolution-in-unreal-engine?lang=en-US)、[React Three Fiber 性能监控](https://r3f.docs.pmnd.rs/advanced/scaling-performance)和 [MDN WebGL 建议](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices)。
+**登艇效果。** 极致档保留完整倒影，其余四档的粗糙地面只反射灯光。主光在外门行程端点更新阴影，辉光用半尺寸。动态分辨率统一遵循 [ADR-0018](0018-unified-renderer.md)。
 
 ## 何时重新评估
 
 本次保留 Three.js 原生管线。GM-407 的行走碰撞使用甲板边界与八个货位，逐三角检查留在离线测试。如果实际剖析显示空间查询或后处理成为主要开销，再在同一路线上比较 [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) 或 [pmndrs/postprocessing](https://github.com/pmndrs/postprocessing)。
-
-空间站的分区和加载策略留到后续。新场景先标出最近机位、透过开口可见的区域、剧情必须保留的内容和资源所有者，再测量自己的切换阈值。

@@ -1,6 +1,19 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { FrameHistory } from '../src/rendering/metrics.ts'
+import { FrameHistory, FrameStats } from '../src/rendering/metrics.ts'
+
+test('ADR-0003 distinguishes budget misses, live delays and long frames at their exact boundaries', () => {
+  const stats = new FrameStats()
+  for (const [ms, counts] of [
+    [1000 / 60, [0, 0, 0]],
+    [20, [1, 0, 0]],
+    [33.34, [2, 1, 0]],
+    [35, [3, 2, 1]],
+  ]) {
+    stats.interval(ms)
+    assert.deepEqual([stats.overBudget, stats.late, stats.slow], counts)
+  }
+})
 
 test('first draw records CPU and resources without inventing a frame interval', () => {
   const stats = new FrameHistory()
