@@ -14,21 +14,23 @@ export function traction(ctx: AudioContext) {
   })
   const pulse = ctx.createOscillator(),
     sleeper = ctx.createGain()
-  sleeper.gain.value = 0.01
-  pulse.connect(sleeper).connect(gain.gain)
+  pulse.connect(sleeper).connect(gain)
+  sleeper.gain.value = 0
   pulse.start()
   let previous = -1
   return {
     update(speed: number, aboard: boolean) {
-      const v = Math.min(1, speed / 62)
+      // Pitch follows the audible sweep, not the time-compressed shaft
+      // speed. Keep the high-speed pass below a piercing sleeper whistle.
+      const v = Math.min(1, Math.log1p(speed / 9) / 5.6)
       if (Math.abs(v - previous) < 0.008 && v !== 0) return
       if (!v && !previous) return
       previous = v
       const now = ctx.currentTime
       const level = (aboard ? 0.041 : 0.016) * Math.min(1, speed * 0.19)
       gain.gain.setTargetAtTime(level, now, 0.19)
-      sleeper.gain.setTargetAtTime(level * 0.18, now, 0.11)
-      pulse.frequency.setTargetAtTime(speed / 0.8, now, 0.08)
+      sleeper.gain.setTargetAtTime(0.12 * (1 - v), now, 0.11)
+      pulse.frequency.setTargetAtTime(Math.min(96, speed / 0.8), now, 0.08)
       for (const { tone, ratio } of partials)
         tone.frequency.setTargetAtTime((39 + v * 58) * ratio, now, 0.1)
     },

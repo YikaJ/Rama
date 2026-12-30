@@ -1,4 +1,5 @@
-import { route, type Leg } from './network.ts'
+import { standby } from './grid.ts'
+import { type Leg } from './network.ts'
 
 // Scheduled stop from wheel stop to traction. Passenger obstruction
 // and assisted boarding can extend it without moving the track clock.
@@ -112,21 +113,27 @@ export class RailService {
   private holding = false
   private stopped = 0
   private arrived = false
+  private completedRequest = false
   leg: Leg
-  trip: ReturnType<typeof schedule>
+  trip: ReturnType<typeof rapidSchedule>
   emit: (event: EventName) => void
 
   constructor(leg: Leg, onEvent: (event: EventName) => void = () => {}) {
     this.leg = leg
-    this.trip = schedule(leg.distance)
+    this.trip = leg.path ? rapidSchedule(leg) : schedule(leg.distance)
     this.emit = onEvent
     this.age = approachTime - 3.1
     this.x = 0.48 * 3.1 ** 2
   }
-  // Retain door phase and dwell if a passenger picks the other direction.
+  // Preserve the door position. A new order restarts the boarding countdown.
   retarget(leg: Leg) {
     this.leg = leg
-    this.trip = schedule(leg.distance)
+    this.trip = leg.path ? rapidSchedule(leg) : schedule(leg.distance)
+    this.completedRequest = false
+    if (this.phase === 'boarding') {
+      this.warned = this.arrived = false
+      this.dwell = 25
+    }
   }
   get canPass() {
     return this.phase === 'boarding' && this.door > ramp(passFraction)
@@ -134,11 +141,14 @@ export class RailService {
   get eta() {
     return this.phase === 'running' ? Math.ceil(this.trip.duration - this.age) : 0
   }
+  get justArrived() {
+    return this.arrived
+  }
   get blocked() {
     return this.holding
   }
   get canSkip() {
-    return this.phase === 'running' && this.age > 1.4 && this.eta > 6
+    return !this.leg.path && this.phase === 'running' && this.age > 1.4 && this.eta > 6
   }
   get secondsToStop() {
     if (this.phase === 'leaving') return Math.ceil(clearTime + interval + approachTime - this.age)
@@ -157,7 +167,7 @@ export class RailService {
       this.emit('opening')
     }
   }
-  step(dt: number, p: Position, guided = false) {
+  step(dt: number, p: Position, guided = false, heldAtPlatform = false) {
     if (!(dt > 0)) return
     this.age += dt
     const inside = p.z < wall - 0.56
@@ -181,8 +191,17 @@ export class RailService {
       }
       this.holding = false
       this.stopped = 0
-      if (!inside) this.arrived = false
-      if (inside && !this.arrived) this.dwell = Math.min(this.dwell, 5.25)
+      if (!inside) {
+        this.arrived = this.completedRequest = false
+        // A called car stays at the platform until its passenger is inside.
+        if (heldAtPlatform) {
+          this.warned = false
+          this.dwell = 25
+          return
+        }
+      }
+      if (inside && this.completedRequest) return
+      if (inside && !this.arrived) this.dwell = Math.min(this.dwell, this.leg.path ? 1.05 : 5.25)
       this.dwell -= dt
       if (this.dwell <= 2.65 && !this.warned) {
         this.warned = true
@@ -214,11 +233,12 @@ export class RailService {
       this.speed = sample.speed
       this.distance = sample.distance
       if (this.age >= this.trip.duration) {
-        this.leg = route(this.leg.line, this.leg.end, this.leg.dir)
-        this.trip = schedule(this.leg.distance)
+        const { path, end, dir, line } = this.leg
+        this.retarget(standby(end, path?.endLine ?? line, dir, path?.exit))
         this.begin('boarding')
         this.traveller = false
         this.arrived = true
+        this.completedRequest = !!path
         this.dwell = throughDwell
         this.emit('arrival')
       }
@@ -237,4 +257,67 @@ const approachTime = 21,
   interval = 3
 export function inThreshold(p: Position) {
   return p.z >= wall - 0.56 && p.z <= edge + 0.53 && Math.abs(nearestDoor(p.x) - p.x) < opening + 0.38
+}
+
+// Direct cars run on a single journey clock, including the switches.
+// This is presentation time: a long crossing is compressed into seconds.
+// The seventh order ease has zero velocity, acceleration and jerk at rest.
+// Charge extra screen time for bends to keep the window from snap-panning.
+export function rapidSchedule(leg: Leg) {
+  const path = leg.path!
+  const length = leg.distance
+  const straight = 6.6 + 3.42 * (length / 1000) ** 0.39
+  const n = Math.max(256, Math.ceil(length / 13))
+  const times = new Float64Array(n + 1)
+  const spans = new Float64Array(n),
+    speeds = new Float64Array(n)
+  const half = (u: number) => u ** 4 * (35 + u * (-84 + u * (70 - 20 * u)))
+  const ease = (u: number) => (u < 0.5 ? half(u) : 1 - half(1 - u))
+  let yaw = path.at(0).yaw,
+    previous = 0
+  for (let i = 1; i <= n; i++) {
+    const d = length * ease(i / n)
+    const next = path.at(d).yaw
+    const delta = Math.atan2(Math.sin(next - yaw), Math.cos(next - yaw))
+    const ds = (spans[i - 1] = d - previous)
+    speeds[i - 1] = ds / Math.hypot(straight / n, delta * 0.69)
+    yaw = next
+    previous = d
+  }
+  // Propagate the bend limit backwards and forwards. The car starts
+  // braking before a switch and gathers speed gradually on the far side.
+  const acceleration = (78 * length) / (straight * straight)
+  function limit(i: number, j: number) {
+    const square = speeds[j] ** 2 + acceleration * (spans[i] + spans[j])
+    if (speeds[i] ** 2 > square) speeds[i] = Math.sqrt(square)
+  }
+  for (let i = n - 2; i >= 0; i--) limit(i, i + 1)
+  for (let i = 0; i < n; i++) {
+    if (i) limit(i, i - 1)
+    times[i + 1] = times[i] + spans[i] / speeds[i]
+  }
+  const duration = times[n]
+  function distance(t: number) {
+    if (t <= 0) return 0
+    if (t >= duration) return length
+    let i = 0,
+      j = n
+    while (j - i > 1) {
+      const mid = (i + j) >>> 1
+      if (times[mid] > t) j = mid
+      else i = mid
+    }
+    return length * ease((i + (t - times[i]) / (times[j] - times[i])) / n)
+  }
+  function sample(t: number) {
+    if (t <= 0 || t >= duration) return { distance: t <= 0 ? 0 : length, speed: 0, decel: t >= duration }
+    const d = distance(t)
+    const shutter = Math.min(0.08, t, duration - t)
+    return {
+      distance: d,
+      speed: (distance(t + shutter) - distance(t - shutter)) / (2 * shutter),
+      decel: d > length * 0.5,
+    }
+  }
+  return { duration, sample }
 }

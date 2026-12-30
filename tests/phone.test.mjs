@@ -43,8 +43,17 @@ test('touch-only desktop stick retains analog input', () => {
 })
 
 test('all entrances block mobile, touch-only desktop can still move and turn', async (t) => {
+  const loadedScenes = []
   const vite = await createServer({
     configFile: false,
+    plugins: [
+      {
+        name: 'check-scene-imports',
+        load(id) {
+          if (/\/src\/(?:main|(?:rama|opening|story)\/index)\.ts$/.test(id)) loadedScenes.push(id)
+        },
+      },
+    ],
     server: { middlewareMode: true, watch: null, hmr: false, ws: false },
     optimizeDeps: { noDiscovery: true },
   })
@@ -71,6 +80,12 @@ test('all entrances block mobile, touch-only desktop can still move and turn', a
       style: {},
       classList: { toggle() {}, add() {}, remove() {} },
       querySelector: node,
+      remove() {
+        this.removed = true
+      },
+      select() {
+        this.selected = true
+      },
       setPointerCapture() {},
       setAttribute() {},
       blur() {},
@@ -91,6 +106,33 @@ test('all entrances block mobile, touch-only desktop can still move and turn', a
   })
   doc.documentElement.dataset = { cradle: 'site' }
   install('document', doc)
+  // Exercise the real entry, including the clipboard fallback, before
+  // loading any of the desktop input code below.
+  location.href = 'https://example.invalid/?v=11#/rama?view=rail&stop=D20'
+  await vite.ssrLoadModule('/src/entry.ts')
+  assert.ok(node('main').removed)
+  assert.equal(node('launchStatus').textContent, '请在电脑上体验')
+  assert.ok(node('launchBar').hidden && node('launchRetry').hidden)
+  assert.ok(!node('launchCopy').hidden)
+  assert.deepEqual(loadedScenes, [])
+  const copy = node('launchCopy')
+  await copy.onclick()
+  assert.equal(node('#manualLink').value, location.href)
+  assert.ok(node('#manualLink').selected)
+  let copied
+  navigator.clipboard = {
+    writeText: async (href) => {
+      copied = href
+    },
+  }
+  await copy.onclick()
+  assert.equal(copied, location.href)
+  assert.equal(copy.textContent, '链接已复制')
+  location.hash = '#/opening'
+  events.dispatchEvent(new Event('hashchange'))
+  assert.equal(copy.textContent, '复制游戏链接')
+  await copy.onclick()
+  assert.equal(copied, location.href)
   const phone = await vite.ssrLoadModule('/src/scene/phone.ts')
   const { thirdPerson } = await vite.ssrLoadModule('/src/scene/thirdPerson.ts')
   const { readQuality } = await vite.ssrLoadModule('/src/quality.ts')

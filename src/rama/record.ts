@@ -18,7 +18,8 @@ import { floorAt, walks, parkSpace, stairAt } from './walk'
 import { railway } from './rail'
 import { directory } from './rail/directory'
 import { floorTile } from './rail/station'
-import { itinerary, level } from './rail/network'
+import { level, route, ringLines } from './rail/network'
+import { boarding } from './rail/grid'
 import { standX, standZ } from './rail/service'
 import { platformZ } from './plan'
 import { walkingPath } from './path'
@@ -35,7 +36,7 @@ export async function recording() {
   const params = pageURL().searchParams
   const here = params.get('start') ?? 'hall'
   const onRail = params.get('view') === 'rail'
-  const leg = itinerary(onRail ? params : new URLSearchParams())
+  const leg = boarding(onRail ? params : new URLSearchParams())
   const destination = onRail ? leg.start.name + '站' : here === 'hall' ? '唤醒厅' : '中央公园'
   const stations = [
     ['hall', '唤醒厅'],
@@ -69,7 +70,7 @@ export async function recording() {
    <div id="filmBack">
      <button id="toRail">步行去车站</button>
      <button id="fieldGuide">地点与操作${touch ? '' : '　Esc'}</button>
-     <button id="lines">线路图</button><button id="tour">观景</button><button id="exitTrain">A 出站</button>
+     <button id="lines"><kbd>M</kbd> 选目的地</button><button id="tour">观景</button><button id="exitTrain">A 出站</button>
    </div>
    <div id="walkControls">
      <button id="eyes" type="button"><kbd>V</kbd><span id="eyeName">近过肩</span></button>
@@ -84,7 +85,7 @@ export async function recording() {
   <div><small>RAMA　/　03</small><button id="grade" data-control="C">${touch ? '' : '<b>C</b>'}电影调色</button><button id="continueWalk">继续行走${touch ? '' : '　Esc'}</button></div>
   <h2>步行前往</h2>
   <nav>${stations.map(([, name], i) => '<button data-stop="' + i + '"><b>' + String(i + 1).padStart(2, '0') + '</b>' + name + '</button>').join('')}</nav>
-  <p>${touch ? '左手移动，右手环顾。' : 'WASD 移动，Shift 奔跑，拖动环顾。'}选择地点后沿实际道路前往，自己移动可随时接管。去车站后${touch ? '点乘梯提示' : '按 E 乘梯'}，从对面开门上站台。日照菜单可调节舰内时间。</p>
+  <p>${touch ? '左手移动，右手环顾。' : 'WASD 移动，Shift 奔跑，拖动环顾。'}选择地点后沿实际道路前往，自己移动可随时接管。去车站后${touch ? '点乘梯提示' : '按 E 乘梯'}，从对面开门上站台。按 M 也可直接选目的地，自动进站乘车。</p>
   <div id="worldLinks">
     <a href="${linkTo('/rama?view=city')}">全城俯瞰 ↗</a>
     <a href="${linkTo('/preview/shuttle?view=walk')}">登艇体验 ↗</a>
@@ -100,7 +101,7 @@ export async function recording() {
       ['B', '记录仪镜头'],
       ['H', '画面信息'],
       ['P', '性能'],
-      ['M', '声音'],
+      ['N', '声音'],
     ]
       .filter(([key]) => !touch || key !== 'H')
       .map(
@@ -123,7 +124,8 @@ export async function recording() {
   launch.progress(16, '罗摩号 · ' + destination, '载入光照贴图与空间探针')
   const ready = Promise.all([hallAssets(), floorTile(), parkMaps().ready])
   await launch.paint()
-  const city = cylinder(paintAtlas(), leg.line)
+  const atlas = paintAtlas()
+  const city = cylinder(atlas, leg.line)
   const [assets, tiles] = await ready
   launch.progress(50, '罗摩号 · ' + destination, '准备公园与月季花径')
   await launch.paint()
@@ -196,9 +198,16 @@ export async function recording() {
   )
   const { journey } = trains
   const map = $('railMap') as HTMLDialogElement
-  const openDirectory = directory(map, (k, to) => {
-    if (!journey.changeService(k, to)) return false
-    if (to) tell((to === k.start ? '环行一周　·　返回' : '乘车前往 · ') + to.name + '站')
+  const openDirectory = directory(map, atlas.ctx.canvas, (k, to) => {
+    const [x, z] = k.start.id === 'lake' ? walks.landing : walks.metro
+    const path = journey.deck ? [] : walkingPath(pos, { x, z })
+    if (!journey.deck && !path.length && !journey.nearLift) return false
+    if (!journey.reserve(k, to, path)) return false
+    if (focus.active()) focusView()
+    if (!muted) enableAudio()
+    tell(
+      (to === k.start ? '环行一周　·　返回' : journey.deck ? '直达 · ' : '步行进站　·　直达 ') + to.name,
+    )
     return true
   })
   const ground = parkSpace(() => door)
@@ -265,7 +274,7 @@ export async function recording() {
     gates: () => gates,
     stairs: () => (journey.deck || journey.lift ? undefined : stairAt(pos.x, pos.z)),
     pace: (fast) =>
-      journey.lift || trains.overview
+      journey.lift || (trains.overview && !journey.guided)
         ? 0
         : journey.guided
           ? journey.deck || journey.nearLift
@@ -280,7 +289,14 @@ export async function recording() {
               : walkSpeed,
     floor: () => journey.floor,
     waypoint: () => journey.waypoint(),
-    steer: (x, z, yaw) => (journey.guided ? Math.atan2(-x, -z) : yaw),
+    steer: (x, z, yaw) => {
+      if (!journey.guided) return yaw
+      // As the rider steps clear of the doorway, settle on the opposite
+      // window. Manual look input always overrides the guided framing.
+      if (journey.train && journey.destination && journey.leg.path && journey.queue.length === 1)
+        return -2.48
+      return Math.atan2(-x, -z)
+    },
     interrupt(code) {
       if (/^(Key[AWSD]|stick)$/.test(code)) {
         if (!journey.train || journey.guided) journey.cancel()
@@ -313,7 +329,8 @@ export async function recording() {
     const refresh = () => {
       fullscreen.textContent = document.fullscreenElement ? '退出全屏' : '全屏'
     }
-    fullscreen.onclick = () => (document.fullscreenElement ? document.exitFullscreen() : enterFullscreen())
+    fullscreen.onclick = () =>
+      document.fullscreenElement ? document.exitFullscreen() : enterFullscreen()
     document.addEventListener('fullscreenchange', refresh)
     refresh()
   }
@@ -338,13 +355,25 @@ export async function recording() {
       map.close()
       return
     }
-    if (!journey.deck || journey.lift) return
+    if (journey.lift || crane.playing || guide.open) return
     trains.look(false)
     // Checking the map pauses travel. Only selecting a new destination
     // or taking over movement should discard the passenger's itinerary.
     input.enable(false)
     stopAudio()
-    openDirectory(journey.leg, !journey.platform, journey.service.distance)
+    const entrance = journey.lifts.reduce((a, b) =>
+      Math.abs(pos.x - a.x) < Math.abs(pos.x - b.x) ? a : b,
+    )
+    const start = journey.deck ? journey.leg : route(ringLines[3], entrance.stop, 1)
+    const aboard = journey.deck && journey.train
+    $('railSound').textContent = muted ? '开启声音' : '关闭声音'
+    openDirectory(start, {
+      ground: !journey.deck,
+      aboard,
+      locked: journey.deck && !journey.platform && (!aboard || !journey.service.canPass),
+      distance: journey.service.distance,
+      target: journey.destination,
+    })
   }
   map.onclose = () => {
     input.enable(true)
@@ -355,7 +384,7 @@ export async function recording() {
   $('lines').onclick = showMap
   $('tour').onclick = () => trains.look(!trains.overview)
   $('railSound').onclick = () => {
-    toggle('KeyM')
+    toggle('KeyN')
     $('railSound').textContent = muted ? '开启声音' : '关闭声音'
   }
   $('exitTrain').onclick = () => {
@@ -391,7 +420,7 @@ export async function recording() {
       C: !!optics.u.filmAmount.value,
       H: !hud.hidden,
       P: !meter.hidden,
-      M: !muted,
+      N: !muted,
     }
     for (const button of switches)
       button.setAttribute('aria-pressed', String(flags[button.dataset.control!]))
@@ -426,6 +455,7 @@ export async function recording() {
     if (!muted) enableAudio()
     if (journey.lift) return
     if (journey.deck) {
+      if (trains.overview && journey.service.phase !== 'running') trains.look(false)
       trains.activate()
       return
     }
@@ -482,7 +512,7 @@ export async function recording() {
         if (!muted) sound.play(0.054, 0.066, 1610, 720)
         tell(flash ? '手电开启' : '手电关闭')
         break
-      case 'KeyM':
+      case 'KeyN':
         muted = !muted
         if (muted) stopAudio()
         else enableAudio()
@@ -508,10 +538,10 @@ export async function recording() {
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.altKey || e.ctrlKey) return
     if (map.open) {
-      if (e.code === 'KeyM') map.close()
+      if (e.code === 'KeyM' && !(e.target instanceof HTMLInputElement)) map.close()
       return
     }
-    if (journey.deck && !e.repeat && e.code === 'KeyM') {
+    if (!e.repeat && e.code === 'KeyM') {
       showMap()
       return
     }
@@ -542,7 +572,7 @@ export async function recording() {
     if (document.hidden) stopAudio()
   })
   window.addEventListener('focus', () => {
-    if (!muted && !guide.open) field?.resume()
+    if (!muted && !guide.open && !map.open) field?.resume()
   })
   surface.addEventListener('pointerdown', () => {
     if (!muted) enableAudio()
@@ -646,6 +676,7 @@ export async function recording() {
     if (trainHUD) trains.signs()
     $('toRail').hidden = !!riding || !!lift || journey.guided
     $('fieldGuide').hidden = !!riding
+    $('lines').hidden = !!riding
     const called = journey.calledLift
     if (called && !called.atLanding(journey.deck)) {
       const wait = '等候电梯　·　' + Math.round(called.height) + ' m'
@@ -690,6 +721,10 @@ export async function recording() {
     optics.u.scan.value = watching ? 0 : focus.amount
     optics.u.lens.value =
       steady || trainHUD ? 0 : watching ? 1 - T.MathUtils.smootherstep(camera.position.y, 1.44, 7.8) : 1
+    const vehicle = journey.service
+    const rapid = journey.train && vehicle.leg.path && vehicle.phase === 'running' && !trains.overview
+    const exposure = rapid ? T.MathUtils.smoothstep(vehicle.speed, 48, 790) * vehicle.leg.dir * 0.218 : 0
+    optics.u.cabin.value.set(journey.center, journey.floor, platformZ, exposure)
     post.draw(park.scene, camera, time)
   }
   function frame(now: number) {

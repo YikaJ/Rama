@@ -179,15 +179,25 @@ export function rollingStock(root: T.Group, m: Palette) {
         cabin.metal.add(x + offset, 0.378, s * 1.217, 0.52, 0.074, 0.58, steel)
         cabin.dark.add(x + offset, 0.204, s * 1.346, 0.493, 0.368, 0.32, charcoal)
       }
-      cabin.rods.add(x, 2.166, s * 0.777, 0.026, 2 * half - 0.45, 0.026, 0xc09858, 0, Math.PI / 2)
+      // Keep the suspended handrail over the seats, clear of the two
+      // overhead destination displays and of the standing door pockets.
+      for (const j of [-1, 0, 1]) {
+        const end = j !== 0
+        const width = end ? half - doorSpacing - 1.42 : 2 * doorSpacing - 2.44
+        const mid = end ? j * (half - 0.225 - width / 2) : 0
+        cabin.rods.add(x + mid, 2.166, s * 0.777, 0.026, width, 0.026, 0xc09858, 0, Math.PI / 2)
+        for (const side of both)
+          cabin.rods.add(x + mid + side * (width / 2 - 0.08), 2.353, s * 0.777, 0.018, 0.39, 0.018, steel)
+      }
       cabin.lit.add(x, 2.511, s * 0.522, half * 2 - 0.46, 0.041, 0.115, 0xffeacf)
       cabin.metal.add(x, 2.463, s * 0.92, half * 2 - 0.14, 0.07, 0.052, steel)
       cabin.soft.add(x, 0.014, s * 0.768, half * 2 - 0.07, 0.009, 0.033, 0xffd788)
       for (let i = -10; i <= 10; i++) {
         const px = x + i * 0.745
+        if (Math.abs(Math.abs(px - x) - doorSpacing) < 1.22) continue
         if (i % 3 === 0) {
           cabin.rods.add(px, 2.353, s * 0.777, 0.018, 0.39, 0.018, steel)
-        } else if (Math.abs(Math.abs(px - x) - doorSpacing) > 0.93) {
+        } else {
           cabin.dark.add(px, 2.052, s * 0.777, 0.037, 0.224, 0.034, 0x96572d)
           loops.add(px, 1.86, s * 0.777, 0.83, 1, 0.95, 0xf7a735, s * 0.46)
         }
@@ -301,7 +311,7 @@ export function rollingStock(root: T.Group, m: Palette) {
       boarding.position.x = -closing.position.x
       inside.visible = Math.abs(x) < 108
       signal.color.setHex(door > 0.97 && !warningSoon ? 0x66ffaf : warningSoon ? 0xff521b : 0xf9ba48)
-      const id = leg.line.id + leg.end.id
+      const id = leg.line.id + leg.end.id + directionOf(leg)
       if (prior === id) return
       prior = id
       const draw = (c: CanvasRenderingContext2D, w: number, h: number) => {

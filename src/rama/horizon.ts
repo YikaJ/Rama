@@ -103,6 +103,10 @@ export function horizon(
   }
   const lastFrame = new T.Matrix4(),
     lastEye = new T.Vector3()
+  const districts: T.Object3D[] = []
+  city.traverse((obj) => {
+    if (obj.userData.zone) districts.push(obj)
+  })
   let previous: Daylight | undefined
   return (
     camera: T.PerspectiveCamera,
@@ -155,6 +159,10 @@ export function horizon(
     lastEye.copy(camera.position)
     far.position.applyMatrix4(frame)
     far.quaternion.premultiply(basis.setFromRotationMatrix(frame))
+    // The rider can be anywhere in the cylinder. Activate small buildings
+    // around the actual eye instead of leaving them at the original park.
+    for (const tile of districts)
+      tile.visible = tile.userData.zone.distanceToSquared(far.position) < 8300 ** 2
     city.transit(time, far.position)
     far.fov = camera.fov
     far.aspect = aspect

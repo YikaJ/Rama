@@ -16,6 +16,8 @@ import { Batch, canvas, flat, group, mesh, texture } from './kit'
 import { ground, type Atlas } from './atlas'
 import { axialHeight, ringHeight, parkStops, type Line } from './rail/network'
 import { districtTransit } from './rail/traffic'
+import { linkGeometry } from './rail/links'
+import { branches } from './rail/grid'
 import { orbitalTracks } from './rail/ring'
 import { sunlight, type Daylight } from './daylight'
 
@@ -157,12 +159,82 @@ function end(parent: T.Group, sign: number, cap: T.Texture, beam: { value: T.Col
     place(glows, 11358, 235, 77, 137, 21, 0xffcf8a)
     place(raised, 1210, 106, 542, 56, 186, 0x9ca8ad)
   }
-  for (const s of berths) {
-    const a = s / R
-    raised.add(Math.sin(a) * 11550, -Math.cos(a) * 11550, 219, 1050, 844, 425, 0x293a49, 0, a)
-    raised.add(Math.sin(a) * 11510, -Math.cos(a) * 11510, 452, 842, 483, 135, 0x172433, 0, a)
-    glows.add(Math.sin(a) * 11250, -Math.cos(a) * 11250, 510, 832, 39, 50, 0xffc974, 0, a)
+  // The end-wall plazas are visible at street scale from their platforms.
+  // Wrap a bank of loading doors around the cap, numbered in map order.
+  const titles = canvas(768, 128 * berths.length)
+  const geometry = new T.BufferGeometry(),
+    positions: number[] = [],
+    uv: number[] = [],
+    indices: number[] = []
+  for (const [i, s] of berths.entries()) {
+    const a = (sign * s) / R
+    const sin = Math.sin(a),
+      cos = Math.cos(a)
+    const at = (x: number, h: number, z: number): [number, number, number] => [
+      sin * (R - h) + x * cos,
+      -cos * (R - h) + x * sin,
+      z,
+    ]
+    const plate = (
+      x: number,
+      h: number,
+      z: number,
+      w: number,
+      y: number,
+      d: number,
+      tint: number,
+      lit = false,
+    ) => (lit ? glows : raised).add(...at(x, h, z), w, y, d, tint, 0, a)
+    plate(0, 440, 219, 1050, 880, 425, 0x293a49)
+    plate(0, 490, 452, 842, 483, 135, 0x172433)
+    plate(0, 750, 510, 832, 39, 50, 0xffc974, true)
+    // Recessed shutters, signal slits, buttresses and illuminated loading lanes.
+    for (let j = -3; j <= 3; j++) {
+      const x = j * 142
+      plate(x, 87, 433, 128, 172, 6, 0x0f2330)
+      for (let row = 0; row < 11; row++)
+        plate(x, 7 + row * 13, 437, 114, 11.7, 3, row % 3 ? 0x45606b : 0x36505c)
+      for (const r of [-1, 1]) {
+        plate(x + 63 * r, 105, 439, 7.5, 202, 14, 0x8e9da3)
+        plate(x + 59 * r, 78, 448, 1.3, 126, 2, 0x9ce8ec, true)
+        plate(x + 34 * r, 10, 548, 2, 3.4, 212, 0xf6bd74, true)
+        for (let k = 0; k < 5; k++) plate(x + 46 * r, 28, 473 + k * 39, 3, 48, 6, 0x4e606c)
+      }
+      plate(x, 152, 444, 122, 9, 24, 0x273949)
+      plate(x, 147, 451, 96, 1.55, 7, 0xffd38c, true)
+      plate(x, 7, 548, 113, 5.2, 213, 0x334757)
+      plate(x, 236, 446, 136, 11, 28, 0x8a8e89)
+      if (j) for (let k = 0; k < 5; k++) plate(x - 44 + k * 22, 191, 436, 19, 17, 6, 0x566c78)
+    }
+    for (let k = -8; k <= 8; k++) {
+      const x = k * 47
+      plate(x, 496, 522, 33, 463, 21, 0x334c5a)
+      plate(x - 16, 480, 536, 2, 328, 4, 0x88b8be, true)
+      for (let j = 0; j < 7; j++) plate(x, 286 + 65 * j, 534, 38, 5, 9, 0x60717b)
+    }
+    const row = i * 128
+    titles.fillStyle = '#101f2e'
+    titles.fillRect(0, row, 768, 128)
+    titles.fillStyle = '#ffcf84'
+    titles.fillRect(0, row, 212, 128)
+    titles.font = 'bold 88px system-ui'
+    titles.fillStyle = '#183344'
+    titles.fillText((sign < 0 ? 'B' : 'T') + String(i + 1).padStart(2, '0'), 19, row + 95)
+    titles.font = '600 57px system-ui'
+    titles.fillStyle = '#cdece8'
+    titles.fillText(sign < 0 ? '舰首   /   BOW' : '舰尾   /   AFT', 277, row + 84)
+    const q = 4 * i
+    for (const h of [175, 215])
+      for (const x of [-120, 120]) {
+        positions.push(...at(x, h, 459))
+        uv.push(Number(x > 0), 1 - (i + Number(h === 175)) / berths.length)
+      }
+    indices.push(q, q + 1, q + 2, q + 2, q + 1, q + 3)
   }
+  geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+  geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  geometry.setIndex(indices)
+  mesh(root, geometry, new T.MeshBasicMaterial({ map: texture(titles) }))
   raised.build(root)
   glows.build(root)
   rim(928, 408, 226, 0x263641)
@@ -364,8 +436,7 @@ function neighbourhood(parent: T.Group, atlas: Atlas, activeLine?: Line) {
     detail.visible = center.lengthSq() < 8300 ** 2
     detail.userData.zone = center
   }
-  const along = activeLine && !activeLine.ring ? axialLines[activeLine.number - 1] : undefined
-  const around = activeLine?.ring ? rings[activeLine.number - 1] : undefined
+  // A passenger can now traverse several lines without rebuilding the city.
   const distant = new T.MeshLambertMaterial()
   // Only replace the coarse supports and buildings where a more detailed
   // station is present. Never cut a hole in a line at the active station.
@@ -386,17 +457,17 @@ function neighbourhood(parent: T.Group, atlas: Atlas, activeLine?: Line) {
       put(lamps, s + side * 4.72, 0, axialHeight - 0.69, 1.22, 0.81, L, 0xffcc7b)
     for (let z = -29943; z < 30000; z += 118)
       if (!rings.some((a) => Math.abs(a - z) < 22))
-        put(s === along ? detail : transit, s, z, 26.3, 4.6, 61, 5.4, 0xa6acac)
+        put(activeLine ? detail : transit, s, z, 26.3, 4.6, 61, 5.4, 0xa6acac)
   }
   for (const a of rings) {
     const segments = 640
     for (let i = 0; i < segments; i++) {
       const s = ((i + 0.5) * C) / segments
-      put(a === around ? detail : transit, s, a, 14, 5.4, 35, 4.6, 0xb6b6af)
+      put(activeLine ? detail : transit, s, a, 14, 5.4, 35, 4.6, 0xb6b6af)
     }
   }
-  for (const { s, a } of [...interchanges, ...parkStops]) {
-    const localStop = s === along || a === around
+  for (const { s, a } of [...interchanges, ...parkStops, ...branches]) {
+    const localStop = !!activeLine
     const body = localStop ? detail : transit
     const light = localStop ? detail : lamps
     const hub = axialLines.includes(s)
@@ -457,6 +528,9 @@ export function cylinder(atlas: Atlas, activeLine?: Line) {
     axis.copy(beam.value).multiplyScalar(3.6)
   }
   irradiate(sunlight(12))
+  const junctions = new T.Mesh(linkGeometry(), rails.material)
+  junctions.name = 'Rama • district approaches and crossover ramps'
+  root.add(junctions)
   neighbourhood(root, atlas, activeLine)
   const transit = districtTransit(root, activeLine)
   transit(0)

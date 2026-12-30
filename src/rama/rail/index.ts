@@ -4,13 +4,34 @@ import { leafCards } from '../plantAsset'
 import { atArc, platformZ } from '../plan'
 import type { caseAudio } from '../../caseAudio'
 import { materials } from './palette'
-import { distantStation, guideway, parkToShip, railFrame, trackFrame, trackSpace } from './track'
+import {
+  corridor,
+  distantStation,
+  guideway,
+  parkToShip,
+  railFrame,
+  trackFrame,
+  trackSpace,
+} from './track'
 import { streets } from './streets'
 import { rollingStock } from './train'
 import { terminal, type floorTile } from './station'
+import { worksite } from './worksite'
+import { standby } from './grid'
 import { liftModel } from './lift'
 import { Journey, liftStop, type TripEvent } from './journey'
-import { digits, directionOf, level, parkArc, ringLines, route, turnRadius, type Leg } from './network'
+import {
+  digits,
+  directionOf,
+  level,
+  ringHeight,
+  ringLines,
+  route,
+  turnRadius,
+  type Leg,
+  type Line,
+  type Stop,
+} from './network'
 import { clamp, otherTrack, ramp } from './service'
 import { opposingTraffic } from './traffic'
 import { traction } from './sound'
@@ -32,8 +53,7 @@ export function railway(
 ) {
   const get = (id: string) => document.getElementById(id)!
   const root = get('rama')
-  const height = level(leg.line)
-  const parkLine = leg.line === ringLines[3]
+  const parkLine = ringLines[3]
   const physical = group(scene)
   const stage = group(physical),
     apron = group(physical),
@@ -44,16 +64,35 @@ export function railway(
   const otherFrame = group(stage, 0, 0, otherTrack)
   otherFrame.rotation.y = Math.PI
   const opposite = rollingStock(otherFrame, palette)
-  const track = guideway(stage, palette, leg)
+  const rail = corridor()
+  const track = guideway(stage, palette)
   const blocks = group(stage)
-  const roadside = streets(blocks, leg, palette, leafCards(plants.leaves0))
-  const stops = leg.line.stops
-    .filter((s) => !liftStop(s))
-    .map((stop) => ({
-      stop,
-      proxy: distantStation(stage, palette, height),
-    }))
-  const remote = terminal(stage, palette, tiles, plants, height)
+  const roadside = streets(blocks, palette, leafCards(plants.leaves0))
+  const proxies = Array.from({ length: 4 }, () => distantStation(stage, palette, ringHeight))
+  // One station per deck, shared by the entire city. No new assets or
+  // scene transition when the passenger changes lines.
+  const depot = (height: number) => {
+    const view = terminal(stage, palette, tiles, plants, height)
+    view.root.visible = false
+    return { ...view, site: worksite(view.root, palette, height) }
+  }
+  const decks = new Map<number, ReturnType<typeof depot>>()
+  let remote: ReturnType<typeof depot> | undefined, nearLeg: Leg | undefined
+  function approach(k: Leg, arriving: boolean, offset: number) {
+    const end = arriving ? k.end : k.start
+    if (remote) remote.root.visible = false
+    if (liftStop(end) || Math.abs(offset) >= 149) return
+    const line = arriving ? (k.path?.endLine ?? k.line) : k.line
+    const h = level(line)
+    if (!decks.has(h)) decks.set(h, depot(h))
+    remote = decks.get(h)!
+    if (!arriving) nearLeg = k
+    else if (nearLeg?.start !== end || nearLeg.line !== line)
+      nearLeg = standby(end, line, k.dir, k.path?.exit)
+    remote.root.visible = true
+    rail.place(remote.root, offset)
+    remote.site(end)
+  }
   let motor: ReturnType<typeof traction> | undefined
   let overview = false
   let time = 0,
@@ -93,7 +132,7 @@ export function railway(
         '到达' +
           journey.leg.start.name +
           '站　·　' +
-          (onward ? '继续前往' + next.name : '请从站台侧下车'),
+          (onward ? '继续前往' + next.name : journey.station ? '请从 A 口出站' : '站外建设中'),
       )
       if (!onward) look(false)
     }
@@ -103,32 +142,33 @@ export function railway(
     if (event === 'closing') sound.play(1.03, 0.1, 287, 1385)
     if (event === 'depart') sound.play(1.08, 0.17, 66, 147)
     if (event === 'lastCall') chime([783, 783, 783])
-    if (event === 'arrival') chime([659, 880])
+    if (event === 'arrival') chime([659, 988, 1318])
   }
   const journey = new Journey(leg, rider, platformStart, cue)
-  const local = parkLine
-    ? journey.lifts.map((lift) => {
-        const frame = group(apron)
-        frame.matrixAutoUpdate = false
-        frame.matrix
-          .copy(parkToShip)
-          .invert()
-          .multiply(railFrame(route(leg.line, lift.stop, 1), 0))
-        const terminalView = terminal(frame, palette, tiles, plants, height, true)
-        terminalView.info(route(leg.line, lift.stop, lift.x === 0 ? 1 : -1), '候车中', '')
-        const low = distantStation(frame, palette, height)
-        const { tower, update } = liftModel(apron, palette, lift)
-        return { lift, tower, update, terminalView, low }
-      })
-    : []
+  const local = journey.lifts.map((lift) => {
+    const frame = group(apron)
+    frame.matrixAutoUpdate = false
+    frame.matrix
+      .copy(parkToShip)
+      .invert()
+      .multiply(railFrame(route(parkLine, lift.stop, 1), 0))
+    const terminalView = terminal(frame, palette, tiles, plants, ringHeight, true)
+    terminalView.info(route(parkLine, lift.stop, lift.x === 0 ? 1 : -1), '候车中', '')
+    const low = distantStation(frame, palette, ringHeight)
+    const { tower, update } = liftModel(apron, palette, lift)
+    return { lift, tower, update, terminalView, low }
+  })
   const axis = new T.Vector3()
   const keylight = new T.HemisphereLight(0xd7e8ff, 0xc1986c, 0)
   scene.add(keylight)
-  const passing = opposingTraffic(leg.line)
+  const fleet = new Map<Line, ReturnType<typeof opposingTraffic>>()
   function placeTrain() {
     const s = journey.service
     const k = s.leg
-    const x = journey.chainage
+    const changed = rail.update(k, s.distance)
+    if (changed) track(rail)
+    const pose = journey.position
+    const height = pose.h
     const lift = journey.lift
     const levelMix = lift ? (lift.height - lift.bottom) / (height - lift.bottom) : Number(journey.deck)
     space.update(k, s.distance, journey.center, levelMix)
@@ -136,12 +176,14 @@ export function railway(
     stage.matrix.copy(space.guide)
     apron.matrixWorldNeedsUpdate = stage.matrixWorldNeedsUpdate = true
     const stationX = s.distance * k.dir
-    train.update(k, s.x * k.dir, s.door, s.dwell < 2.65, k.dir)
+    const line = k.path?.lineAt(s.distance) ?? k.line
+    train.update(line === k.line ? k : { ...k, line }, s.x * k.dir, s.door, s.dwell < 2.65, k.dir)
     train.car.visible = s.phase !== 'waiting'
     trackFrame(train.car, s.x * k.dir, k.line.ring)
-    const origin = journey.deck ? x : rider.x > 135 ? parkArc : 0
+    const nearPark = Math.abs(pose.a - parkLine.stops[0].a) < 930 && Math.abs(pose.s) < 1750
+    const origin = journey.deck ? pose.s * turnRadius : rider.x
     for (const { lift, tower, update, terminalView, low } of local) {
-      const distance = Math.abs(lift.x - (journey.deck ? x : rider.x))
+      const distance = Math.abs(lift.x - origin)
       const near = distance < 283
       low.visible = !near
       terminalView.root.visible = near
@@ -149,26 +191,47 @@ export function railway(
       if (tower.visible) update()
     }
     const next = s.distance > k.distance * 0.5
-    const stop = next ? k.end : k.start
     const station = next ? (s.distance - k.distance) * k.dir : stationX
-    remote.root.visible = !liftStop(stop) && Math.abs(station) < 149
-    if (remote.root.visible) trackFrame(remote.root, station, k.line.ring)
-    for (const { stop, proxy } of stops) {
-      const q = k.line.ring ? atArc(x / turnRadius - stop.s) * turnRadius : x - stop.a
-      proxy.visible = Math.abs(q) >= 149 && Math.abs(q) < 1140
-      if (proxy.visible) trackFrame(proxy, q, k.line.ring)
+    approach(k, next, station)
+    let count = 0
+    function far(stop: Stop, q: number) {
+      if (liftStop(stop) || Math.abs(q) >= 1140 || count === proxies.length) return
+      if (Math.abs(q) < 149 && !k.path) return
+      if (
+        k.path &&
+        ((stop === k.start && s.distance < 149) || (stop === k.end && k.distance - s.distance < 149))
+      )
+        return
+      const proxy = proxies[count++]
+      proxy.visible = true
+      rail.place(proxy, q)
     }
-    // Local and outer districts overlap in the distance. Each street
-    // cell decides whether the park already supplies its land and buildings.
-    apron.visible = parkLine && Math.abs(origin - parkArc * 0.5) < 1750
-    const oncoming = passing(time, x, k.dir)
+    if (k.path) for (const { stop, at } of k.path.via) far(stop, (s.distance - at) * k.dir)
+    else
+      for (const stop of k.line.stops)
+        far(stop, k.line.ring ? atArc(pose.s - stop.s) * turnRadius : pose.a - stop.a)
+    for (let i = count; i < proxies.length; i++) proxies[i].visible = false
+    apron.visible = !journey.deck || nearPark
+    const onTrunk = line.ring
+      ? Math.abs(pose.a - line.stops[0].a) < 0.01
+      : Math.abs(atArc(pose.s - line.stops[0].s)) < 0.01
+    if (!fleet.has(line)) fleet.set(line, opposingTraffic(line))
+    const face =
+      pose.yaw === undefined ? 1 : Math.sign(line.ring ? Math.cos(pose.yaw) : Math.sin(pose.yaw))
+    const oncoming =
+      onTrunk && fleet.get(line)!(time, line.ring ? pose.s * turnRadius : pose.a, k.dir * face)
     otherFrame.visible = !!oncoming
     if (oncoming) {
-      opposite.update(oncoming.leg, oncoming.x, oncoming.door, oncoming.warning, k.dir)
-      trackFrame(opposite.car, oncoming.x, k.line.ring)
+      opposite.update(oncoming.leg, oncoming.x * face, oncoming.door, oncoming.warning, k.dir)
+      trackFrame(opposite.car, oncoming.x * face, line.ring)
     }
-    track(x)
-    roadside(x, time)
+    roadside(
+      rail,
+      time,
+      nearPark ? pose.s * turnRadius : undefined,
+      liftStop(next ? k.end : k.start) ? Infinity : station,
+      changed,
+    )
   }
   function step(dt: number, carry: (dx: number, dy: number) => void) {
     time += dt
@@ -191,6 +254,16 @@ export function railway(
   function follow() {
     if (!overview) return
     const s = journey.service
+    const height = journey.position.h
+    if (journey.platform && !journey.guided && !journey.station) {
+      // Survey the actual reserved site from over the opposite track.
+      camera.position.set(journey.center - 40, height + 42, platformZ + 49)
+      camera.lookAt(axis.set(journey.center, height + 10, platformZ - 42))
+      camera.fov = 55
+      camera.updateProjectionMatrix()
+      camera.updateMatrixWorld()
+      return
+    }
     const distance = Math.min(s.distance, s.leg.distance - s.distance)
     const a = ramp(distance / 58)
     const clear = ramp(distance / 8) * (1 - a)
@@ -219,39 +292,83 @@ export function railway(
     const s = journey.service
     const { leg: k, phase, dwell, eta } = s
     const moving = phase === 'running'
-    const board = k.start.id + k.dir
+    root.classList.toggle('inCabin', journey.train && !overview)
+    const awaiting = journey.platform && !journey.destination && phase === 'boarding'
+    write('tour', overview ? '回到角色' : awaiting && !journey.station ? '站外一览' : '观景')
+    const line = k.path?.lineAt(s.distance) ?? k.line
+    const board =
+      line.id +
+      k.start.id +
+      k.end.id +
+      k.dir +
+      Number(!!k.path) +
+      phase +
+      Number(awaiting) +
+      Number(journey.choosing)
     if (board !== lastBoard) {
       lastBoard = board
-      root.style.setProperty('--route', k.line.tint)
-      write('routeCode', k.line.id)
-      write('destination', directionOf(k) + ' · ' + k.end.name)
+      root.style.setProperty('--route', line.tint)
+      write('routeCode', line.id)
+      write(
+        'destination',
+        journey.choosing
+          ? '按 M 选择目的地'
+          : awaiting
+            ? journey.station
+              ? '乘梯可至地面'
+              : '仅开放站台'
+            : directionOf(k) + ' · ' + k.end.name,
+      )
     }
     const name = moving ? k.end : k.start
-    write('place', (moving ? '下一站　' : '') + name.name)
+    write('place', (moving ? (k.path ? directionOf(k) + '　' : '下一站　') : '') + name.name)
     write('stopName', name.en.toUpperCase())
-    const message = moving
-      ? eta < 9
-        ? '即将到站'
-        : Math.round(s.speed * 3.6) + ' km/h'
-      : s.blocked
-        ? '请让开车门'
-        : phase === 'closing'
-          ? '车门关闭中'
-          : phase === 'arriving'
-            ? '列车进站'
-            : phase === 'waiting' || phase === 'leaving'
-              ? '候车中'
-              : !s.canPass
-                ? '正在开门'
-                : dwell < 3
-                  ? '即将关门'
-                  : journey.train
-                    ? '已上车'
-                    : '请上车'
+    const message = journey.choosing
+      ? '车门保持开启'
+      : awaiting
+        ? journey.station
+          ? 'A 口开放'
+          : '站外建设中'
+        : moving
+          ? k.path
+            ? eta <= 3
+              ? '即将到站'
+              : s.age < 2
+                ? '驶离站台'
+                : '高速行驶'
+            : eta < 9
+              ? '即将到站'
+              : Math.round(s.speed * 3.6) + ' km/h'
+          : s.blocked
+            ? '请让开车门'
+            : phase === 'closing'
+              ? '车门关闭中'
+              : phase === 'arriving'
+                ? '列车进站'
+                : phase === 'waiting' || phase === 'leaving'
+                  ? '候车中'
+                  : !s.canPass
+                    ? '正在开门'
+                    : dwell < 3
+                      ? '即将关门'
+                      : journey.train
+                        ? '已上车'
+                        : '请上车'
+    if (moving && k.path) {
+      const left = k.distance - s.distance
+      write(
+        'destination',
+        '剩余 ' + (left < 1000 ? Math.ceil(left) + ' m' : (left / 1000).toFixed(2) + ' km'),
+      )
+    }
     const clock = moving
-      ? Math.floor(eta / 60) + '′' + digits(eta % 60) + '″'
+      ? k.path
+        ? eta + ' s'
+        : Math.floor(eta / 60) + '′' + digits(eta % 60) + '″'
       : phase === 'boarding'
-        ? Math.ceil(dwell) + ' s'
+        ? journey.platform || journey.choosing || (s.justArrived && !!k.path)
+          ? ''
+          : Math.ceil(dwell) + ' s'
         : s.secondsToStop
           ? s.secondsToStop + ' s'
           : ''
@@ -259,12 +376,13 @@ export function railway(
     write('timer', clock)
     get('service').style.setProperty(
       '--progress',
-      String(moving ? s.distance / k.distance : phase === 'boarding' ? clamp(dwell / 25) : 0),
+      String(
+        moving ? s.distance / k.distance : phase === 'boarding' && journey.train ? clamp(dwell / 25) : 0,
+      ),
     )
-    const until = s.distance > k.distance / 2
-    const current = until ? route(k.line, k.end, k.dir) : k
-    const view = local.find((v) => v.lift.stop === current.start)?.terminalView ?? remote
-    view.info(current, moving ? '列车运行中' : message, clock)
+    if (remote?.root.visible && nearLeg) remote.info(nearLeg, moving ? '列车运行中' : message, clock)
+    const view = local.find((v) => v.lift.stop === k.start)?.terminalView
+    if (view?.root.visible) view.info(k, moving ? '列车运行中' : message, clock)
     get('exitTrain').hidden = !journey.platform || !journey.station || journey.guided
   }
   function activate() {
@@ -283,11 +401,8 @@ export function railway(
       return
     }
     if (s.phase === 'running') return
-    if (s.canPass) journey.cross()
-    else if (journey.platform) {
-      journey.waiting = true
-      announce('列车停稳开门后上车')
-    }
+    if (journey.platform) journey.boardDirect()
+    else if (s.canPass) journey.cross()
   }
   function prompt() {
     const s = journey.service
@@ -295,8 +410,8 @@ export function railway(
     if (journey.guided) return '停止引导'
     if (journey.exitZone && journey.station) return '乘电梯下楼'
     if (s.phase === 'running') return s.canSkip ? (journey.accelerated ? '恢复原速' : '加速行程') : ''
-    if (s.canPass) return journey.train ? '下车' : '上车'
-    return journey.platform ? '候车上车' : ''
+    if (journey.platform) return '直达' + s.leg.end.name
+    return s.canPass ? '下车' : ''
   }
   function light() {
     keylight.intensity = 1.18 * T.MathUtils.smoothstep(rider.y, 8, 32)

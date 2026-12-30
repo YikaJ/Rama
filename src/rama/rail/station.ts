@@ -389,7 +389,7 @@ export function terminal(
   let prev = '',
     clockText = ''
   const info = (leg: Leg, status: string, eta: string) => {
-    const key = leg.line.id + leg.start.id + leg.dir
+    const key = leg.line.id + leg.start.id + leg.dir + leg.end.id + directionOf(leg)
     if (prev !== key) {
       prev = key
       const { line, start } = leg,
@@ -406,10 +406,10 @@ export function terminal(
       })
       transfer.refresh((c) => {
         stripe(c, 0, 0, 1024, 192, '#102736')
-        type(c, 'A    出站', 41, 103, 81, 690, tint)
+        type(c, throughLift ? 'A    出站' : 'A    出口', 41, 103, 81, 690, tint)
         type(
           c,
-          outbound ? '换乘   ' + outbound.id : '前往' + start.name,
+          outbound ? '换乘   ' + outbound.id : throughLift ? '前往' + start.name : '暂未开放',
           963,
           101,
           60,
@@ -421,7 +421,7 @@ export function terminal(
       })
       signs.forEach((sign, i) =>
         sign.refresh((c) => {
-          const boarding = i === 1 ? leg : route(line, start, leg.dir === 1 ? -1 : 1)
+          const boarding = i === 1 || leg.path ? leg : route(line, start, leg.dir === 1 ? -1 : 1)
           stripe(c, 0, 0, 1024, 192, '#0a222d')
           type(c, '下站', 44, 74, 61, 630, '#eafffb')
           type(c, 'NEXT', 44, 143, 36, 550, tint)
@@ -432,8 +432,9 @@ export function terminal(
       routeBand.refresh((c) => {
         stripe(c, 0, 0, 1600, 160, '#132d35')
         stripe(c, 75, 107, 1448, 10, tint)
-        for (const [i, k] of line.stops.entries()) {
-          const x = 75 + (1448 * i) / (line.stops.length - 1)
+        const stops = leg.path ? [start, leg.end] : line.stops
+        for (const [i, k] of stops.entries()) {
+          const x = 75 + (1448 * i) / (stops.length - 1)
           c.fillStyle = k === start ? tint : '#e8f0ed'
           c.beginPath()
           c.arc(x, 112, k === start ? 23 : 14, 0, 2 * Math.PI)

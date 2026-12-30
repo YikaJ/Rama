@@ -98,6 +98,38 @@ ${resolveGLSL}
 uniform vec3 eyeWorld;
 uniform vec3 solarWorld, airLight;
 uniform float skyEV;
+uniform vec4 cabin;
+uniform vec3 alongRail;
+// The glazing does not write depth. Reconstruct each hit in the moving
+// carriage frame, rejecting passengers, handrails and even crossing mullions
+// at every tap. A window is still a window after turning the camera.
+bool outsideCar(vec3 hit) {
+  vec3 local = hit-cabin.xyz;
+  return abs(local.z)>1.86 || abs(local.x)>35.1 || local.y>3.25 || local.y< -1.49;
+}
+vec3 windowExposure(vec2 uv,vec3 base,float dist){
+  vec2 axis=alongRail.xy-(uv*2.-1.)*alongRail.z;
+  // Bound exposure for very near objects. The cylindrical skyline has
+  // its own depth range and moves more slowly than the service road.
+  float parallax=mix(.22,1.,1.-smoothstep(15.,240.,dist));
+  vec2 delta=axis/max(length(axis),1.)*cabin.w*parallax;
+  float width=length(delta/texel);
+  if(width<.85)return base;
+  vec3 sum=base;
+  float count=1.;
+  float mip=clamp(log2(width/14.),0.,1.6);
+  for (int j=1;j<=16;j++){
+    float x=(float(j)-8.6)/16.;
+    vec2 q=uv+delta*x;
+    if(any(lessThan(q,vec2(0.)))||any(greaterThan(q,vec2(1.)))) continue;
+    float zHit=texture2D(z,q).r;
+    if(!outsideCar(unproject(q,zHit))) continue;
+    float weight=1.-x*x*1.98;
+    sum+=textureLod(src,q,mip).rgb*weight;
+    count+=weight;
+  }
+  return mix(base,sum/count,smoothstep(.85,6.,width));
+}
 float contact(vec2 p,vec2 shift,float center,float span){
  float h1=center-range(p+shift),h2=center-range(p-shift);
  float curve=abs(h1+h2);
@@ -136,6 +168,7 @@ void main(){
     col=mix(col,motion,.43*smoothstep(.82,2.15,speed));
  }
  float dist=range(uv);
+ if(cabin.w!=0. && outsideCar(pos)) col=windowExposure(uv,col,dist);
  if(dist<46.){
     float span=clamp(dist*.045,.042,1.06);
     vec2 w=texel/texel.y*clamp(span/dist,.012,.074);
@@ -224,6 +257,8 @@ export function recorderOptics(
     reconstruct: { value: new T.Matrix4() },
     oldProjection: { value: new T.Matrix4() },
     eyeWorld: { value: new T.Vector3() },
+    cabin: { value:new T.Vector4(0,0,0,0) },
+    alongRail: { value:new T.Vector3() },
     solarWorld: {value:new T.Vector3(-.326,.517,-1)},
     airLight: {value:new T.Color(1,1,1)},
     skyEV:{value:0},
@@ -261,6 +296,11 @@ export function recorderOptics(
     u.texel.value.set(1 / width, 1 / height)
     u.planes.value.set(camera.near, camera.far)
     u.eyeWorld.value.copy(camera.position)
+    if(u.cabin.value.w!==0) {
+      const view=camera.matrixWorldInverse.elements
+      const lens=camera.projectionMatrix.elements
+      u.alongRail.value.set(view[0]*lens[0],view[1]*lens[5],-view[2])
+    }
     u.reconstruct.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)
     u.extended.value = Number(panel?.active ?? false)
     renderer.setRenderTarget(b)

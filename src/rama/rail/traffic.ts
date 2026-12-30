@@ -120,7 +120,7 @@ export function districtTransit(parent: T.Group, active?: Line) {
       const s = sample.s + offsetS
       marker.position.set(...point(s, sample.a + offsetA, level(line) + 1.34))
       // The active line has full trainsets in its close corridor.
-      if (line === active && eye && marker.position.distanceToSquared(eye) < 1230 ** 2) return
+      if (active && eye && marker.position.distanceToSquared(eye) < 1230 ** 2) return
       marker.rotation.set(0, line.ring ? 0 : Math.PI / 2, s / radius, 'ZXY')
       marker.updateMatrix()
       cars.setMatrixAt(n++, marker.matrix)

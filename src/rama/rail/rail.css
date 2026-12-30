@@ -53,6 +53,19 @@
   border: 1px solid #c1d5cf42;
   border-radius: 5px;
 }
+/* Keep the displays above the carriage windows unobstructed. */
+@media (min-width: 760px) {
+  #rama.rail.inCabin #filmBack {
+    inset: auto auto var(--inset) var(--x);
+    font-size: 12px;
+  }
+  #rama.rail.inCabin #sunMenu {
+    top: auto;
+    bottom: calc(var(--inset) + 55px);
+    left: var(--x);
+    right: auto;
+  }
+}
 #rama.rail #filmBack > * {
   min-height: 38px;
   display: flex;
@@ -114,6 +127,9 @@
 #timer:empty {
   display: none;
 }
+#rama.rail #service {
+  font-variant-numeric: tabular-nums;
+}
 #rama.rail #nearAction {
   transform: translateX(-50%);
   left: 50%;
@@ -131,6 +147,11 @@
 #rama.rail #notify:not(:empty) {
   padding: 9px 18px;
 }
+#rama.rail.railTour #nearAction {
+  left: var(--x);
+  bottom: var(--inset);
+  transform: none;
+}
 #rama.rail.railTour :is(#hint, #walkControls) {
   display: none;
 }
@@ -147,80 +168,185 @@
   bottom: var(--inset);
 }
 #railMap {
+  --route: #ffc776;
   margin: auto;
-  width: min(1230px, 95vw);
+  width: min(1480px, 96vw, 183dvh);
+  max-width: 96vw;
   max-height: 94dvh;
-  border: 1px solid #adc8c84a;
-  background: linear-gradient(135deg, #142d34fa, #06131dee);
-  padding: clamp(12px, 2.3vw, 34px);
-  color: #f5f6eb;
+  background: linear-gradient(125deg, #102935f7, #081820fa 72%);
+  padding: clamp(15px, 2.1vw, 32px);
+  color: #edf5ee;
+  border: 1px solid #a4d0cf52;
   border-radius: 12px;
+  box-shadow: 0 24px 100px #020b1170;
+  overflow: auto;
   letter-spacing: 0.04em;
-  overflow-y: auto;
+  font:
+    500 14px/1.5 system-ui,
+    sans-serif;
 }
 #railMap::backdrop {
-  background: #04131599;
-  backdrop-filter: blur(7px);
+  background: #020e157a;
+  backdrop-filter: blur(9px);
 }
-.diagramHead {
+#railMap :is(button, a) {
+  color: inherit;
+  font: inherit;
+  border-radius: 5px;
+  cursor: pointer;
+}
+#railMap :is(button, a):focus-visible,
+#railMap input:focus-visible {
+  outline: 2px solid #ffe2a2;
+  outline-offset: 2px;
+}
+#railMap button {
+  min-height: 38px;
+  padding: 7px 14px;
+  background: #c1e4ed0d;
+}
+#railMap button:hover {
+  background: #c9eef520;
+}
+#railMap button[aria-pressed='true'] {
+  color: #caf3ef;
+  background: #8bd5cc21;
+}
+.diagramHead,
+.mapTabs,
+.routeKey,
+.mapFooter {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 18px;
 }
-#railZoom {
-  margin-left: auto;
-  margin-right: 10px;
+.diagramHead {
+  gap: 12px;
+  margin-bottom: clamp(12px, 2.6vh, 26px);
+}
+#railMap small {
+  font:
+    500 11px ui-monospace,
+    monospace;
+  color: #99b8bf;
+  letter-spacing: 0.09em;
+}
+.diagramHead small {
+  letter-spacing: 0.22em !important;
 }
 .diagramHead h2 {
   font:
-    500 clamp(21px, 2.3vw, 31px) 'Songti SC',
+    500 clamp(22px, 2vw, 31px) / 1.25 'Songti SC',
     serif;
-  letter-spacing: 0.12em;
-  margin: 7px 0 0;
+  letter-spacing: 0.09em;
+  margin: 3px 0 0;
+}
+.mapTabs {
+  margin-left: auto;
+  padding: 3px;
+  border: 1px solid #a1ced32e;
+  border-radius: 7px;
+}
+#railMap .mapTabs:has([hidden]) {
+  display: none;
+}
+#railMap .mapTabs button:not([aria-pressed='true']) {
+  background: transparent;
+  color: #a2b9bf;
+}
+#railMap #backToStation {
+  font-size: 18px;
+  padding: 5px;
+  width: 40px;
 }
 .railColumns {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 266px;
-  align-items: center;
-  gap: 22px;
+  grid-template-columns: minmax(0, 1fr) clamp(238px, 22vw, 308px);
+  gap: clamp(18px, 2.1vw, 30px);
+}
+.railColumns > section:first-child {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 .network {
+  display: flex;
+  align-items: center;
+  flex: 1;
   overflow: auto;
-  scrollbar-color: #54737a transparent;
+  overscroll-behavior: contain;
+  scrollbar-color: #446f79 #07171d;
+}
+.network.magnified {
+  display: block;
+  height: 60dvh;
+  flex: none;
 }
 .network svg {
-  width: 100%;
   display: block;
-  max-height: 60dvh;
+  width: 100%;
 }
-.network.magnified svg {
-  min-width: 1160px;
-  max-height: none;
+.citySheet {
+  width: 100%;
+  position: relative;
+  isolation: isolate;
 }
-.network,
-.routeChoice {
-  max-height: 60dvh;
-  overscroll-behavior: contain;
-  overflow: auto;
+#railMap .citySheet canvas {
+  position: absolute;
+  inset: 6.176% 3.75%;
+  width: 92.5%;
+  height: 87.65%;
+  pointer-events: none;
+  opacity: 0.22;
+  filter: saturate(0.67);
+  z-index: -1;
+}
+.network.magnified .citySheet,
+.network.magnified #loopDiagram {
+  min-width: 1620px;
 }
 .network path {
   fill: none;
-  stroke-width: 3px;
-  opacity: 0.58;
+  pointer-events: none;
 }
-.network path.active {
-  opacity: 1;
-  stroke-width: 6px;
+.network .trunk {
+  stroke-width: 2.2;
+  opacity: 0.68;
+}
+.network .axial {
+  stroke: #8bb9ce;
+  stroke-width: 1.7;
+  opacity: 0.66;
+}
+.network .siding {
+  stroke: #acceca;
+  stroke-width: 1.4;
+  opacity: 0.39;
+}
+.network .lead {
+  stroke: #a4ced1;
+  stroke-width: 1.5;
+}
+#routeTrace {
+  stroke: #ffca78;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 4px #f4a72eae);
 }
 .network text {
-  font: 500 12px system-ui;
+  font: 500 14px system-ui;
   text-anchor: middle;
-  fill: #d4dfe2;
+  fill: #d7e4e7;
 }
-.network g {
+.network g[data-stop] {
   cursor: pointer;
   outline: none;
+}
+.network g[data-stop] text {
+  pointer-events: none;
+}
+.network g[data-stop] rect {
+  pointer-events: all;
 }
 .network g rect {
   fill: transparent;
@@ -228,62 +354,305 @@
 .network circle {
   stroke: #071e2a;
   stroke-width: 2;
-  fill: #b8cfcc;
+  fill: #b2cdca;
 }
-.network :is(g.current, g:hover, g:focus-visible, g.selected) circle {
-  fill: var(--route);
-  stroke: #fffeee;
-  stroke-width: 3;
+.network circle.catchment {
+  fill: transparent;
+  stroke: none;
 }
-.network :is(g.current, g.selected) text {
-  font-weight: bold;
-  fill: #fcda95;
+#cityGrid .zones rect {
+  fill: #102631e8;
 }
-.network g.selected circle {
-  r: 10px;
+#cityGrid .zones text {
+  font-size: 18px;
+  font-weight: 550;
+  letter-spacing: 0.024em;
+  fill: #eff7f5;
 }
-.routeChoice h3 {
-  font-size: 23px;
-  margin: 10px 0;
+#cityGrid .ports rect {
+  fill: #abdbdd0c;
 }
-.routeChoice strong {
-  display: block;
-  font: 500 14px system-ui;
-  margin: 14px 0 6px;
+#cityGrid .ports text {
+  font:
+    500 14px ui-monospace,
+    monospace;
+  fill: #b6d5d5;
 }
-.routeChoice p {
-  font-size: 13px;
-  color: #a9c1c4;
-  line-height: 1.75;
+.network g[data-stop]:is(.current, .selected, :hover, :focus-visible) circle:not(.catchment) {
+  fill: #ffce82;
+  stroke: #fff5dc;
+  stroke-width: 2;
 }
-#rama #railMap button,
-#rama #railMap a {
-  min-height: 41px;
-  padding: 8px 14px;
-  background: #b9e2e414;
-  text-align: left;
-  font-size: 14px;
-  border-radius: 4px;
+#cityGrid g.stationPin:is(.current, .selected, :hover, :focus-visible) rect {
+  fill: #ffce82;
 }
-#rama #railMap a {
-  display: inline-flex;
+#cityGrid g.stationPin.current rect {
+  fill: #92e8dc;
+}
+#cityGrid g.stationPin:is(.current, .selected, :hover, :focus-visible) text {
+  fill: #10202c;
+  font-weight: 700;
+}
+#cityGrid #movingCab {
+  fill: #8ef6e4;
+  stroke: white;
+  pointer-events: none;
+  filter: drop-shadow(0 0 5px #41fff4);
+}
+.network g[data-stop]:is(.current, .selected, :hover, :focus-within) text {
+  fill: #ffce82;
+}
+#cityGrid g.stationPin:is(.selected, :hover, :focus-visible) circle:not(.catchment) {
+  r: 7px;
+}
+.routeKey {
+  gap: 20px;
+  color: #a8bec5;
+  font-size: 12px;
+  margin: 10px 0 0;
+}
+.routeKey span {
+  display: flex;
   align-items: center;
-  margin: 2px 8px 2px 0;
-  color: #ffdf9b;
-  background: transparent;
-  padding-left: 0;
+  gap: 7px;
+  white-space: nowrap;
 }
-#rama #directions button {
+.routeKey span::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #8ef6e4;
+}
+.routeKey span:nth-child(2)::before {
+  width: 16px;
+  height: 3px;
+  border-radius: 1px;
+  background: #ffce82;
+}
+.routeKey span:nth-child(3)::before {
+  width: 6px;
+  height: 6px;
+  background: none;
+  border: 1.5px solid #b2cdca;
+}
+.routeKey small {
+  margin-left: auto;
+}
+.routeChoice {
+  border-left: 1px solid #a1ced32e;
+  padding-left: clamp(18px, 2.1vw, 30px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(11px, 1.85vh, 24px);
+  justify-content: space-between;
+}
+.finder {
+  position: relative;
+}
+.finder input {
   display: block;
+  box-sizing: border-box;
   width: 100%;
-  margin-bottom: 5px;
+  height: 44px;
+  background: #030e159e;
+  color: #f5f6ee;
+  border-radius: 6px;
+  padding: 0 14px;
+  border: 1px solid #b6e9e444;
+  font: inherit;
 }
-#rama #directions button:disabled {
-  opacity: 0.42;
+.finder input::placeholder {
+  color: #97b7c0;
+}
+#found {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 6px);
+  width: 100%;
+  max-height: 35dvh;
+  overscroll-behavior: contain;
+  overflow: auto;
+  padding: 7px;
+  border: 1px solid #b6e9e444;
+  background: #102b36;
+  box-shadow: 0 8px 25px #010b1080;
+  border-radius: 6px;
+}
+#railMap #found button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 43px;
+  padding: 5px 9px;
+  background: none;
+}
+#railMap #found button:hover {
+  background: #b3f1e71c;
+}
+.itinerary {
+  position: relative;
+  padding-left: 22px;
+}
+#railMap #actualStation {
+  font: 500 13px system-ui;
+  letter-spacing: 0.04em;
+  color: #b5d7d9;
+}
+.itinerary::before,
+.itinerary h3::before {
+  position: absolute;
+  left: 0;
+  top: 6px;
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #86dfd1;
+}
+.itinerary::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 18px;
+  height: 24px;
+  border-left: 1px dashed #88b8be;
+}
+.itinerary h3::before {
+  top: 50px;
+  background: #ffc872;
+}
+.itinerary h3 {
+  margin: 19px 0 6px;
+  font: 550 clamp(19px, 1.67vw, 26px) / 1.3 system-ui;
+  letter-spacing: 0.06em;
+}
+#zoneName,
+#railTip {
+  font-size: 13px;
+  line-height: 1.68;
+  color: #9cbac0;
+}
+#railTip {
+  margin: 0.59em 0 0;
+}
+#railTime {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.8rem;
+  color: #edd4b1;
+  font-size: 13px;
+}
+#railTime span {
+  white-space: nowrap;
+}
+#railTime span + span {
+  padding-left: 0.8rem;
+  border-left: 1px solid #adb7b150;
+}
+#railTime b {
+  font:
+    500 clamp(18px, 1.5vw, 23px) ui-monospace,
+    monospace;
+  font-variant-numeric: tabular-nums;
+  color: #f9e8cc;
+}
+#directions {
+  display: grid;
+  gap: 7px;
+}
+#railMap #directions button {
+  min-height: 43px;
+}
+#railMap #directions .callCar {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: 0.095em;
+  background: #f7d397;
+  color: #0b202c;
+}
+#railMap #directions .callCar:hover {
+  background: #ffe4b5;
+}
+#railMap #directions button:disabled {
+  opacity: 0.45;
   cursor: default;
 }
-#rama #railMap :is(button:hover, button:active, a:hover) {
-  background: #c2f9fb34;
+#railMap .mapFooter {
+  border-top: 1px solid #a1ced32e;
+  color: #a8c6c9;
+  padding-top: 7px;
+  justify-content: space-between;
+  font-size: 13px;
+}
+#railMap .mapFooter button {
+  background: none;
+  padding-left: 0;
+}
+#railMap .mapFooter :is(button, a):hover {
+  color: white;
+}
+@media (max-width: 1140px) {
+  #zoneName,
+  #railTime {
+    font-size: 12px;
+    letter-spacing: 0;
+  }
+  #railTime {
+    gap: 0.3rem 0.55rem;
+  }
+  #railTime span + span {
+    padding-left: 0.55rem;
+  }
+}
+@media (max-width: 1040px), (max-height: 645px) {
+  #railMap {
+    width: 97vw;
+    max-height: 96dvh;
+    padding: 14px;
+  }
+  .railColumns {
+    grid-template-columns: minmax(0, 1fr) 213px;
+    gap: 12px;
+  }
+  .routeChoice {
+    padding-left: 14px;
+    gap: 10px;
+  }
+  .routeKey small {
+    display: none;
+  }
+  .routeKey {
+    gap: 12px;
+  }
+  .diagramHead {
+    margin-bottom: 10px;
+  }
+  .network.magnified {
+    height: 55dvh;
+  }
+}
+@media (max-width: 730px) {
+  #railMap .railColumns {
+    grid-template-columns: 1fr;
+  }
+  .routeChoice {
+    padding: 14px 0 0;
+    border: 0;
+    border-top: 1px solid #a1ced32e;
+  }
+  .diagramHead {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .diagramHead h2 {
+    font-size: 18px;
+  }
+  #railMap .diagramHead button {
+    font-size: 12px;
+    padding: 4px 8px;
+  }
 }
 .handheld #rama.rail #nearAction {
   left: auto;
@@ -326,50 +695,6 @@
     top: 34%;
     font-size: 12px;
   }
-  .railColumns {
-    grid-template-columns: minmax(0, 1fr) 207px;
-    gap: 12px;
-    align-items: center;
-  }
-  .network,
-  .routeChoice {
-    max-height: 65dvh;
-  }
-  #railMap .diagramHead small {
-    display: none;
-  }
-  .diagramHead {
-    margin-bottom: 9px;
-  }
-  .diagramHead small {
-    display: none;
-  }
-  .routeChoice h3 {
-    margin: 5px 0;
-    font-size: 18px;
-  }
-  #directions:has(.circleRide) strong:only-of-type {
-    display: none;
-  }
-  #rama #railMap #seeLine {
-    margin: 0 0 0 9px;
-    min-height: 35px;
-    padding: 6px 0;
-    font-size: 13px;
-  }
-  #rama #railMap button {
-    padding: 7px 8px;
-    font-size: 12px;
-    min-height: 35px;
-  }
-  .routeChoice strong {
-    font-size: 12px;
-    margin: 7px 0;
-  }
-  .routeChoice p {
-    font-size: 12px;
-    margin: 0.4em 0;
-  }
 }
 @media (max-width: 650px) {
   #rama.rail #stopName {
@@ -394,7 +719,7 @@
   }
 }
 
-#rama:not(.rail) :is(#railSign, #service, #exitTrain, #tour, #lines),
+#rama:not(.rail) :is(#railSign, #service, #exitTrain, #tour),
 #rama.rail :is(#filmTag, #toRail, #fieldGuide) {
   display: none;
 }
@@ -412,17 +737,28 @@
 #rama #filmBack button {
   cursor: pointer;
 }
+#rama:not(.rail) #filmBack {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+#rama:not(.rail) #filmBack #lines kbd {
+  margin: 0 5px 0 0;
+  color: #ffe3b4;
+}
+#rama:not(.rail) #filmBack #lines {
+  order: -1;
+  color: #ffe2ac;
+  background: #10232bd9;
+  border: 1px solid #d1bd8e73;
+  padding: 8px 14px;
+  border-radius: 5px;
+}
 #rama:not(.rail) #toRail {
   color: #ffe2ac;
 }
 
 /* Ring distances come from the same stop coordinates as the train. */
-#railSwitch {
-  margin-left: auto;
-}
-#railMap #railSwitch:not([hidden]) + #railZoom {
-  margin-left: 8px;
-}
 #loopDiagram text {
   font-size: 21px;
   letter-spacing: 0.05em;
@@ -488,14 +824,6 @@
 }
 #loopDiagram g[data-stop]:focus-within text {
   fill: var(--route);
-}
-#rama #railMap .circleRide {
-  color: #132126;
-  background: var(--route);
-  font-weight: 600;
-}
-#rama #railMap .circleRide:hover {
-  filter: brightness(1.12);
 }
 @media (max-width: 920px), (max-height: 530px) {
   #loopDiagram text {

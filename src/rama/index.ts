@@ -9,6 +9,7 @@ import { parkMaps } from './ground'
 import { garden, islandSection } from './garden'
 import { districts, mapUV, point, radius, mainView } from './plan'
 import { linkFor, nearestService, ringLines, ringLength, type Line } from './rail/network'
+import { districtStops, standby } from './rail/grid'
 import { ringInspector } from './rail/inspect'
 import { sunControl } from './sunControl'
 import type { V } from '../models/parts'
@@ -53,7 +54,7 @@ export async function startRama() {
       <div id="map" hidden>
         <div id="sheet"></div>
         <div><h2>生活筒</h2><p>地表半径　12 km<br>轴向长度　60 km<br>环向一周　75.40 km</p>
-        <p>8 条纵向线　7 条环线<br>56 个换乘站</p>
+        <p>8 条纵向线　7 条环线<br>56 个换乘站　35 处地标<br>舰首、舰尾各 12 座广场</p>
         <p id="location">选择地名，俯瞰街区</p></div>
       </div>
       <div id="legend" hidden><small>备选 B　 /　 岛基剖面</small>人类意识延续中心　 ·　 40 启用　60 预留</div>
@@ -193,8 +194,11 @@ export async function startRama() {
     })
     active = key
     ;($('metro') as HTMLAnchorElement).href = linkTo(
-      line ? '/rama?view=rail&line=' + line.id : linkFor(nearestService(district, key)),
+      line
+        ? '/rama?view=rail&line=' + line.id
+        : linkFor(district ? standby(districtStops[idx]) : nearestService(undefined, key)),
     )
+    $('metro').textContent = district ? districtStops[idx].name + '站' : '城内轨道'
     $('lift').hidden = active !== 'park'
     const start =
       key === 'city'

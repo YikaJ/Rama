@@ -1,7 +1,8 @@
 import { lakeLiftX, liftHalfDepth, liftZ, platformZ } from '../plan.ts'
 import { floorAt } from '../walk.ts'
+import { dispatch } from './grid.ts'
 import {
-  level,
+  locationAt,
   deckX,
   parkStops,
   ringHeight,
@@ -110,7 +111,6 @@ export class Lift {
   }
 }
 
-export const stopX = (leg: Leg) => (leg.line.ring ? leg.start.s * turnRadius : leg.start.a)
 export type TripEvent = EventName | 'liftStart' | 'liftStop'
 const gap = (p: Position, q: Position) => Math.hypot(q.x - p.x, q.z - p.z)
 export class Journey {
@@ -122,8 +122,16 @@ export class Journey {
   deck: boolean
   lift?: Lift
   waiting = false
+  choosing = false
   destination?: Stop
+  private reservation?: { leg: Leg; to: Stop; lift: Lift }
   private started = false
+  // The default platform action calls a through service. Only the
+  // explicit sightseeing ticket uses the local timetable.
+  boardDirect() {
+    const k = this.leg
+    return this.changeService(k.path ? k : dispatch(k.line, k.start, k.end, k.facing), k.end)
+  }
   private enter?: Lift
   private express = false
   private notify: (event: TripEvent) => void
@@ -141,14 +149,16 @@ export class Journey {
   get calledLift() {
     return this.enter
   }
-  get chainage() {
-    return stopX(this.leg) + this.service.distance * this.leg.dir
+  get position() {
+    return locationAt(this.leg, this.service.distance)
   }
   get center() {
-    return this.leg.line.ring ? deckX(this.chainage) : this.chainage
+    // A change between axial and orbital tracks must never rebase a
+    // passenger on the other coordinate, even for a single frame.
+    return deckX(this.position.s * turnRadius)
   }
   get floor() {
-    return this.lift?.height ?? (this.deck ? level(this.leg.line) : floorAt(this.person.x, this.person.z))
+    return this.lift?.height ?? (this.deck ? this.position.h : floorAt(this.person.x, this.person.z))
   }
   get station() {
     return this.lifts.find((l) => l.stop === this.leg.start)
@@ -160,7 +170,7 @@ export class Journey {
     return this.deck && !this.train && !inThreshold(this.local)
   }
   get guided() {
-    return !!(this.queue.length || this.enter || this.waiting)
+    return !!(this.queue.length || this.enter || this.waiting || this.reservation)
   }
   get accelerated() {
     return this.express
@@ -186,16 +196,31 @@ export class Journey {
     this.local.z = platformZ - this.person.z
   }
   cancel() {
+    this.reservation = undefined
+    this.choosing = this.train && this.service.canPass
     this.destination = undefined
     this.started = false
     this.queue.length = 0
     this.enter = undefined
     this.waiting = false
   }
+  reserve(leg: Leg, to: Stop, walk: Position[]) {
+    if (this.lift) return false
+    if (this.deck) return this.changeService(leg, to)
+    const lift = this.lifts.find((l) => l.stop === leg.start)
+    if (!lift) return false
+    this.cancel()
+    this.queue.push(...walk)
+    this.reservation = { leg, to, lift }
+    return true
+  }
   changeService(leg: Leg, destination?: Stop) {
     if (
-      this.train ||
-      (this.deck && (!this.platform || leg.start !== this.leg.start || leg.line !== this.leg.line))
+      this.lift ||
+      (this.deck &&
+        (leg.start !== this.leg.start ||
+          leg.line !== this.leg.line ||
+          (!this.platform && !(this.train && this.service.canPass && leg.path && destination))))
     )
       return false
     this.cancel()
@@ -203,7 +228,8 @@ export class Journey {
     else this.service = new RailService(leg, this.notify)
     this.updateLocal()
     this.destination = destination
-    if (destination) {
+    if (destination) this.choosing = false
+    if (destination && !this.train) {
       if (this.service.canPass) this.cross()
       else this.waiting = true
     }
@@ -225,13 +251,7 @@ export class Journey {
         if (z < deckDoor + r) return this.station.clear(x, z, r, true, eye)
         return true
       }
-      return platformClear(
-        u,
-        v,
-        r,
-        this.service.door,
-        eye === undefined ? undefined : eye - level(this.leg.line),
-      )
+      return platformClear(u, v, r, this.service.door, eye === undefined ? undefined : eye - this.floor)
     }
     for (const l of this.lifts) {
       if (Math.abs(x - l.x) < 1.98 && z > groundDoor - r && z < deckDoor + 0.28)
@@ -272,6 +292,16 @@ export class Journey {
   waypoint() {
     while (this.queue.length && gap(this.person, this.queue[0]) < 0.055) this.queue.shift()
     if (this.queue.length) return this.queue[0]
+    if (this.reservation && !this.enter && !this.lift) {
+      const ticket = this.reservation
+      if (this.deck) {
+        this.changeService(ticket.leg, ticket.to)
+        return this.queue[0]
+      }
+      this.joinLift(ticket.lift)
+      this.reservation = ticket
+      if (this.queue.length) return this.queue[0]
+    }
     const l = this.enter
     if (!l || !l.atLanding(this.deck)) return
     const center = { x: l.x, z: liftZ }
@@ -283,7 +313,8 @@ export class Journey {
   }
   step(dt: number, carry: (dx: number, dy: number) => void) {
     this.updateLocal()
-    const x = this.center
+    const x = this.center,
+      height = this.floor
     const rider = this.train
     const insideRail = this.deck && !this.lift
     if (!this.service.canSkip) this.express = false
@@ -292,9 +323,10 @@ export class Journey {
     this.service.step(
       dt * factor,
       insideRail ? this.local : { x: 0, z: 5 },
-      insideRail && this.queue.length > 0 && this.local.z < 6.2,
+      insideRail && (this.choosing || (this.queue.length > 0 && this.local.z < 6.2)),
+      true,
     )
-    if (rider && this.center !== x) carry(this.center - x, 0)
+    if (rider && (this.center !== x || this.floor !== height)) carry(this.center - x, this.floor - height)
     if (this.waiting && this.service.canPass) this.cross()
     // A full-circuit ticket names the boarding stop as its destination.
     // It is valid for alighting only once the train has actually left it.
@@ -319,7 +351,12 @@ export class Journey {
     this.updateLocal()
   }
   moved() {
+    const aboard = this.train
     this.updateLocal()
+    // Someone who walks in without a booking can choose from the cabin
+    // without the doors closing on a countdown for a default destination.
+    if (!this.train) this.choosing = false
+    else if (!aboard && !this.guided && !this.destination && this.service.canPass) this.choosing = true
     // Moving through the carriage does not forfeit a planned destination.
     // Walking out at an earlier stop does.
     if (this.started && this.destination && this.platform && !this.guided) this.cancel()

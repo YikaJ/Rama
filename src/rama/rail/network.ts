@@ -1,3 +1,4 @@
+import type { ExpressPath } from './grid.ts'
 import { axialLines, atArc, districts, interchanges, lakeLiftX, radius, rings } from '../plan.ts'
 
 export type Stop = {
@@ -8,6 +9,8 @@ export type Stop = {
   a: number
   ring: number
   axial: number
+  zone?: number
+  port?: boolean
 }
 export type Line = { id: string; number: number; ring: boolean; tint: string; stops: Stop[] }
 export type Direction = 1 | -1
@@ -30,25 +33,25 @@ export function deckX(distance: number) {
   return lakeLiftX / 2 + railRadius * Math.sin(distance / railRadius - parkHalfAngle)
 }
 
-// Columns and rows use the actual junctions in plan.ts. Each name pairs
-// with one interchange, even if several stations serve the same district.
+// These are junctions. A district entrance has its own surveyed platform
+// off the main line and must not share its name with a more distant hub.
 const names = [
-  '舰首运动公园 西港口岸 港务商务区 舰首西厅 舰首入港大厅 舰首东厅 生物科研园 远航码头',
-  '西岸花园 舰队总医院 港务南街 港北老城 学院路 联合大学城 自然历史博物馆 地球文化博物馆',
-  '日晷广场 医疗中心 南湖新城 剧院广场 启航广场 河岸社区 云泉公园 启航老城',
-  '对岸艺术中心 跨河西街 西环花园 中央西区 中央商务区 市民体育公园 绿色长廊 东岸天街',
-  '西岸社区 医学园区 蓝星海洋馆 东部商务区 动力广场 花园东路 生态研究院 物种保存中心',
-  '材料研究所 疗养社区 滨湖社区 中轴学院 罗摩号军事学院 环城体育中心 青年广场 北岸社区',
-  '舰尾西岸 康复中心 西城总站 舰尾换乘区 花园住宅区 星河公园 工程学院 舰尾东岸',
+  '西体育路 西港口岸 港务大道 舰首西厅 入港东路 舰首东厅 科研东街 远航码头',
+  '西岸花园 医院北街 港务南街 港北广场 学院路 大学东路 博物馆路 文化东门',
+  '日晷广场 医疗中心 南湖北路 剧院北街 启航广场 河岸西路 云泉公园 启航北门',
+  '艺术大道 跨河西街 西环花园 中央西区 中央东区 市民广场 绿色长廊 东岸天街',
+  '西岸社区 医学南路 海洋大道 商务北路 动力广场 花园东路 生态大道 物种东路',
+  '材料南街 疗养南路 滨湖大道 中轴学院 军校东路 环城南路 青年广场 北岸南路',
+  '舰尾西岸 康复南路 西城总站 舰尾中街 花园南路 星河公园 工程西路 舰尾东岸',
 ].map((row) => row.split(' '))
 const english = [
-  'Bow Sports|West Port|Port Exchange|West Terminal|Arrivals Hall|East Terminal|Bioscience|Voyage Pier',
-  'West Gardens|Fleet Hospital|Harbour South|Old Harbour|Academy Rd|University|Natural History|Earth Museum',
-  'Sundial|Medical Center|South Lake|Theatre Square|Pioneer Sq|Riverside|Cloud Springs|Old Town',
-  'Arts Center|West River|West Gardens|Central West|Business District|Sports Park|Greenway|East Bank',
-  'West District|Medical Campus|Blue Aquarium|Eastern CBD|Power Plaza|Garden Rd|Ecology|Conservatory',
-  'Materials Lab|Sanatorium|Lakeshore|Axis Academy|Rama Academy|Ring Stadium|Youth Plaza|North Shore',
-  'Aft West|Rehab Center|West Terminal|Aft Junction|Garden Estate|Galaxy Park|Engineering|Aft East',
+  'West Arena Rd|West Port|Port Avenue|West Terminal|Arrivals East|East Terminal|Science East|Voyage Pier',
+  'West Gardens|Hospital North|Harbour South|Harbour Sq|Academy Rd|University East|Museum Rd|Culture East',
+  'Sundial|Medical Center|Lake North|Theatre North|Pioneer Sq|River West|Cloud Springs|Pioneer Gate',
+  'Arts Avenue|West River|West Ring|Central West|Central East|Civic Plaza|Greenway|East Bank',
+  'West District|Medical Rd|Ocean Ave|Commerce North|Power Plaza|Garden Rd|Ecology Ave|Reserve East',
+  'Materials South|Resort South|Lakeside Ave|Axis Academy|Cadet East|Ring South|Youth Plaza|North Shore Rd',
+  'Aft West|Rehab South|West Terminal|Aft Central|Garden South|Galaxy Park|Engineering West|Aft East',
 ].map((row) => row.split('|'))
 
 export const hubs: Stop[] = interchanges.map(({ s, a }) => {
@@ -97,7 +100,18 @@ export const level = (line: Line) => (line.ring ? ringHeight : axialHeight)
 export function interchange(line: Line, stop: Stop): Line | undefined {
   return line.ring ? longLines[stop.axial] : ringLines[stop.ring]
 }
-export function route(line: Line, start: Stop, step: Direction) {
+export type Leg = {
+  line: Line
+  start: Stop
+  end: Stop
+  dir: Direction
+  ds: number
+  da: number
+  distance: number
+  path?: ExpressPath
+  facing?: Direction
+}
+export function route(line: Line, start: Stop, step: Direction): Leg {
   const n = line.stops.length
   const index = line.stops.indexOf(start)
   if (index < 0) throw Error('Unknown stop on ' + line.id)
@@ -109,7 +123,6 @@ export function route(line: Line, start: Stop, step: Direction) {
   const distance = line.ring ? Math.abs(ds) * turnRadius : Math.abs(da)
   return { line, start, end, dir, ds, da, distance }
 }
-export type Leg = ReturnType<typeof route>
 // Select the shortest ride on the line already under the passenger's feet.
 // Reusing the real segment lengths also handles the three short park stops.
 export function directRide(current: Leg, destination: Stop) {
@@ -136,7 +149,8 @@ export function itinerary(query: URLSearchParams) {
 export function linkFor(leg: Leg) {
   return '/rama?view=rail&line=' + leg.line.id + '&stop=' + leg.start.id + '&dir=' + leg.dir
 }
-export function locationAt(leg: Leg, d: number) {
+export function locationAt(leg: Leg, d: number): { s: number; a: number; h: number; yaw?: number } {
+  if (leg.path) return leg.path.at(d)
   const u = Math.max(0, Math.min(1, d / leg.distance))
   if (u === 1) return { s: leg.end.s, a: leg.end.a, h: level(leg.line) }
   return { s: atArc(leg.start.s + leg.ds * u), a: leg.start.a + leg.da * u, h: level(leg.line) }
@@ -153,6 +167,7 @@ export function labelOf(line: Line) {
   return line.ring ? '环线 ' + digits(line.number) : '纵线 ' + digits(line.number)
 }
 export function directionOf(leg: Leg) {
+  if (leg.path) return leg.start === leg.end ? '环游' : '直达'
   return leg.line.ring ? (leg.dir === 1 ? '顺环' : '逆环') : leg.dir === 1 ? '往舰尾' : '往舰首'
 }
 export function nearestService(place: { s: number; a: number } | undefined, view: string) {

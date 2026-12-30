@@ -11,6 +11,7 @@ import {
   river,
   tau,
 } from './plan'
+import { onApproach, plotLinks } from './rail/links'
 import { canvas, texture } from './kit'
 
 const farms = [
@@ -96,7 +97,8 @@ export function paintAtlas() {
               Math.abs(axial) < 29300 &&
               Math.abs(river(axial, s < 0 ? -1 : 1) - s) > 389 &&
               !axialLines.some((u) => Math.abs(s - u) < 139) &&
-              !rings.some((v) => Math.abs(axial - v) < 139)
+              !rings.some((v) => Math.abs(axial - v) < 139) &&
+              !onApproach(s, axial)
             ) {
               blocks.push({ s, a: axial, h, w: rw, d: rh, color })
             }
@@ -172,6 +174,7 @@ export function paintAtlas() {
     ctx.fillStyle = '#326e73'
     ctx.fill()
   }
+  plotLinks(ctx)
   for (const s of axialLines) {
     rect(s - 105, -L / 2, 210, L, '#384648')
     rect(s - 55, -L / 2, 110, L, '#a3b2af')
@@ -213,7 +216,13 @@ export function ground(atlas: CanvasRenderingContext2D) {
   const fine = texture(grain)
   fine.colorSpace = T.NoColorSpace
   return new T.ShaderMaterial({
-    uniforms: { groundLight:{value:new T.Color()}, night:{value:0},map: { value: map }, grain: { value: fine }, mist: { value: new T.Color(0x93b9cb) } },
+    uniforms: {
+      groundLight: { value: new T.Color() },
+      night: { value: 0 },
+      map: { value: map },
+      grain: { value: fine },
+      mist: { value: new T.Color(0x93b9cb) },
+    },
     vertexShader: `
       varying vec2 vUv;
       varying vec3 p;
