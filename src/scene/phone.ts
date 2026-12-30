@@ -1,30 +1,49 @@
-import { pageURL } from './paths.ts'
-
-export const orientationEvent = 'gm-orientation'
-let phone = false
-let covered = false
-export const touchGame = () => phone
-export const needsTurn = () => covered
-
-export function handheld(
-  width: number,
-  height: number,
-  coarse: boolean,
-  touches: number,
-  ua: string,
-) {
+// Decide before loading any scene. A narrow window, high DPR or a touchscreen
+// alone doesn't identify a phone. iPadOS can advertise desktop Safari.
+export function handheld(ua: string, touches = 0, mobile = false) {
   return (
-    /iPhone|iPod|Android.+Mobile|Windows Phone/i.test(ua) ||
-    ((coarse || touches > 0) && Math.min(width, height) <= 820)
+    mobile ||
+    /iPhone|iPod|iPad|Android|HarmonyOS|Windows Phone|webOS|BlackBerry|Opera Mini|IEMobile|Mobile\//i.test(
+      ua,
+    ) ||
+    (/Macintosh/i.test(ua) && touches > 1)
   )
 }
 
-type Lockable = ScreenOrientation & { lock?: (mode: 'landscape') => Promise<void> }
+let touch = false
+export const touchGame = () => touch
 
-// The orientation API is optional and may require a user gesture plus
-// full-screen. The physical viewport remains authoritative in either case.
-export async function enterLandscape() {
-  const o = window.screen?.orientation as Lockable | undefined
+export function desktopOnly() {
+  const ua = navigator as Navigator & { userAgentData?: { mobile?: boolean } }
+  const simulate = (query: string) => new URLSearchParams(query).get('touch') === '1'
+  if (
+    handheld(ua.userAgent, ua.maxTouchPoints, ua.userAgentData?.mobile) ||
+    simulate(location.search) ||
+    simulate(location.hash.split('?')[1])
+  )
+    return true
+
+  // Keep the existing input pad for touch-only PCs. Hybrid laptops keep
+  // normal desktop controls and quality, even in a narrow split window.
+  touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches
+  if (touch) document.documentElement.classList.add('handheld')
+  return false
+}
+
+export function desktopLink(href: string) {
+  const url = new URL(href)
+  if (url.searchParams.has('touch')) url.searchParams.delete('touch')
+  if (url.hash.startsWith('#/')) {
+    const route = new URL(url.hash.slice(1), url)
+    if (route.searchParams.has('touch')) {
+      route.searchParams.delete('touch')
+      url.hash = route.pathname + route.search
+    }
+  }
+  return url.href
+}
+
+export async function enterFullscreen() {
   if (!document.fullscreenElement && document.fullscreenEnabled) {
     try {
       await document.documentElement.requestFullscreen({ navigationUI: 'hide' })
@@ -32,80 +51,6 @@ export async function enterLandscape() {
       /* Embedded browsers may disallow full-screen. */
     }
   }
-  if (phone && o?.lock) {
-    try {
-      await o.lock('landscape')
-    } catch {
-      /* Rotate by hand. */
-    }
-  }
-}
-
-export function waitForLandscape() {
-  // Shared links keep device simulation outside the hash while navigating.
-  const forced =
-    pageURL().searchParams.get('touch') ??
-    new URLSearchParams(location.search).get('touch')
-  phone =
-    forced === '1' ||
-    handheld(
-      innerWidth,
-      innerHeight,
-      matchMedia('(pointer: coarse)').matches,
-      navigator.maxTouchPoints,
-      navigator.userAgent,
-    )
-  if (!phone) return Promise.resolve()
-  document.documentElement.classList.add('handheld')
-  const turn = document.createElement('dialog')
-  turn.id = 'rotatePhone'
-  turn.setAttribute('aria-labelledby', 'rotateTitle')
-  turn.innerHTML = `<div class="turnStage">
-   <span>星际谜案</span>
-   <svg viewBox="0 0 116 98" aria-hidden="true" fill="none" stroke="currentColor">
-    <g class="turnIcon" stroke-width="2.4"><rect x="37" y="12" width="42" height="74" rx="7"/><path d="M52 18h12M52 80h12" stroke-linecap="round"/></g>
-    <g stroke="#d1ad7d" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M12 43Q14 17 26 12l-1 10M26 12l-10-1M104 55Q102 81 90 86l1-10M90 86l10 1"/></g>
-   </svg>
-   <h1 id="rotateTitle">请将手机横过来</h1>
-   <p>若画面没有旋转，请先关闭竖屏锁定。</p>
-   <button type="button">全屏横向游玩</button>
- </div>`
-  document.body.append(turn)
-  const request = turn.querySelector('button')!
-  request.hidden =
-    !(window.screen?.orientation as Lockable | undefined)?.lock &&
-    !document.fullscreenEnabled
-  request.onclick = async () => {
-    await enterLandscape()
-    if (covered)
-      turn.querySelector('p')!.textContent = '请关闭系统旋转锁定，把手机转到横向。'
-  }
-  turn.addEventListener('cancel', (e) => e.preventDefault())
-  return new Promise<void>((ready) => {
-    let started = false
-    const sync = () => {
-      const portrait = innerWidth <= innerHeight
-      if (covered !== portrait) {
-        covered = portrait
-        if (portrait) {
-          if (turn.showModal) turn.showModal()
-          else turn.setAttribute('open', '')
-        } else {
-          if (turn.close) turn.close()
-          else turn.removeAttribute('open')
-        }
-        window.dispatchEvent(new Event(orientationEvent))
-      }
-      if (!portrait && !started) {
-        started = true
-        ready()
-      }
-    }
-    window.addEventListener('resize', sync)
-    window.screen?.orientation?.addEventListener?.('change', sync)
-    window.addEventListener('pageshow', sync)
-    sync()
-  })
 }
 
 export function stickDirection(x: number, y: number, radius: number) {
@@ -114,11 +59,7 @@ export function stickDirection(x: number, y: number, radius: number) {
   return { x: x / length, z: -y / length, fast: length >= 0.782 * radius }
 }
 
-export function movementPad(
-  canvas: HTMLCanvasElement,
-  onAction: () => void,
-  wake: () => void,
-) {
+export function movementPad(canvas: HTMLCanvasElement, onAction: () => void, wake: () => void) {
   const box = document.createElement('div')
   box.className = 'touchMotion'
   box.hidden = true
@@ -133,7 +74,7 @@ export function movementPad(
   action.hidden = canvas.id === 'filmback'
   action.onclick = () => {
     action.blur()
-    if (!covered && !box.hidden) onAction()
+    if (!box.hidden) onAction()
   }
   let pointer: number | undefined,
     x0 = 0,
@@ -156,7 +97,7 @@ export function movementPad(
     stick.classList.toggle('run', state.fast)
   }
   stick.onpointerdown = (e) => {
-    if (covered || box.hidden || pointer !== undefined || e.button !== 0) return
+    if (box.hidden || pointer !== undefined || e.button !== 0) return
     e.preventDefault()
     const rect = stick.getBoundingClientRect()
     pointer = e.pointerId

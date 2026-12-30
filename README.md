@@ -8,13 +8,11 @@
 
 执行 `npm ci`、`npm run dev -- --port 5186`，使用支持 WebGL 2 的浏览器。执行 `npm run build` 检查 TypeScript 并输出静态站点到 dist。静态部署时将 `/opening`、`/preview/*`、`/story` 与 `/rama` 回退到 index.html，保留这些目录下的静态资源。
 
-## 手机横屏
+## 电脑体验
 
-手机竖屏打开时会等待旋转，横屏后再载入场景。支持全屏和方向锁定的浏览器可点「全屏横向游玩」。手动旋转时请先关闭系统竖屏锁定。游戏中途转回竖屏会暂停模拟并清除移动输入。序章恢复后点「继续」。
+电脑浏览器打开后进入游戏。手机和移动平板横竖屏都只展示公园封面与「请在电脑上体验」。点「复制游戏链接」可把当前站点或章节发到电脑。浏览器不允许写剪贴板时可长按链接手动复制。离线版直接把完整 HTML 文件传到电脑。
 
-第三人称下左手推摇杆，推到外圈奔跑，右手拖动画面转向。点「聚焦」放慢时间，点动作提示或「互动」操作。序章点画面内的目标，攀爬时按住上箭头，抓绳前用左右箭头转肩。罗摩号全景可双指缩放。
-
-桌面调试时访问 `/rama?view=walk&start=park&touch=1` 可模拟触屏界面。触屏设备默认使用中画质，手动选择的画质优先。
+所有入口都先判断设备，再动态载入场景。触屏笔记本和窄窗口保留电脑入口。在电脑上用 `?touch=1` 可预览提示页，复制时会移除这项模拟参数。
 
 ## Codex Cloud
 
@@ -32,7 +30,7 @@ bash scripts/cloud-install.sh
 
 [公开试乘 R04](https://galactic-mystery-cradle.y1ka.chatgpt.site/#/rama?view=rail) · [本机中央公园站](http://127.0.0.1:5186/rama?view=rail) · [中央商务区换乘站](http://127.0.0.1:5186/rama?view=rail&line=R04&stop=R04L05)
 
-从公园草坪转身沿花带走到中央公园站 A 口，或点「步行去车站」。门口按 E，角色走入轿厢，随电梯升至站台。列车停稳后可手动进门，或按 E 走向最近的车门。G 切换车外跟拍，区间内按 E 加速，开门后按 E 下车。调蓄湖站点「A 出站」，角色会走向电梯、等待开门并下楼。手机横屏使用同名按钮。
+从公园草坪转身沿花带走到中央公园站 A 口，或点「步行去车站」。门口按 E，角色走入轿厢，随电梯升至站台。列车停稳后可手动进门，或按 E 走向最近的车门。G 切换车外跟拍，区间内按 E 加速，开门后按 E 下车。调蓄湖站点「A 出站」，角色会走向电梯、等待开门并下楼。
 
 站台按 M 打开线路图。同线选站从当前站出发，到站自动下车，方向调整需先下车。其他线路仍是独立预览。中央公园、调蓄湖两站有电梯下到地面。见[城轨设计说明](docs/adr/0017-rama-rail.md)。
 
@@ -64,7 +62,7 @@ WASD 移动，Shift 加速，鼠标拖动或方向键环顾，V 切换过肩远�
 
 ## 在线试玩
 
-[中央公园漫游](https://galactic-mystery-cradle.y1ka.chatgpt.site/#/rama?view=walk&start=park) · [唤醒厅](https://galactic-mystery-cradle.y1ka.chatgpt.site/#/rama?view=walk) · [正篇](https://galactic-mystery-cradle.y1ka.chatgpt.site/#/story) · [独立试演第三章](https://galactic-mystery-cradle.y1ka.chatgpt.site/#/story?chapter=3)。手机请横屏游玩，主线和分镜草稿只保存在当前浏览器。
+[中央公园漫游](https://galactic-mystery-cradle.y1ka.chatgpt.site/#/rama?view=walk&start=park) · [唤醒厅](https://galactic-mystery-cradle.y1ka.chatgpt.site/#/rama?view=walk) · [正篇](https://galactic-mystery-cradle.y1ka.chatgpt.site/#/story) · [独立试演第三章](https://galactic-mystery-cradle.y1ka.chatgpt.site/#/story?chapter=3)。请在电脑上打开。主线和分镜草稿只保存在当前浏览器。
 
 [首页](https://galactic-mystery-cradle.y1ka.chatgpt.site/)进入中央公园。打开[互动序章《摇篮》](https://galactic-mystery-cradle.y1ka.chatgpt.site/#/opening)后按 E 开始，按 B 直接进入 GM-407 登艇体验，也可点击「自动连看」。[分镜审阅](https://galactic-mystery-cradle.y1ka.chatgpt.site/#/opening?review) 和 [GM-407 登艇](https://galactic-mystery-cradle.y1ka.chatgpt.site/#/preview/shuttle?view=walk) 也可以直接打开。可访问范围由 Sites 的站点权限决定。
 

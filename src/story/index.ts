@@ -1,4 +1,4 @@
-import { needsTurn, orientationEvent, touchGame } from '../scene/phone'
+import { touchGame } from '../scene/phone'
 import * as T from 'three'
 import { thirdPerson } from '../scene/thirdPerson'
 import { focusClock } from '../scene/focusClock'
@@ -608,10 +608,6 @@ export async function playStory() {
     canvas.focus()
     last = performance.now()
   }
-  window.addEventListener(orientationEvent, () => {
-    if (needsTurn()) audio.stop()
-    input.wake()
-  })
   el('pauseStory').onclick = menu
   el('continue').onclick = () => resume()
   el('loadSave').onclick = () => {
@@ -743,7 +739,7 @@ export async function playStory() {
   function frame(now: number) {
     const ms = Math.max(0, now - last)
     last = now
-    if (needsTurn() || document.hidden || paused || changing) return
+    if (document.hidden || paused || changing) return
     if (
       game.dataset.mode === 'walk' &&
       !input.awake &&

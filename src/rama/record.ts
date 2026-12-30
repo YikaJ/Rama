@@ -1,4 +1,4 @@
-import { enterLandscape, needsTurn, orientationEvent, touchGame } from '../scene/phone'
+import { enterFullscreen, touchGame } from '../scene/phone'
 import { ambience, waterCheck } from './listen'
 import { parkReveal } from './reveal'
 import * as T from 'three'
@@ -313,7 +313,7 @@ export async function recording() {
     const refresh = () => {
       fullscreen.textContent = document.fullscreenElement ? '退出全屏' : '全屏'
     }
-    fullscreen.onclick = () => (document.fullscreenElement ? document.exitFullscreen() : enterLandscape())
+    fullscreen.onclick = () => (document.fullscreenElement ? document.exitFullscreen() : enterFullscreen())
     document.addEventListener('fullscreenchange', refresh)
     refresh()
   }
@@ -506,7 +506,7 @@ export async function recording() {
     }
   }
   window.addEventListener('keydown', (e) => {
-    if (e.metaKey || e.altKey || e.ctrlKey || needsTurn()) return
+    if (e.metaKey || e.altKey || e.ctrlKey) return
     if (map.open) {
       if (e.code === 'KeyM') map.close()
       return
@@ -538,16 +538,11 @@ export async function recording() {
     toggle(e.code)
   })
   window.addEventListener('blur', stopAudio)
-  window.addEventListener(orientationEvent, () => {
-    if (needsTurn()) stopAudio()
-    else if (!guide.open && !muted) field?.resume()
-    last = performance.now()
-  })
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stopAudio()
   })
   window.addEventListener('focus', () => {
-    if (!muted && !guide.open && !needsTurn()) field?.resume()
+    if (!muted && !guide.open) field?.resume()
   })
   surface.addEventListener('pointerdown', () => {
     if (!muted) enableAudio()
@@ -700,7 +695,7 @@ export async function recording() {
   function frame(now: number) {
     const elapsed = now - last
     last = now
-    if (needsTurn() || document.hidden || guide.open || map.open) return
+    if (document.hidden || guide.open || map.open) return
     engine.frame(
       elapsed,
       'record',

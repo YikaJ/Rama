@@ -2,14 +2,38 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 import { Group, PerspectiveCamera } from 'three'
-import { handheld, stickDirection } from '../src/scene/phone.ts'
+import { handheld, desktopLink, stickDirection } from '../src/scene/phone.ts'
 
-test('detects a phone in either orientation without trapping a small mouse window', () => {
-  assert.equal(handheld(393, 852, true, 5, ''), true)
-  assert.equal(handheld(915, 412, true, 5, ''), true)
-  assert.equal(handheld(412, 915, false, 0, 'iPhone'), true)
-  assert.equal(handheld(390, 844, false, 0, 'desktop'), false)
-  assert.equal(handheld(1440, 900, false, 10, 'desktop'), false)
+test('phones and mobile tablets require a desktop regardless of orientation or pointer', () => {
+  for (const ua of [
+    'iPhone OS 17_4',
+    'iPad',
+    'iPod',
+    'Linux; Android 14; Pixel 8 Mobile',
+    'Linux; Android 12; Tablet',
+    'HarmonyOS',
+    'Windows Phone',
+    'Mobile/15E148',
+  ])
+    assert.ok(handheld(ua, 0), ua)
+  assert.ok(handheld('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15)', 5))
+  assert.ok(handheld('reduced UA', 0, true))
+  assert.ok(!handheld('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15)', 0))
+  assert.ok(!handheld('Mozilla/5.0 (Windows NT 10.0; Win64; x64; Touch)', 10))
+  assert.ok(!handheld('X11; Linux x86_64', 10))
+})
+
+test('handoff copies the destination including hash, without re-enabling simulation', () => {
+  const url = 'https://example.invalid/?v=11#/rama?view=rail&line=R04&dir=-1'
+  assert.equal(desktopLink(url), url)
+  assert.equal(desktopLink(url.replace('#', '&touch=1#') + '&touch=1'), url)
+  assert.equal(
+    desktopLink('https://example.invalid/story?touch=1&chapter=3'),
+    'https://example.invalid/story?chapter=3',
+  )
+})
+
+test('touch-only desktop stick retains analog input', () => {
   assert.deepEqual(stickDirection(2, 1, 50), { x: 0, z: 0, fast: false })
   assert.deepEqual(stickDirection(0, -18, 50), { x: 0, z: 1, fast: false })
   const d = stickDirection(-75, 100, 50)
@@ -18,7 +42,7 @@ test('detects a phone in either orientation without trapping a small mouse windo
   assert.ok(d.x < 0 && d.z < 0)
 })
 
-test('portrait blocks boot and suspends movement, landscape keeps two independent thumbs and camera takeover', async (t) => {
+test('all entrances block mobile, touch-only desktop can still move and turn', async (t) => {
   const vite = await createServer({
     configFile: false,
     server: { middlewareMode: true, watch: null, hmr: false, ws: false },
@@ -32,15 +56,14 @@ test('portrait blocks boot and suspends movement, landscape keeps two independen
       writable: true,
       configurable: true,
     })
-    t.after(() =>
-      before ? Object.defineProperty(globalThis, k, before) : delete globalThis[k],
-    )
+    t.after(() => (before ? Object.defineProperty(globalThis, k, before) : delete globalThis[k]))
   }
   // The hosted game's route changes after #. The outer query stays put.
   install('location', new URL('https://example.invalid/?touch=1#/rama?view=walk'))
   install('innerWidth', 390)
   install('innerHeight', 844)
-  install('matchMedia', () => ({ matches: false }))
+  install('matchMedia', (query) => ({ matches: query.includes('coarse') }))
+  install('navigator', { userAgent: 'Linux; Android 12; Mobile', maxTouchPoints: 5 })
   const tags = new Map()
   function node(key) {
     if (tags.has(key)) return tags.get(key)
@@ -53,19 +76,11 @@ test('portrait blocks boot and suspends movement, landscape keeps two independen
       blur() {},
       append() {},
       getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }),
-      showModal() {
-        this.open = true
-      },
-      close() {
-        this.open = false
-      },
     })
     tags.set(key, n)
     return n
   }
-  const landscape = node('orientation')
   const events = node('window')
-  events.screen = { orientation: landscape }
   install('window', events)
   const doc = node('document')
   Object.assign(doc, {
@@ -79,57 +94,38 @@ test('portrait blocks boot and suspends movement, landscape keeps two independen
   const phone = await vite.ssrLoadModule('/src/scene/phone.ts')
   const { thirdPerson } = await vite.ssrLoadModule('/src/scene/thirdPerson.ts')
   const { readQuality } = await vite.ssrLoadModule('/src/quality.ts')
-  let starts = 0
-  const boot = phone.waitForLandscape().then(() => starts++)
-  await Promise.resolve()
-  assert.equal(starts, 0)
-  assert.equal(phone.needsTurn(), true)
-  assert.equal(node('dialog').open, true)
-  // Refused full-screen and screen orientation permission must leave manual rotation working.
-  doc.fullscreenEnabled = true
-  let tried = 0
-  doc.documentElement.requestFullscreen = async () => {
-    tried++
-    throw Error('denied')
-  }
-  landscape.lock = async () => {
-    tried++
-    throw Error('denied')
-  }
-  await phone.enterLandscape()
-  assert.equal(tried, 2)
-  assert.equal(phone.needsTurn(), true)
-  function rotate() {
+  for (const route of ['/', '/rama?view=rail', '/story', '/opening', '/preview']) {
+    location.href = 'https://example.invalid/?touch=0#' + route
+    assert.ok(phone.desktopOnly())
     ;[globalThis.innerWidth, globalThis.innerHeight] = [innerHeight, innerWidth]
-    events.dispatchEvent(new Event('resize'))
-    landscape.dispatchEvent(new Event('change'))
+    assert.ok(phone.desktopOnly())
+    assert.ok(!phone.touchGame())
   }
-  rotate()
-  await boot
-  assert.equal(phone.needsTurn(), false)
-  assert.equal(node('dialog').open, false)
+  navigator.userAgent = 'Windows NT 10.0; Touch'
+  location.href = 'https://example.invalid/?touch=1#/rama?view=walk'
+  assert.ok(phone.desktopOnly())
+  location.href = 'https://example.invalid/#/rama?view=walk&touch=1'
+  assert.ok(phone.desktopOnly())
+  location.href = 'https://example.invalid/#/rama?view=walk'
+  assert.ok(!phone.desktopOnly())
+  assert.ok(phone.touchGame())
   assert.equal(readQuality(), 'medium')
   location.href += '&quality=high'
   assert.equal(readQuality(), 'high')
   const root = new Group()
   const canvas = Object.assign(node('canvas'), { closest: () => doc.body })
   const actions = []
-  const player = thirdPerson(
-    new PerspectiveCamera(),
-    { root, ready: () => true, fade() {} },
-    canvas,
-    {
-      gates: () => ({ outer: true, inner: true, cockpit: true }),
-      pace: (fast) => (fast ? 3.65 : 1.4),
-      floor: () => 0,
-      advance(x, z, d) {
-        root.position.x += x * d
-        root.position.z += z * d
-      },
-      action: (k) => actions.push(k),
-      escape: () => false,
+  const player = thirdPerson(new PerspectiveCamera(), { root, ready: () => true, fade() {} }, canvas, {
+    gates: () => ({ outer: true, inner: true, cockpit: true }),
+    pace: (fast) => (fast ? 3.65 : 1.4),
+    floor: () => 0,
+    advance(x, z, d) {
+      root.position.x += x * d
+      root.position.z += z * d
     },
-  )
+    action: (k) => actions.push(k),
+    escape: () => false,
+  })
   player.enable(true)
   player.reset(0)
   const motion = node('div'),
@@ -143,9 +139,7 @@ test('portrait blocks boot and suspends movement, landscape keeps two independen
     preventDefault() {},
   })
   function swipe(type, id, x, y) {
-    canvas.dispatchEvent(
-      Object.assign(new Event('pointer' + type), pointer(id, x, y)),
-    )
+    canvas.dispatchEvent(Object.assign(new Event('pointer' + type), pointer(id, x, y)))
   }
   function frame() {
     player.input(1 / 60)
@@ -167,13 +161,9 @@ test('portrait blocks boot and suspends movement, landscape keeps two independen
   swipe('up', 2, 370, 180)
   node('button').onclick()
   assert.deepEqual(actions, ['KeyE'])
-  rotate()
   const before = root.position.clone()
-  assert.ok(phone.needsTurn())
-  node('button').onclick()
-  rotate()
+  events.dispatchEvent(new Event('blur'))
   for (let n = 0; n < 30; n++) frame()
-  assert.equal(starts, 1)
   assert.deepEqual(actions, ['KeyE'])
   assert.deepEqual(root.position, before)
   stick.onpointerdown(pointer(3, 50, 5))

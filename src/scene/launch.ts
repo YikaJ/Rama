@@ -1,3 +1,4 @@
+import { desktopLink } from './phone'
 import { asset, hosted, portable, rememberAsset } from './paths'
 
 export interface BootFile {
@@ -27,10 +28,20 @@ retry.onclick = () => location.reload()
 copy.hidden = location.protocol === 'file:'
 copy.onclick = async () => {
   try {
-    await navigator.clipboard.writeText(location.href)
+    await navigator.clipboard.writeText(desktopLink(location.href))
     copy.textContent = '链接已复制'
   } catch {
-    copy.textContent = '请复制地址栏链接'
+    let manual = document.querySelector<HTMLInputElement>('#manualLink')
+    if (!manual) {
+      manual = document.createElement('input')
+      manual.id = 'manualLink'
+      manual.readOnly = true
+      manual.setAttribute('aria-label', '电脑端链接')
+      actions.append(manual)
+    }
+    manual.value = desktopLink(location.href)
+    manual.select()
+    copy.textContent = '请长按下方链接复制'
   }
 }
 function onSlow() {
@@ -62,6 +73,23 @@ function progress(percent:number,label:string,detail:string) {
 
 export const launch = {
   paint,progress,
+  desktop() {
+    done = true
+    panel.classList.add('desktopOnly')
+    panel.setAttribute('role', 'main')
+    bar.hidden = value.hidden = retry.hidden = true
+    status.textContent = '请在电脑上体验'
+    description.textContent = copy.hidden
+      ? '请将完整的 HTML 文件传到电脑，用浏览器打开。'
+      : '复制链接，发送到电脑，用浏览器打开即可进入游戏。'
+    actions.hidden = copy.hidden
+    copy.textContent = '复制游戏链接'
+    copy.setAttribute('aria-live', 'polite')
+    window.addEventListener('hashchange', () => {
+      node('manualLink')?.remove()
+      copy.textContent = '复制游戏链接'
+    })
+  },
   finish(destination='工业一号舰'){
     progress(100,'准备就绪',destination)
     done=true

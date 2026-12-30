@@ -1,5 +1,5 @@
 import { asset, linkTo, pageURL, pushPage, replacePage } from './scene/paths.ts'
-import { enterLandscape, touchGame } from './scene/phone'
+import { enterFullscreen, touchGame } from './scene/phone'
 import { mountMonitor, showMonitor } from './monitor'
 import { readQuality } from './quality'
 import { doors } from './models/ferry/doors'
@@ -519,7 +519,7 @@ el('#photo').onclick = async () => {
 el('#expand').onclick = () =>
   document.fullscreenElement
     ? document.exitFullscreen()
-    : enterLandscape()
+    : enterFullscreen()
 window.onkeydown = (e) => {
   if (e.defaultPrevented) return
   if (e.key === 'Escape') {

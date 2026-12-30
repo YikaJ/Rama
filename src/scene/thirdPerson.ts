@@ -1,4 +1,4 @@
-import { touchGame, movementPad, orientationEvent, needsTurn } from './phone'
+import { touchGame, movementPad } from './phone'
 import { MathUtils, type PerspectiveCamera, type Vector3 } from 'three'
 import { followCamera, radians, type CameraSpace } from '../boardingCamera'
 import type { Protagonist } from '../models/mannequin'
@@ -137,7 +137,7 @@ export function thirdPerson(
     window.addEventListener(
       'keydown',
       (e) => {
-        if (e.altKey || e.metaKey || e.ctrlKey || needsTurn()) return
+        if (e.altKey || e.metaKey || e.ctrlKey) return
         if (cinema) {
           if (e.code !== 'KeyP') {
             e.preventDefault()
@@ -191,11 +191,10 @@ export function thirdPerson(
       { signal },
     )
     document.addEventListener('visibilitychange', release, { signal })
-    window.addEventListener(orientationEvent, release, { signal })
     canvas.addEventListener(
       'pointerdown',
       (e) => {
-        if (cinema || drag || e.button !== 0 || needsTurn()) return
+        if (cinema || drag || e.button !== 0) return
         lookId = e.pointerId
         lastX = e.clientX
         lastY = e.clientY

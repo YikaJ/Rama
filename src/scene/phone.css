@@ -1,110 +1,121 @@
-/* One orientation gate for all game modes, including standalone HTML. */
-#rotatePhone {
-  position: fixed;
-  inset: 0;
-  max-width: none;
-  max-height: none;
-  width: 100%;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  margin: 0;
-  background: #060d16;
-  color: #f4f0e9;
-  font:
-    15px/1.7 'PingFang SC',
-    system-ui;
-  overflow: hidden;
-  z-index: 20000;
+/* The existing park poster is the only image needed on a handheld. */
+#launch.desktopOnly {
+  overflow-y: auto;
+  background: #070e16;
 }
-#rotatePhone:not([open]),
-#rotatePhone [hidden],
+#launch.desktopOnly img {
+  height: 74%;
+  object-position: 46% 36%;
+}
+#launch.desktopOnly::after {
+  background: linear-gradient(0deg, #070e16 26%, #070e16bf 45%, transparent 72%);
+}
+#launch.desktopOnly #launchContent {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  top: auto;
+  left: auto;
+  transform: none;
+  box-sizing: border-box;
+  width: min(100%, 32rem);
+  min-height: 100%;
+  padding: 1.5rem max(7vw, env(safe-area-inset-left)) max(8vh, env(safe-area-inset-bottom));
+  margin: auto;
+}
+#launch.desktopOnly .name {
+  font-size: clamp(3.1rem, 13vw, 4.8rem);
+  margin: 0.9rem 0 0.2rem;
+}
+#launch.desktopOnly .imprint {
+  font-size: 0.78rem;
+}
+#launch.desktopOnly .latin {
+  font-size: 0.7rem;
+  letter-spacing: 1.5em;
+}
+#launch.desktopOnly #launchMeter {
+  margin-top: clamp(1.6rem, 5vh, 3.4rem);
+}
+#launch.desktopOnly #launchStatus {
+  font-size: 1.22rem;
+  font-weight: 600;
+  letter-spacing: 0.075em;
+}
+#launch.desktopOnly #launchDetail {
+  font:
+    400 0.94rem/1.7 system-ui,
+    sans-serif;
+  max-width: 20em;
+  margin-top: 0.48rem;
+  color: #b8c7d4;
+  text-wrap: pretty;
+}
+#launch.desktopOnly #launchCopy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.72em;
+  min-height: 48px;
+  width: 100%;
+  background: #f3e7cf;
+  color: #14232e;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+#launch.desktopOnly #launchCopy::before {
+  content: '';
+  width: 0.61em;
+  height: 0.74em;
+  border: 1.5px solid;
+  border-radius: 2px;
+  box-shadow:
+    -3px 3px 0 -1px #f3e7cf,
+    -3px 3px;
+  margin-bottom: 3px;
+}
+#launch #manualLink {
+  box-sizing: border-box;
+  border: 1px solid #b5d3eb66;
+  border-radius: 4px;
+  padding: 0.65em;
+  width: 100%;
+  font-size: 16px;
+  color: #eef8ff;
+  background: #0c1823;
+}
+@media (orientation: landscape) {
+  #launch.desktopOnly img {
+    height: 100%;
+    object-position: 54% 34%;
+  }
+  #launch.desktopOnly::after {
+    background: linear-gradient(90deg, #070e16fc, #070e16be 40%, transparent 82%);
+  }
+  #launch.desktopOnly #launchContent {
+    width: min(52%, 28rem);
+    margin: 0;
+    justify-content: center;
+    padding: 1.1rem 3vw 1.1rem max(6vw, env(safe-area-inset-left));
+  }
+  #launch.desktopOnly .name {
+    font-size: clamp(2.2rem, 12vh, 4rem);
+    margin-top: 0.54rem;
+  }
+  #launch.desktopOnly #launchMeter,
+  #launch.desktopOnly #launchActions {
+    margin-top: 1rem;
+  }
+  #launch.desktopOnly #launchDetail {
+    font-size: 0.88rem;
+  }
+}
 .touchMotion[hidden],
 .touchMotion [hidden] {
   display: none !important;
 }
-#rotatePhone::backdrop {
-  background: #04080d;
-}
-#rotatePhone .turnStage {
-  height: 100%;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  background:
-    radial-gradient(ellipse at 50% 120%, #2c4b5c, transparent 63%),
-    linear-gradient(20deg, #07121c, #060a0f);
-}
-.turnStage::before {
-  content: '';
-  position: absolute;
-  top: 85%;
-  width: 182vw;
-  height: 182vw;
-  border-radius: 50%;
-  border: 1px solid #b3e5ff99;
-  box-shadow:
-    0 -1px 13px #77cefb66,
-    0 -3px 72px #518dbb66;
-  background: linear-gradient(#102335, #050f16 8%);
-}
-#rotatePhone span {
-  position: absolute;
-  top: max(9%, env(safe-area-inset-top));
-  letter-spacing: 0.41em;
-  font-size: 0.88em;
-  color: #d3bb92;
-}
-#rotatePhone svg {
-  width: min(32vw, 126px);
-  margin-bottom: 2.5vh;
-}
-#rotatePhone .turnIcon {
-  transform-origin: 58px 49px;
-  transform: rotate(90deg);
-  animation: turnDevice 3.1s cubic-bezier(0.37, 0.01, 0.39, 0.98) infinite;
-}
-@keyframes turnDevice {
-  0%,
-  16% {
-    transform: rotate(0);
-  }
-  58%,
-  93% {
-    transform: rotate(90deg);
-  }
-}
-#rotatePhone h1 {
-  font:
-    500 clamp(22px, 6.6vw, 34px) 'Songti SC',
-    serif;
-  letter-spacing: 0.135em;
-  margin: 0 0 0.35em;
-}
-#rotatePhone p {
-  color: #b0c4d3;
-  max-width: 83%;
-  text-align: center;
-  margin: 0.4em 0;
-}
-#rotatePhone button {
-  background: #172b3899;
-  border: 1px solid #bed2db91;
-  color: #eefafc;
-  border-radius: 5px;
-  min-height: 44px;
-  padding: 0 1.5em;
-  font: inherit;
-  letter-spacing: 0.1em;
-  margin-top: 4vh;
-}
-@media (prefers-reduced-motion: reduce) {
-  #rotatePhone .turnIcon {
-    animation: none;
-  }
-}
+
 html.handheld {
   --phoneLeft: max(15px, env(safe-area-inset-left));
   --phoneRight: max(15px, env(safe-area-inset-right));

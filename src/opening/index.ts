@@ -1,4 +1,4 @@
-import { needsTurn, orientationEvent, touchGame, enterLandscape } from '../scene/phone'
+import { touchGame, enterFullscreen } from '../scene/phone'
 import { linkTo, pageURL } from '../scene/paths.ts'
 import { launch } from '../scene/launch'
 import { serviceVisibility } from './visibility'
@@ -301,7 +301,7 @@ function toggleSound() {
 }
 function fullscreen() {
   if (document.fullscreenElement) void document.exitFullscreen()
-  else if (touchGame()) void enterLandscape()
+  else if (touchGame()) void enterFullscreen()
   else void ui.main.requestFullscreen?.().catch(() => {})
 }
 let encoder: AbortController | undefined
@@ -415,7 +415,7 @@ function bind() {
   ui.cue.onclick = () => {
     // A long press may span multiple rungs. Its generated click must not
     // approve the next interaction after the player lifts their finger.
-    if (climbGesture || needsTurn()) return
+    if (climbGesture) return
     if (ui.mode === 'review') play()
     if (clock.cue?.kind === 'catch' && !clock.aligned) return
     const key = clock.cue?.kind === 'focus' ? 'KeyQ' : clock.cue?.kind === 'climb' ? 'KeyW' : 'KeyE'
@@ -436,7 +436,6 @@ function bind() {
     needsSize = dirty = true
   })
   window.addEventListener('keydown', (e) => {
-    if (needsTurn()) return
     if (
       encoder ||
       e.ctrlKey ||
@@ -510,12 +509,6 @@ function bind() {
   })
   window.addEventListener('keyup', (e) => clock.release(e.code))
   window.addEventListener('pointermove', ui.visible)
-  window.addEventListener(orientationEvent, () => {
-    clock.release()
-    if (needsTurn()) pause()
-    last = 0
-    dirty = true
-  })
   window.addEventListener('blur', () => {
     clock.release()
     pause()
@@ -532,7 +525,7 @@ function bind() {
   })
 }
 function drawLoop(ms: number) {
-  if (encoder || needsTurn() || document.hidden || (!dirty && !active.active(ms))) {
+  if (encoder || document.hidden || (!dirty && !active.active(ms))) {
     last = 0
     stats.suspend()
     return

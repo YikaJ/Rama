@@ -1,11 +1,15 @@
-import { waitForLandscape } from './scene/phone'
+import { desktopOnly } from './scene/phone'
 import './scene/phone.css'
 import { sceneOwner, shared, watchSharedRoutes } from './scene/paths'
 import { launch, prepareGame } from './scene/launch'
 
 // Mount a single owner of the camera, renderer and input handlers.
 async function start() {
-  await waitForLandscape()
+  if (desktopOnly()) {
+    document.querySelector('main')?.remove()
+    launch.desktop()
+    return
+  }
   const scene = sceneOwner()
   if (shared) watchSharedRoutes(scene)
   if (scene !== '/preview') document.querySelector('main')?.remove()

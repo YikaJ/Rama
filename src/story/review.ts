@@ -1,4 +1,3 @@
-import { needsTurn } from '../scene/phone'
 import { linkTo, replacePage } from '../scene/paths'
 import { chapters, type Room, type Shot } from './script'
 import { el } from './ui'
@@ -259,7 +258,7 @@ export async function review(
   function frame(now: number) {
     const dt = Math.max(0, Math.min(0.08, (now - last) / 1000))
     last = now
-    if (playing && !needsTurn() && !document.hidden && !loading) {
+    if (playing && !document.hidden && !loading) {
       pos = Math.min(pos + dt, clock.duration)
       paint(dt)
       if (pos === clock.duration) playMode(false)

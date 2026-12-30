@@ -1,4 +1,3 @@
-import { needsTurn, orientationEvent } from '../scene/phone'
 import * as T from 'three'
 import { launch } from '../scene/launch'
 import { pageURL, linkTo, replacePage } from '../scene/paths'
@@ -320,7 +319,7 @@ export async function startRama() {
   engine.watch(resize)
   const pointers = new Map<number, T.Vector2>()
   surface.onpointerdown = (e) => {
-    if (needsTurn() || pointers.size >= 2 || e.button !== 0) return
+    if (pointers.size >= 2 || e.button !== 0) return
     surface.setPointerCapture(e.pointerId)
     pointers.set(e.pointerId, new T.Vector2(e.clientX, e.clientY))
   }
@@ -330,7 +329,6 @@ export async function startRama() {
       (e) => {
         pointers.delete(e.pointerId)
       }
-  window.addEventListener(orientationEvent, () => pointers.clear())
   window.addEventListener('blur', () => pointers.clear())
   surface.onpointermove = (e) => {
     const p = pointers.get(e.pointerId)
@@ -355,7 +353,7 @@ export async function startRama() {
     dirty = true
   }
   window.addEventListener('keydown', (e) => {
-    if (needsTurn() || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.target === choose) return
+    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.target === choose) return
     if (e.code === 'Digit9') {
       $('visit').click()
       return
@@ -397,7 +395,6 @@ export async function startRama() {
       dirty = true
     }
     if (
-      needsTurn() ||
       document.hidden ||
       !map.hidden ||
       (!dirty &&
